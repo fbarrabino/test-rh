@@ -1,0 +1,24 @@
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+coverage/
+
+# Node
+node_modules/
+dist/
+build/
+
+# Secretos
+.env*
+appsettings.*.local.json
+*.pfx
+
+# Editor
+.vs/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code (config personal)
+.claude/settings.local.json
