@@ -2,7 +2,7 @@
 
 Esquema con identidad, empresas, puestos, postulaciones, consentimientos y derechos. Entidades: 11. Diagrama: [der-gestion.mmd](der-gestion.mmd).
 
-Convenciones: tipos lógicos uuid, string, int, decimal, boolean, datetime. Los valores de estados y tipos marcados como provisorios se definen en la implementación. El mapeo a requerimientos se completa con los RF/RNF de la 2ª instancia; "—" indica que no está asignado.
+Convenciones: tipos lógicos uuid, string, int, decimal, boolean, datetime. Los valores de estados y tipos marcados como provisorios se definen en la implementación. La columna Req. indica los RF/RNF de docs/requerimientos.md que cubre cada campo.
 
 ### Usuario
 
@@ -10,9 +10,9 @@ Cuenta de acceso. Abstrae ASP.NET Core Identity; no se modelan hash ni sal.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| Id | uuid | No | PK | Identificador del usuario. | — |
-| Email | string | No | UK | Correo de acceso, único. | — |
-| Rol | string | No | — | Administrador, Empresa, Reclutador o Candidato (provisorio). | — |
+| Id | uuid | No | PK | Identificador del usuario. | RF-01, RNF-01 |
+| Email | string | No | UK | Correo de acceso, único. | RF-01, RNF-01 |
+| Rol | string | No | — | Administrador, Empresa, Reclutador o Candidato (provisorio). | RF-01, RNF-01 |
 
 ### Empresa
 
@@ -20,11 +20,12 @@ Empresa cliente que publica puestos.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| Id | uuid | No | PK | Identificador de la empresa. | — |
-| RazonSocial | string | No | — | Razón social. | — |
-| Cuit | string | No | — | CUIT de la empresa. | — |
-| Activa | boolean | No | — | Indica si la empresa está habilitada. | — |
-| FechaAlta | datetime | No | — | Fecha de alta. | — |
+| Id | uuid | No | PK | Identificador de la empresa. | RF-02 |
+| RazonSocial | string | No | — | Razón social. | RF-02 |
+| Cuit | string | No | — | CUIT de la empresa. | RF-02 |
+| Activa | boolean | No | — | Indica si la empresa está habilitada. | RF-02 |
+| FechaAlta | datetime | No | — | Fecha de alta. | RF-02 |
+| UsuarioId | uuid | Sí | FK, UK | Cuenta de acceso de la empresa (rol Empresa). Propuesto, a validar con el equipo. | RF-01 |
 
 ### Reclutador
 
@@ -32,12 +33,12 @@ Persona de una empresa que gestiona postulaciones.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| Id | uuid | No | PK | Identificador del reclutador. | — |
-| UsuarioId | uuid | No | FK, UK | Usuario asociado (relación 1 a 1). | — |
-| EmpresaId | uuid | No | FK | Empresa a la que pertenece. | — |
-| Nombre | string | No | — | Nombre. | — |
-| Apellido | string | No | — | Apellido. | — |
-| Activo | boolean | No | — | Indica si el reclutador está habilitado. | — |
+| Id | uuid | No | PK | Identificador del reclutador. | RF-02 |
+| UsuarioId | uuid | No | FK, UK | Usuario asociado (relación 1 a 1). | RF-02 |
+| EmpresaId | uuid | No | FK | Empresa a la que pertenece. | RF-02 |
+| Nombre | string | No | — | Nombre. | RF-02 |
+| Apellido | string | No | — | Apellido. | RF-02 |
+| Activo | boolean | No | — | Indica si el reclutador está habilitado. | RF-02 |
 
 ### Candidato
 
@@ -45,12 +46,12 @@ Datos de identificación de la persona evaluada. Es la única entidad que los co
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| Id | uuid | No | PK | Identificador del candidato. | RNF-01 |
-| UsuarioId | uuid | No | FK, UK | Usuario asociado (relación 1 a 1). | RNF-01 |
-| Nombre | string | Sí (tras anonimizar) | — | Nombre. Se vacía al anonimizar. | RNF-01, RF-15 |
-| Apellido | string | Sí (tras anonimizar) | — | Apellido. Se vacía al anonimizar. | RNF-01, RF-15 |
-| TipoDocumento | string | Sí (tras anonimizar) | UK compuesta | Tipo de documento. Forma la UK con NumeroDocumento. | RNF-01, RF-15 |
-| NumeroDocumento | string | Sí (tras anonimizar) | UK compuesta | Número de documento. Forma la UK con TipoDocumento. | RNF-01, RF-15 |
+| Id | uuid | No | PK | Identificador del candidato. | RF-02 |
+| UsuarioId | uuid | No | FK, UK | Usuario asociado (relación 1 a 1). | RF-02 |
+| Nombre | string | Sí (tras anonimizar) | — | Nombre. Se vacía al anonimizar. | RNF-01 |
+| Apellido | string | Sí (tras anonimizar) | — | Apellido. Se vacía al anonimizar. | RNF-01 |
+| TipoDocumento | string | Sí | UK compuesta | Tipo de documento. Forma la UK con NumeroDocumento. Se vacía al anonimizar. | RNF-01 |
+| NumeroDocumento | string | Sí | UK compuesta | Número de documento. Forma la UK con TipoDocumento. Se vacía al anonimizar. | RNF-01 |
 | Telefono | string | Sí | — | Teléfono de contacto. | RNF-01 |
 | Anonimizado | boolean | No | — | Verdadero si la identidad fue suprimida. | RF-15 |
 | FechaAnonimizacion | datetime | Sí | — | Momento de la anonimización. | RF-15 |
@@ -63,11 +64,11 @@ Puesto de trabajo publicado por una empresa.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| Id | uuid | No | PK | Identificador del puesto. | — |
-| EmpresaId | uuid | No | FK | Empresa que lo publica. | — |
-| Titulo | string | No | — | Título del puesto. | — |
-| Descripcion | string | No | — | Descripción del puesto. | — |
-| Activo | boolean | No | — | Indica si recibe postulaciones. | — |
+| Id | uuid | No | PK | Identificador del puesto. | RF-02 |
+| EmpresaId | uuid | No | FK | Empresa que lo publica. | RF-02 |
+| Titulo | string | No | — | Título del puesto. | RF-02 |
+| Descripcion | string | No | — | Descripción del puesto. | RF-02 |
+| Activo | boolean | No | — | Indica si recibe postulaciones. | RF-02 |
 
 ### PuestoDimension
 
@@ -75,11 +76,11 @@ Perfil requerido del puesto por dimensión. Se vincula por código, sin FK a Dim
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| PuestoId | uuid | No | PK, FK | Puesto al que pertenece el perfil. | RF-06 |
-| InstrumentoCodigo | string | No | PK | Código del instrumento (no Id). | RF-06, RNF-07 |
-| DimensionCodigo | string | No | PK | Código de la dimensión (no Id). | RF-06, RNF-07 |
-| ValorMin | decimal | No | — | Valor mínimo requerido. | RF-06 |
-| ValorMax | decimal | No | — | Valor máximo requerido. | RF-06 |
+| PuestoId | uuid | No | PK, FK | Puesto al que pertenece el perfil. | RF-02, RF-06 |
+| InstrumentoCodigo | string | No | PK | Código del instrumento (no Id). | RF-02, RF-06 |
+| DimensionCodigo | string | No | PK | Código de la dimensión (no Id). | RF-02, RF-06 |
+| ValorMin | decimal | No | — | Valor mínimo requerido. | RF-02, RF-06 |
+| ValorMax | decimal | No | — | Valor máximo requerido. | RF-02, RF-06 |
 
 Restricción: PK compuesta (PuestoId, InstrumentoCodigo, DimensionCodigo).
 
@@ -89,12 +90,12 @@ Vínculo entre un candidato y un puesto. De ella cuelgan las evaluaciones.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| Id | uuid | No | PK | Identificador de la postulación. | — |
-| PuestoId | uuid | No | FK, UK compuesta | Puesto al que se postula. | — |
-| CandidatoId | uuid | No | FK, UK compuesta | Candidato que se postula. | — |
-| ReclutadorId | uuid | No | FK | Reclutador responsable. | — |
-| Estado | string | No | — | Estado de la postulación (provisorio). | — |
-| FechaAlta | datetime | No | — | Fecha de la postulación. | — |
+| Id | uuid | No | PK | Identificador de la postulación. | RF-02 |
+| PuestoId | uuid | No | FK, UK compuesta | Puesto al que se postula. | RF-02 |
+| CandidatoId | uuid | No | FK, UK compuesta | Candidato que se postula. | RF-02 |
+| ReclutadorId | uuid | No | FK | Reclutador responsable. | RF-02 |
+| Estado | string | No | — | Estado de la postulación (provisorio). | RF-02 |
+| FechaAlta | datetime | No | — | Fecha de la postulación. | RF-02 |
 
 Restricción: UK compuesta (PuestoId, CandidatoId).
 
@@ -104,11 +105,11 @@ Reunión asociada a una postulación.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| Id | uuid | No | PK | Identificador de la reunión. | — |
-| PostulacionId | uuid | No | FK | Postulación a la que pertenece. | — |
-| FechaHora | datetime | No | — | Fecha y hora programadas. | — |
-| Modalidad | string | No | — | Modalidad de la reunión (provisorio). | — |
-| Estado | string | No | — | Estado de la reunión (provisorio). | — |
+| Id | uuid | No | PK | Identificador de la reunión. | RF-12 |
+| PostulacionId | uuid | No | FK | Postulación a la que pertenece. | RF-12 |
+| FechaHora | datetime | No | — | Fecha y hora programadas. | RF-12 |
+| Modalidad | string | No | — | Modalidad de la reunión (provisorio). | RF-12 |
+| Estado | string | No | — | Estado de la reunión (provisorio). | RF-12 |
 
 ### ReunionParticipante
 
@@ -116,8 +117,8 @@ Usuarios que participan de una reunión.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
-| ReunionId | uuid | No | PK, FK | Reunión. | — |
-| UsuarioId | uuid | No | PK, FK | Usuario participante. | — |
+| ReunionId | uuid | No | PK, FK | Reunión. | RF-12 |
+| UsuarioId | uuid | No | PK, FK | Usuario participante. | RF-12 |
 
 Restricción: PK compuesta (ReunionId, UsuarioId).
 
