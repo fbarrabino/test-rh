@@ -1,0 +1,58 @@
+%% DER general: solo entidades y relaciones, sin atributos. Total: 29 entidades.
+%% Esquema gestion: Usuario, Empresa, Reclutador, Candidato, Puesto, PuestoDimension,
+%%   Postulacion, Reunion, ReunionParticipante, ConsentimientoInformado, SolicitudDerechos
+%% Esquema psicometria: Instrumento, Dimension, Item, OpcionRespuesta, ClaveCorreccion, Baremo,
+%%   UmbralValidez, Bateria, BateriaInstrumento, Evaluacion, EvaluacionInstrumento, Respuesta,
+%%   Puntaje, ResultadoValidez
+%% Esquema ia: InformeIA, SolicitudIA, ReporteDevolutivo
+%% Esquema auditoria: BitacoraAuditoria
+%% PuestoDimension no se relaciona con Dimension: se vincula por codigo (ADR 0002).
+erDiagram
+    %% relaciones dentro de gestion
+    Usuario ||--o| Reclutador : "se corresponde con"
+    Usuario ||--o| Candidato : "se corresponde con"
+    Usuario ||--o{ ReunionParticipante : "participa como"
+    Empresa ||--o{ Reclutador : "emplea"
+    Empresa ||--o{ Puesto : "publica"
+    Puesto ||--o{ PuestoDimension : "define perfil requerido"
+    Puesto ||--o{ Postulacion : "recibe"
+    Candidato ||--o{ Postulacion : "realiza"
+    Reclutador ||--o{ Postulacion : "gestiona"
+    Postulacion ||--o{ Reunion : "agenda"
+    Reunion ||--o{ ReunionParticipante : "incluye"
+    Candidato ||--o{ ConsentimientoInformado : "otorga"
+    Candidato ||--o{ SolicitudDerechos : "presenta"
+
+    %% relaciones dentro de psicometria
+    Instrumento ||--o{ Dimension : "mide"
+    Instrumento ||--o{ Item : "contiene"
+    Instrumento ||--o{ UmbralValidez : "define"
+    Instrumento ||--o{ BateriaInstrumento : "integra"
+    Instrumento ||--o{ EvaluacionInstrumento : "se rinde en"
+    Instrumento ||--o{ Puntaje : "genera"
+    Item ||--o{ OpcionRespuesta : "ofrece"
+    Item ||--o{ ClaveCorreccion : "se corrige con"
+    Item ||--o{ Respuesta : "recibe"
+    Item |o--o{ Puntaje : "puntua"
+    Dimension ||--o{ ClaveCorreccion : "agrupa"
+    Dimension ||--o{ Baremo : "se interpreta con"
+    Dimension |o--o{ Puntaje : "puntua"
+    OpcionRespuesta |o--o{ Respuesta : "elegida en"
+    Bateria ||--o{ BateriaInstrumento : "incluye"
+    Bateria ||--o{ Evaluacion : "se asigna en"
+    Evaluacion ||--o{ EvaluacionInstrumento : "registra"
+    Evaluacion ||--o{ Respuesta : "recoge"
+    Evaluacion ||--o{ Puntaje : "produce"
+    Evaluacion ||--o{ ResultadoValidez : "produce"
+
+    %% relaciones entre esquemas: gestion a psicometria
+    Puesto ||--o{ Bateria : "tiene"
+    Postulacion ||--o{ Evaluacion : "origina"
+
+    %% relaciones entre esquemas: psicometria a ia
+    Evaluacion ||--o{ InformeIA : "genera"
+    Evaluacion ||--o{ SolicitudIA : "registra"
+    Evaluacion ||--o{ ReporteDevolutivo : "genera"
+
+    %% relaciones entre esquemas: gestion a auditoria
+    Usuario |o--o{ BitacoraAuditoria : "ejecuta"
