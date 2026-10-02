@@ -34,8 +34,13 @@ Repository, Unit of Work, Strategy, Factory Method, Template Method, Decorator, 
 - Al terminar: qué cambió y qué se verificó, en pocas líneas.
 
 ## Git
-- Ramas: main (estable), dev (integración), feature/<modulo>-<tarea>.
+- Ramas: main (estable), dev (integración), <tipo>/<tarea> desde dev (ej. docs/der-bd, feat/instrumentos). PR a dev.
 - Commits convencionales: feat/fix/test/docs/refactor.
+- Commit automático por entregable, solo después de cumplir su verificación.
+- `git add` con rutas explícitas, nunca `-A`. Antes de cada commit: `git status --short` y `git diff --cached --stat`.
+- Un archivo fuera de alcance no se agrega al commit y se avisa.
+- Nunca push, amend, force, `--no-verify` ni `reset --hard`.
+- Mensajes convencionales en castellano, sin trailers de IA.
 - NO agregar "Co-Authored-By", "Generated with Claude Code" ni ninguna atribución a IA en commits ni PRs.
 
 ## Comandos
