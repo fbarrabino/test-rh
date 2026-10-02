@@ -52,7 +52,7 @@ Datos de identificación de la persona evaluada. Es la única entidad que los co
 | Apellido | string | Sí | — | Apellido. Se vacía al anonimizar. | RNF-01 |
 | TipoDocumento | string | Sí | UK compuesta | Tipo de documento. Forma la UK con NumeroDocumento. Se vacía al anonimizar. | RNF-01 |
 | NumeroDocumento | string | Sí | UK compuesta | Número de documento. Forma la UK con TipoDocumento. Se vacía al anonimizar. | RNF-01 |
-| Telefono | string | Sí | — | Teléfono de contacto. | RNF-01 |
+| Telefono | string | Sí | — | Teléfono de contacto. Se vacía al anonimizar. | RNF-01 |
 | Anonimizado | boolean | No | — | Verdadero si la identidad fue suprimida. | RF-15 |
 | FechaAnonimizacion | datetime | Sí | — | Momento de la anonimización. | RF-15 |
 
