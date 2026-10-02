@@ -1,0 +1,98 @@
+%% DER del esquema gestion (T1.2). Valores de estados y tipos: provisorios.
+%% PuestoDimension no tiene FK a Dimension: se vincula por codigo (ADR 0002).
+erDiagram
+    Usuario {
+        uuid Id PK
+        string Email UK
+        string Rol "provisorio: Administrador, Empresa, Reclutador, Candidato"
+    }
+    Empresa {
+        uuid Id PK
+        string RazonSocial
+        string Cuit
+        boolean Activa
+        datetime FechaAlta
+    }
+    Reclutador {
+        uuid Id PK
+        uuid UsuarioId FK, UK
+        uuid EmpresaId FK
+        string Nombre
+        string Apellido
+        boolean Activo
+    }
+    Candidato {
+        uuid Id PK
+        uuid UsuarioId FK, UK
+        string Nombre "null tras anonimizacion"
+        string Apellido "null tras anonimizacion"
+        string TipoDocumento UK "UK compuesta con NumeroDocumento"
+        string NumeroDocumento UK "UK compuesta con TipoDocumento"
+        string Telefono "null"
+        boolean Anonimizado
+        datetime FechaAnonimizacion "null"
+    }
+    Puesto {
+        uuid Id PK
+        uuid EmpresaId FK
+        string Titulo
+        string Descripcion
+        boolean Activo
+    }
+    PuestoDimension {
+        uuid PuestoId PK, FK
+        string InstrumentoCodigo PK "por codigo, sin FK"
+        string DimensionCodigo PK "por codigo, sin FK"
+        decimal ValorMin
+        decimal ValorMax
+    }
+    Postulacion {
+        uuid Id PK
+        uuid PuestoId FK, UK "UK compuesta con CandidatoId"
+        uuid CandidatoId FK, UK "UK compuesta con PuestoId"
+        uuid ReclutadorId FK
+        string Estado "provisorio"
+        datetime FechaAlta
+    }
+    Reunion {
+        uuid Id PK
+        uuid PostulacionId FK
+        datetime FechaHora
+        string Modalidad "provisorio"
+        string Estado "provisorio"
+    }
+    ReunionParticipante {
+        uuid ReunionId PK, FK
+        uuid UsuarioId PK, FK
+    }
+    ConsentimientoInformado {
+        uuid Id PK
+        uuid CandidatoId FK
+        string VersionTexto
+        boolean AceptaTratamientoDatos
+        boolean AceptaUsoIA
+        datetime FechaHora
+    }
+    SolicitudDerechos {
+        uuid Id PK
+        uuid CandidatoId FK
+        string Tipo "Acceso, Rectificacion, Supresion"
+        string Estado "provisorio"
+        datetime FechaSolicitud
+        datetime FechaResolucion "null"
+        string Observaciones
+    }
+
+    Usuario ||--o| Reclutador : "se corresponde con"
+    Usuario ||--o| Candidato : "se corresponde con"
+    Usuario ||--o{ ReunionParticipante : "participa como"
+    Empresa ||--o{ Reclutador : "emplea"
+    Empresa ||--o{ Puesto : "publica"
+    Puesto ||--o{ PuestoDimension : "define perfil requerido"
+    Puesto ||--o{ Postulacion : "recibe"
+    Candidato ||--o{ Postulacion : "realiza"
+    Reclutador ||--o{ Postulacion : "gestiona"
+    Postulacion ||--o{ Reunion : "agenda"
+    Reunion ||--o{ ReunionParticipante : "incluye"
+    Candidato ||--o{ ConsentimientoInformado : "otorga"
+    Candidato ||--o{ SolicitudDerechos : "presenta"

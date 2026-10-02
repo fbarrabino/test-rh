@@ -1,0 +1,48 @@
+%% DER de los esquemas ia y auditoria (T1.2).
+%% Evaluacion es stub del esquema psicometria; Usuario es stub del esquema gestion.
+%% BitacoraAuditoria es de solo insercion y su Detalle no contiene datos personales.
+erDiagram
+    Evaluacion {
+        uuid Id PK
+    }
+    Usuario {
+        uuid Id PK
+    }
+    InformeIA {
+        uuid Id PK
+        uuid EvaluacionId FK
+        string Contenido
+        string GuiaEntrevista
+        string ModeloVersion
+        int DuracionMs
+        datetime FechaGeneracion
+    }
+    SolicitudIA {
+        uuid Id PK
+        uuid EvaluacionId FK
+        datetime FechaHora
+        string Resultado "Exitosa, Error, Timeout, ProveedorNoDisponible"
+        string ModeloVersion
+        int DuracionMs
+    }
+    ReporteDevolutivo {
+        uuid Id PK
+        uuid EvaluacionId FK
+        string Contenido
+        datetime FechaGeneracion
+        boolean RevisadoPorProfesional
+    }
+    BitacoraAuditoria {
+        uuid Id PK
+        uuid UsuarioId FK "null"
+        datetime FechaHora
+        string Accion "provisorio"
+        string Entidad
+        uuid EntidadId
+        string Detalle "sin datos personales"
+    }
+
+    Evaluacion ||--o{ InformeIA : "genera"
+    Evaluacion ||--o{ SolicitudIA : "registra"
+    Evaluacion ||--o{ ReporteDevolutivo : "genera"
+    Usuario |o--o{ BitacoraAuditoria : "ejecuta"

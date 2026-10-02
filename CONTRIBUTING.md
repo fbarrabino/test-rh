@@ -5,6 +5,8 @@
 - `main`: estable y protegida.
 - `dev`: integración.
 - `feat/*`, `fix/*`, `docs/*`, `test/*`: ramas de trabajo, siempre creadas desde `dev`.
+- Una rama por tarea, con formato `tipo/tarea` (ej. `docs/der-bd`, `feat/instrumentos`).
+- Los cambios vuelven a `dev` mediante Pull Request.
 
 ## Commits
 
