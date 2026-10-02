@@ -130,3 +130,96 @@ Dueño: Barrabino · Tareas: T3.7 · Patrón: — · BD: SolicitudDerechos, Cand
 - [x] Diseño BD
 - [ ] Implementación
 - [ ] Tests
+
+## Requerimientos no funcionales
+
+### RNF-01 — Seguridad y separación de datos
+Dueño: Equipo · Tareas: T2.1, T3.7, T5.2
+> Contraseñas con hash y sal; identidad separada de lo psicométrico; autorización validada en el servidor en cada solicitud.
+
+- [x] Separación identidad/psicometría en el diseño de BD (ADR 0001)
+- [ ] Contraseñas con hash y sal (Identity)
+- [ ] Separación verificada en código y tests
+- [ ] Autorización validada en servidor en cada solicitud
+
+### RNF-02 — Marco legal (Leyes 25.326 y 23.592)
+Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
+> Consentimiento informado explícito, finalidad determinada, retención limitada, política de supresión; aviso previo y explícito del uso de IA.
+
+- [x] Entidad ConsentimientoInformado en el diseño de BD
+- [ ] Consentimiento explícito registrado antes de evaluar
+- [ ] Aviso explícito de uso de IA previo a la evaluación
+- [ ] Política de retención y supresión definida (ADR 0004 pendiente de validación legal)
+- [ ] Previsiones de la Ley 23.592 contempladas
+
+### RNF-03 — Rendimiento
+Dueño: Equipo · Tareas: T4.6, T5.1
+> Consultas y navegación habituales en menos de 2 s; informe con IA en menos de 30 s.
+
+- [ ] Consultas habituales < 2 s medido
+- [ ] Informe IA < 30 s medido
+
+### RNF-04 — Disponibilidad ante caída de la IA
+Dueño: Equipo · Tareas: T4.6
+> Rendición y corrección operativas aunque el proveedor de IA no esté disponible.
+
+- [ ] Modo degradado probado con el proveedor caído
+
+### RNF-05 — Interfaz responsive
+Dueño: Equipo · Tareas: T5.3
+> Uso en escritorio, tableta y móvil sin pérdida de funcionalidad.
+
+- [ ] Verificado en escritorio, tableta y móvil
+
+### RNF-06 — Arquitectura y patrones
+Dueño: Equipo · Tareas: T1.7
+> Arquitectura en capas y los patrones comprometidos.
+
+- [ ] Capas (presentación, aplicación, dominio, datos)
+- [ ] Repository
+- [ ] Unit of Work
+- [ ] Strategy
+- [ ] Factory Method
+- [ ] Template Method
+- [ ] Decorator (anonimización)
+- [ ] Adapter
+- [ ] Facade
+- [ ] State
+- [ ] Chain of Responsibility
+- [ ] Specification
+- [ ] Observer
+- [ ] DTO con capa de mapeo
+- [ ] Inyección de dependencias
+
+### RNF-07 — Calidad y trazabilidad
+Dueño: Equipo · Tareas: T1.5, T1.6, T2.8, T3.3
+> Cobertura >= 70 % en la capa de servicios; 20 casos manuales sin discrepancias; API documentada con OpenAPI; control de versiones con repositorio remoto.
+
+- [ ] Cobertura >= 70 % en servicios
+- [ ] 20 casos manuales sin discrepancias
+- [ ] OpenAPI accesible desde el entorno
+- [x] Repositorio remoto en GitHub con ramas main y dev
+
+### RNF-08 — Stack tecnológico
+Dueño: Equipo · Tareas: T1.6
+> ASP.NET Core Web API (C#), React con TypeScript, PostgreSQL con EF Core, ASP.NET Core Identity, LLM por API sin modelos locales.
+
+- [ ] Backend ASP.NET Core Web API
+- [ ] Frontend React con TypeScript
+- [ ] PostgreSQL con EF Core
+- [ ] ASP.NET Core Identity
+- [ ] LLM consumido por API, sin ejecución local
+
+### RNF-09 — Extensibilidad
+Dueño: Equipo · Tareas: T3.1, T4.2
+> Nuevas empresas, puestos e instrumentos sin tocar código; proveedor de IA reemplazable por configuración.
+
+- [x] TipoCorreccion en el diseño de BD (ADR 0003)
+- [ ] Alta de empresa, puesto e instrumento sin modificar código, verificada
+- [ ] Cambio de proveedor de IA por configuración, verificado
+
+### RNF-10 — Despliegue y configuración
+Dueño: Equipo · Tareas: T1.6
+> Cadena de conexión, credenciales de IA y límites operativos por configuración, sin modificar código.
+
+- [ ] Configuración por user-secrets y variables de entorno
