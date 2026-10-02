@@ -11,6 +11,7 @@ erDiagram
     %% relaciones dentro de gestion
     Usuario ||--o| Reclutador : "se corresponde con"
     Usuario ||--o| Candidato : "se corresponde con"
+    Usuario |o--o| Empresa : "es cuenta de"
     Usuario ||--o{ ReunionParticipante : "participa como"
     Empresa ||--o{ Reclutador : "emplea"
     Empresa ||--o{ Puesto : "publica"
