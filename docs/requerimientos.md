@@ -1,0 +1,132 @@
+# Requerimientos de TEST RH
+
+## Cómo usar este archivo
+
+Esta es la fuente de requerimientos dentro del repositorio. IDs vigentes: RF-01 a RF-15 y RNF-01 a RNF-10.
+
+1. Una casilla se tilda solo cuando la VERIFICACIÓN de la tarea pasó (build y tests en verde), y en el mismo commit del cambio.
+2. Nunca se tilda por suposición.
+3. No se renumeran ni se agregan IDs sin avisar.
+4. Si un requerimiento choca con una tarea, frenar y avisar.
+5. Principio rector: ninguna salida del sistema emite un veredicto "apto / no apto". El sistema evidencia y explica; decide el reclutador.
+6. Los datos de ejemplo son siempre ficticios y están marcados como tales.
+
+## Requerimientos funcionales
+
+### RF-01 — Usuarios, roles y control de acceso
+Dueño: Jáuregui · Tareas: T2.1 · Patrón: Specification · BD: Usuario, Reclutador, Candidato
+> Registro, autenticación y gestión de usuarios con roles (administrador, empresa, reclutador, candidato); cada usuario accede solo a los datos de su perfil y su organización.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-02 — ABMC de empresas, reclutadores, candidatos y puestos
+Dueño: Jáuregui · Tareas: T2.2, T2.3, T2.4 · Patrón: State · BD: Empresa, Reclutador, Candidato, Puesto, PuestoDimension, Postulacion
+> Altas, consultas, modificaciones y bajas; perfil requerido por puesto en dimensiones con rangos; postulaciones con estado de avance.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-03 — Instrumentos psicológicos y baterías
+Dueño: Barrabino · Tareas: T3.1 · Patrón: Factory Method · BD: Instrumento, Dimension, Item, OpcionRespuesta, ClaveCorreccion, Baremo, UmbralValidez, Bateria, BateriaInstrumento
+> El profesional gestiona instrumentos (ítems, opciones, claves, baremos, indicadores de validez) y los agrupa en baterías ordenadas asociadas a puestos.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-04 — Asignación y rendición de evaluaciones
+Dueño: Barrabino · Tareas: T3.4, T2.4 · Patrón: State, Unit of Work · BD: Evaluacion, EvaluacionInstrumento, Respuesta
+> El reclutador asigna una batería a un candidato; el candidato responde desde su dispositivo, retoma sesiones y modifica respuestas hasta el envío definitivo; el reclutador ve el estado de avance de su empresa.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-05 — Corrección automática determinística
+Dueño: Barrabino · Tareas: T3.2, T3.3 · Patrón: Strategy, Factory Method, Template Method, Unit of Work · BD: Puntaje, Instrumento.TipoCorreccion
+> Puntajes por ítem, dimensión y escala total con las claves del profesional, sin servicios externos y operativa aunque la IA no esté disponible.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-06 — Contraste de perfil vs. puesto
+Dueño: Barrabino · Tareas: T3.6 · Patrón: — · BD: PuestoDimension, Puntaje (el contraste se calcula, no se guarda)
+> Coincidencias, brechas y aspectos a profundizar en entrevista, en forma gráfica.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-07 — Escalas de validez y detección de sesgo
+Dueño: Barrabino · Tareas: T3.5 · Patrón: Chain of Responsibility · BD: ResultadoValidez, UmbralValidez, Respuesta.LatenciaMs, Item.EsDeseabilidadSocial
+> Deseabilidad social, consistencia interna, latencia por ítem y patrones mecánicos; marca el protocolo para revisión al superar los umbrales del profesional.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-08 — Anonimización previa al envío a la IA
+Dueño: Oporto · Tareas: T4.1 · Patrón: Decorator · BD: no aplica (código)
+> Solo puntajes, percentiles y descriptores; nunca nombre, documento, correo ni datos identificatorios.
+
+- [ ] Implementación
+- [ ] Tests
+
+### RF-09 — Informe de perfil en lenguaje natural
+Dueño: Oporto · Tareas: T4.2, T4.3 · Patrón: Facade · BD: InformeIA
+> Sobre puntajes ya calculados: describe dimensiones, contrasta con el puesto y arma una guía de entrevista.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-10 — Proveedor de IA sustituible y sin veredicto
+Dueño: Oporto · Tareas: T4.2, T4.5 · Patrón: Adapter, Facade · BD: SolicitudIA
+> Proveedor sustituible sin tocar la lógica de negocio; ninguna salida expresa veredicto de aptitud ni recomendación de contratación; registro de cada solicitud (fecha, resultado, versión del modelo).
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-11 — Reporte devolutivo al candidato
+Dueño: Oporto · Tareas: T4.4 · Patrón: — · BD: ReporteDevolutivo
+> Autoconocimiento (fortalezas, estilo de trabajo, roles afines) sin revelar el resultado del proceso ni la comparación con el puesto; el candidato lo consulta y descarga.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-12 — Reuniones y notificaciones
+Dueño: Jáuregui · Tareas: T2.5 · Patrón: Observer · BD: Reunion, ReunionParticipante
+> Fecha, hora, modalidad y participantes; notificación automática ante creación, modificación o cancelación.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-13 — Bitácora de auditoría
+Dueño: Jáuregui · Tareas: T2.7 · Patrón: Unit of Work, Repository · BD: BitacoraAuditoria
+> Registro de creación, modificación y consulta de datos sensibles: usuario, marca de tiempo y acción.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
+
+### RF-14 — Tablero del reclutador
+Dueño: Jáuregui · Tareas: T2.6 · Patrón: Specification · BD: no aplica (consulta; índices a definir)
+> Estado consolidado de los procesos de su empresa con filtros por puesto, candidato y etapa.
+
+- [ ] Implementación
+- [ ] Tests
+
+### RF-15 — Derechos sobre datos personales (Ley 25.326)
+Dueño: Barrabino · Tareas: T3.7 · Patrón: — · BD: SolicitudDerechos, Candidato.Anonimizado
+> Solicitudes de acceso, rectificación y supresión de datos personales del candidato.
+
+- [x] Diseño BD
+- [ ] Implementación
+- [ ] Tests
