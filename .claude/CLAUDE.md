@@ -45,3 +45,9 @@ Repository, Unit of Work, Strategy, Factory Method, Template Method, Decorator, 
 
 ## Comandos
 (Completar cuando exista el proyecto base: build, test, run.)
+
+## Requerimientos
+La lista vigente está en docs/requerimientos.md (RF-01 a RF-15, RNF-01 a RNF-10).
+- Antes de empezar una tarea, leer los RF/RNF que cubre.
+- Al terminar y verificar (build y tests en verde), tildar las casillas en el mismo commit del cambio.
+- Nunca tildar sin verificación. No renumerar ni agregar IDs sin avisar.
