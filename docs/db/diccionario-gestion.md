@@ -48,8 +48,8 @@ Datos de identificación de la persona evaluada. Es la única entidad que los co
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador del candidato. | RF-02 |
 | UsuarioId | uuid | No | FK, UK | Usuario asociado (relación 1 a 1). | RF-02 |
-| Nombre | string | Sí (tras anonimizar) | — | Nombre. Se vacía al anonimizar. | RNF-01 |
-| Apellido | string | Sí (tras anonimizar) | — | Apellido. Se vacía al anonimizar. | RNF-01 |
+| Nombre | string | Sí | — | Nombre. Se vacía al anonimizar. | RNF-01 |
+| Apellido | string | Sí | — | Apellido. Se vacía al anonimizar. | RNF-01 |
 | TipoDocumento | string | Sí | UK compuesta | Tipo de documento. Forma la UK con NumeroDocumento. Se vacía al anonimizar. | RNF-01 |
 | NumeroDocumento | string | Sí | UK compuesta | Número de documento. Forma la UK con TipoDocumento. Se vacía al anonimizar. | RNF-01 |
 | Telefono | string | Sí | — | Teléfono de contacto. | RNF-01 |
