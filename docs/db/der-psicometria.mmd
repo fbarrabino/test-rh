@@ -1,0 +1,137 @@
+%% DER del esquema psicometria (T1.2). Sin columnas de identificacion (ADR 0001).
+%% Puesto y Postulacion son stubs del esquema gestion.
+%% ClaveCorreccion y Baremo: provisorios hasta T1.1.
+erDiagram
+    Puesto {
+        uuid Id PK
+    }
+    Postulacion {
+        uuid Id PK
+    }
+    Instrumento {
+        uuid Id PK
+        string Codigo UK "UK compuesta con Version"
+        int Version UK "UK compuesta con Codigo"
+        string Nombre
+        string TipoCorreccion "clave que resuelve el Factory Method"
+        boolean Activo
+    }
+    Dimension {
+        uuid Id PK
+        uuid InstrumentoId FK, UK "UK compuesta con Codigo"
+        string Codigo UK "UK compuesta con InstrumentoId"
+        string Nombre
+    }
+    Item {
+        uuid Id PK
+        uuid InstrumentoId FK, UK "UK compuesta con Orden"
+        int Orden UK "UK compuesta con InstrumentoId"
+        string Enunciado
+        boolean EsDeseabilidadSocial
+    }
+    OpcionRespuesta {
+        uuid Id PK
+        uuid ItemId FK
+        int Orden
+        string Texto
+        decimal Valor
+    }
+    ClaveCorreccion {
+        uuid Id PK
+        uuid ItemId FK
+        uuid DimensionId FK
+        decimal Peso "provisorio hasta T1.1"
+        boolean Invertido "provisorio hasta T1.1"
+    }
+    Baremo {
+        uuid Id PK
+        uuid DimensionId FK
+        decimal PuntajeDesde "provisorio hasta T1.1"
+        decimal PuntajeHasta "provisorio hasta T1.1"
+        decimal Percentil "provisorio hasta T1.1"
+        string Descriptor "provisorio hasta T1.1"
+    }
+    UmbralValidez {
+        uuid Id PK
+        uuid InstrumentoId FK
+        string Tipo "provisorio"
+        decimal Valor "definido por el profesional"
+    }
+    Bateria {
+        uuid Id PK
+        uuid PuestoId FK
+        string Nombre
+        boolean Activa
+    }
+    BateriaInstrumento {
+        uuid BateriaId PK, FK
+        uuid InstrumentoId PK, FK
+        int Orden
+    }
+    Evaluacion {
+        uuid Id PK
+        uuid PostulacionId FK
+        uuid BateriaId FK
+        string Estado "Asignada, EnCurso, Completada, Corregida"
+        datetime FechaAsignacion
+        datetime FechaInicio "null"
+        datetime FechaEnvio "null"
+        datetime FechaCorreccion "null"
+    }
+    EvaluacionInstrumento {
+        uuid EvaluacionId PK, FK
+        uuid InstrumentoId PK, FK "snapshot de la version rendida"
+        int Orden
+    }
+    Respuesta {
+        uuid Id PK
+        uuid EvaluacionId FK, UK "UK compuesta con ItemId"
+        uuid ItemId FK, UK "UK compuesta con EvaluacionId"
+        uuid OpcionRespuestaId FK "null"
+        int LatenciaMs
+        datetime FechaHora
+        datetime FechaModificacion "null"
+    }
+    Puntaje {
+        uuid Id PK
+        uuid EvaluacionId FK
+        uuid InstrumentoId FK
+        string Nivel "Item, Dimension, Total"
+        uuid ItemId FK "null"
+        uuid DimensionId FK "null"
+        decimal ValorBruto
+        decimal Percentil "null"
+        datetime FechaCalculo
+    }
+    ResultadoValidez {
+        uuid Id PK
+        uuid EvaluacionId FK
+        string Detector "provisorio"
+        decimal Valor
+        decimal Umbral
+        boolean Marcado
+        string Detalle
+    }
+
+    Puesto ||--o{ Bateria : "tiene"
+    Postulacion ||--o{ Evaluacion : "origina"
+    Instrumento ||--o{ Dimension : "mide"
+    Instrumento ||--o{ Item : "contiene"
+    Instrumento ||--o{ UmbralValidez : "define"
+    Instrumento ||--o{ BateriaInstrumento : "integra"
+    Instrumento ||--o{ EvaluacionInstrumento : "se rinde en"
+    Instrumento ||--o{ Puntaje : "genera"
+    Item ||--o{ OpcionRespuesta : "ofrece"
+    Item ||--o{ ClaveCorreccion : "se corrige con"
+    Item ||--o{ Respuesta : "recibe"
+    Item |o--o{ Puntaje : "puntua"
+    Dimension ||--o{ ClaveCorreccion : "agrupa"
+    Dimension ||--o{ Baremo : "se interpreta con"
+    Dimension |o--o{ Puntaje : "puntua"
+    OpcionRespuesta |o--o{ Respuesta : "elegida en"
+    Bateria ||--o{ BateriaInstrumento : "incluye"
+    Bateria ||--o{ Evaluacion : "se asigna en"
+    Evaluacion ||--o{ EvaluacionInstrumento : "registra"
+    Evaluacion ||--o{ Respuesta : "recoge"
+    Evaluacion ||--o{ Puntaje : "produce"
+    Evaluacion ||--o{ ResultadoValidez : "produce"
