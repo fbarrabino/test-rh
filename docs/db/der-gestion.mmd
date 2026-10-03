@@ -12,6 +12,7 @@ erDiagram
         string Cuit
         boolean Activa
         datetime FechaAlta
+        uuid UsuarioId FK, UK "null; cuenta de acceso de la empresa (rol Empresa); propuesto, a validar con el equipo"
     }
     Reclutador {
         uuid Id PK
@@ -26,9 +27,9 @@ erDiagram
         uuid UsuarioId FK, UK
         string Nombre "null tras anonimizacion"
         string Apellido "null tras anonimizacion"
-        string TipoDocumento UK "UK compuesta con NumeroDocumento"
-        string NumeroDocumento UK "UK compuesta con TipoDocumento"
-        string Telefono "null"
+        string TipoDocumento UK "null tras anonimizacion; UK compuesta con NumeroDocumento"
+        string NumeroDocumento UK "null tras anonimizacion; UK compuesta con TipoDocumento"
+        string Telefono "null; se vacia al anonimizar"
         boolean Anonimizado
         datetime FechaAnonimizacion "null"
     }
@@ -85,6 +86,7 @@ erDiagram
 
     Usuario ||--o| Reclutador : "se corresponde con"
     Usuario ||--o| Candidato : "se corresponde con"
+    Usuario |o--o| Empresa : "es cuenta de"
     Usuario ||--o{ ReunionParticipante : "participa como"
     Empresa ||--o{ Reclutador : "emplea"
     Empresa ||--o{ Puesto : "publica"

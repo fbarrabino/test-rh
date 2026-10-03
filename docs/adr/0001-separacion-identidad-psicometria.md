@@ -15,6 +15,7 @@ Los datos que identifican a una persona y los resultados psicométricos tienen d
 - Un acceso al esquema `psicometria` no revela quién es la persona.
 - Para mostrar un informe con identidad, la capa de servicios debe resolver `Postulacion` → `Candidato` con autorización.
 - Los permisos de BD pueden separarse por esquema.
+- `Usuario` (ASP.NET Core Identity) guarda `Email` y nombre de usuario, que también identifican: viven en el esquema `gestion`, nunca en `psicometria`, y no se envían a la IA.
 
 ## Requerimientos
 RNF-01.
