@@ -31,17 +31,23 @@ Repository, Unit of Work, Strategy, Factory Method, Template Method, Decorator, 
 - Tests primero o junto con el código. Cobertura objetivo >=70% en servicios.
 - Un cambio = una tarea. No refactorizar ni tocar módulos fuera del pedido. No agregar dependencias sin avisar.
 - Antes de dar algo por terminado: correr build y tests. Con tests rojos no se cierra.
-- Al terminar: qué cambió y qué se verificó, en pocas líneas.
+- Al terminar: qué cambió y qué se verificó, en pocas líneas, con la salida literal (sin resumir) de los comandos de verificación.
 
 ## Git
 - Ramas: main (estable), dev (integración), <tipo>/<tarea> desde dev (ej. docs/der-bd, feat/instrumentos). PR a dev.
-- Commits convencionales: feat/fix/test/docs/refactor.
+- Commits convencionales en castellano: feat/fix/test/docs/refactor/chore.
 - Commit automático por entregable, solo después de cumplir su verificación.
 - `git add` con rutas explícitas, nunca `-A`. Antes de cada commit: `git status --short` y `git diff --cached --stat`.
 - Un archivo fuera de alcance no se agrega al commit y se avisa.
-- Nunca push, amend, force, `--no-verify` ni `reset --hard`.
-- Mensajes convencionales en castellano, sin trailers de IA.
+- Nunca amend, force, `--no-verify` ni `reset --hard`. No cambiar la identidad de git (user.name, user.email, --author).
 - NO agregar "Co-Authored-By", "Generated with Claude Code" ni ninguna atribución a IA en commits ni PRs.
+
+### Cierre de tarea: push y PR
+1. Con los commits hechos y la verificación en verde, mostrar la salida literal (no un resumen) de: `git status -sb`, `git log --oneline dev..HEAD`, `git diff dev..HEAD --stat`, `git shortlog -sne dev..HEAD`.
+2. Preguntar a Franco: "¿Hago push y PR?". Sin un sí explícito en el chat, no seguir. El sí vale solo para esa rama y esa vez.
+3. Con el sí: `git push -u origin <rama-actual>` y `gh pr create --base dev` con título convencional y descripción de 1 a 3 líneas (qué cambia y qué se verificó). Sin atribución a IA.
+4. Nunca pushear a main ni a dev. Nunca force. El merge lo hace Franco en GitHub (merge commit y borrar la rama). Claude Code no ejecuta `gh pr merge` ni borra ramas.
+5. Si `gh` no está instalado o autenticado: no instalarlo ni autenticar. Hacer solo el push y pasar la URL de comparación que devuelve Git.
 
 ## Comandos
 (Completar cuando exista el proyecto base: build, test, run.)
