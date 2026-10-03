@@ -1,0 +1,31 @@
+# Diseño de la base de datos
+
+La base de datos es PostgreSQL y se organiza en 29 entidades repartidas en 4 esquemas: `gestion` (11), `psicometria` (14), `ia` (3) y `auditoria` (1). El diseño es provisorio: `ClaveCorreccion`, `Baremo` y `UmbralValidez` quedan pendientes de los instrumentos reales que provee la psicóloga (T1.1).
+
+| Esquema | Entidades | DER (fuente .mmd) | Imagen | Diccionario |
+|---|---|---|---|---|
+| gestión | 11 | [der-gestion.mmd](der-gestion.mmd) | [der-gestion.png](img/der-gestion.png) | [diccionario-gestion.md](diccionario-gestion.md) |
+| psicometría | 14 | [der-psicometria.mmd](der-psicometria.mmd) | [der-psicometria.png](img/der-psicometria.png) | [diccionario-psicometria.md](diccionario-psicometria.md) |
+| ia y auditoría | 4 | [der-ia-auditoria.mmd](der-ia-auditoria.mmd) | [der-ia-auditoria.png](img/der-ia-auditoria.png) | [diccionario-ia-auditoria.md](diccionario-ia-auditoria.md) |
+| general | 29 (solo relaciones) | [der-general.mmd](der-general.mmd) | [der-general.png](img/der-general.png) | — (sin diccionario) |
+
+## Decisiones de diseño (ADR)
+
+Todas están en estado "Propuesto, pendiente de validación".
+
+- [ADR 0001 — Separación de identidad y psicometría](../adr/0001-separacion-identidad-psicometria.md): las tablas de `psicometria` no tienen columnas de identificación; la identidad vive solo en `Candidato` y el anonimizador nunca hace join a esa tabla.
+- [ADR 0002 — Versionado de instrumentos](../adr/0002-versionado-instrumentos.md): una versión usada por una evaluación es inmutable; la evaluación guarda qué versión se rindió y el perfil del puesto se vincula por código.
+- [ADR 0003 — Tipo de corrección configurable](../adr/0003-tipo-correccion-configurable.md): `TipoCorreccion` resuelve el Factory Method; un instrumento nuevo con un algoritmo existente es solo datos.
+- [ADR 0004 — Supresión por anonimización](../adr/0004-supresion-por-anonimizacion.md): se anonimizan `Candidato` y su `Usuario` en lugar de borrar filas, y se conservan psicometría y auditoría sin identidad; pendiente de validación legal con la tutora.
+
+## Cómo regenerar las imágenes
+
+Los archivos `.mmd` son la fuente. Al cambiar el modelo:
+
+1. Pegar el `.mmd` correspondiente en [mermaid.live](https://mermaid.live) con el tema claro.
+2. Exportar el PNG con el mismo nombre.
+3. Reemplazarlo en `img/` y commitear.
+
+## Vista general
+
+![DER general de relaciones entre esquemas](img/der-general.png)
