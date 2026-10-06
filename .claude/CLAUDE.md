@@ -50,7 +50,14 @@ Repository, Unit of Work, Strategy, Factory Method, Template Method, Decorator, 
 5. Si `gh` no está instalado o autenticado: no instalarlo ni autenticar. Hacer solo el push y pasar la URL de comparación que devuelve Git.
 
 ## Comandos
-(Completar cuando exista el proyecto base: build, test, run.)
+Backend (desde `backend/`):
+- Build: `dotnet build`
+- Tests: `dotnet test`
+- Run: `dotnet run --project src/TestRH.Api --launch-profile http` (http://localhost:5095, OpenAPI en /openapi/v1.json)
+- Migraciones: `dotnet tool restore` una vez; luego `dotnet ef migrations add <Nombre> --project src/TestRH.Infrastructure --startup-project src/TestRH.Api --output-dir Persistence/Migrations` y `dotnet ef database update --project src/TestRH.Infrastructure --startup-project src/TestRH.Api`
+- Secretos (user-secrets de TestRH.Api): `ConnectionStrings:TestRH` y `Jwt:Key` (>= 32 caracteres).
+
+Frontend (desde `frontend/`): `npm install`, `npm run dev` (http://localhost:5173, `/api` va al backend), `npm test`, `npm run lint`, `npm run build`.
 
 ## Requerimientos
 La lista vigente está en docs/requerimientos.md (RF-01 a RF-15, RNF-01 a RNF-10).
