@@ -138,7 +138,7 @@ Dueño: Equipo · Tareas: T2.1, T3.7, T5.2
 > Contraseñas con hash y sal; identidad separada de lo psicométrico; autorización validada en el servidor en cada solicitud.
 
 - [x] Separación identidad/psicometría en el diseño de BD (ADR 0001)
-- [ ] Contraseñas con hash y sal (Identity)
+- [x] Contraseñas con hash y sal (Identity)
 - [ ] Separación verificada en código y tests
 - [ ] Autorización validada en servidor en cada solicitud
 
@@ -175,7 +175,7 @@ Dueño: Equipo · Tareas: T5.3
 Dueño: Equipo · Tareas: T1.7
 > Arquitectura en capas y los patrones comprometidos.
 
-- [ ] Capas (presentación, aplicación, dominio, datos)
+- [x] Capas (presentación, aplicación, dominio, datos)
 - [ ] Repository
 - [ ] Unit of Work
 - [ ] Strategy
@@ -189,7 +189,7 @@ Dueño: Equipo · Tareas: T1.7
 - [ ] Specification
 - [ ] Observer
 - [ ] DTO con capa de mapeo
-- [ ] Inyección de dependencias
+- [x] Inyección de dependencias
 
 ### RNF-07 — Calidad y trazabilidad
 Dueño: Equipo · Tareas: T1.5, T1.6, T2.8, T3.3
@@ -197,17 +197,17 @@ Dueño: Equipo · Tareas: T1.5, T1.6, T2.8, T3.3
 
 - [ ] Cobertura >= 70 % en servicios
 - [ ] 20 casos manuales sin discrepancias
-- [ ] OpenAPI accesible desde el entorno
+- [x] OpenAPI accesible desde el entorno
 - [x] Repositorio remoto en GitHub con ramas main y dev
 
 ### RNF-08 — Stack tecnológico
 Dueño: Equipo · Tareas: T1.6
 > ASP.NET Core Web API (C#), React con TypeScript, PostgreSQL con EF Core, ASP.NET Core Identity, LLM por API sin modelos locales.
 
-- [ ] Backend ASP.NET Core Web API
-- [ ] Frontend React con TypeScript
-- [ ] PostgreSQL con EF Core
-- [ ] ASP.NET Core Identity
+- [x] Backend ASP.NET Core Web API
+- [x] Frontend React con TypeScript
+- [x] PostgreSQL con EF Core
+- [x] ASP.NET Core Identity
 - [ ] LLM consumido por API, sin ejecución local
 
 ### RNF-09 — Extensibilidad
