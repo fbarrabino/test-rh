@@ -1,0 +1,27 @@
+@api = http://localhost:5095
+
+### Registro (crea un Candidato). Datos ficticios.
+POST {{api}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "nombre": "Ficticia",
+  "apellido": "Prueba",
+  "email": "ficticia.prueba@example.com",
+  "password": "Prueba123",
+  "aceptaTerminos": true
+}
+
+### Login
+# @name login
+POST {{api}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ficticia.prueba@example.com",
+  "password": "Prueba123"
+}
+
+### Usuario de la sesión actual
+GET {{api}}/api/auth/usuario-actual
+Authorization: Bearer {{login.response.body.token}}
