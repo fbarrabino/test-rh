@@ -1,0 +1,84 @@
+import { screen } from '@testing-library/react'
+import type { UserEvent } from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { CLAVE_SESION } from '../sesion/Sesion'
+import { SESION, cuerpoEnviado, json, mockFetch, renderApp } from '../test/utilidades'
+
+// Datos ficticios.
+async function completar(usuario: UserEvent, password = 'Prueba123', repetir = password) {
+  await usuario.type(screen.getByLabelText('Nombre'), ' Ficticia ')
+  await usuario.type(screen.getByLabelText('Apellido'), 'Prueba')
+  await usuario.type(screen.getByLabelText('Correo electrónico'), 'ficticia@example.com')
+  await usuario.type(screen.getByLabelText('Contraseña'), password)
+  await usuario.type(screen.getByLabelText('Repetir contraseña'), repetir)
+}
+
+const crearCuenta = (usuario: UserEvent) => usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+describe('Registro', () => {
+  it('se llega desde el login', async () => {
+    const usuario = renderApp('/login')
+
+    await usuario.click(screen.getByRole('link', { name: 'Registrate' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Crear cuenta' })).toBeInTheDocument()
+  })
+
+  it('exige términos y contraseñas iguales sin llamar a la API', async () => {
+    const fetchFalso = mockFetch()
+    const usuario = renderApp('/registro')
+
+    await completar(usuario, 'Prueba123', 'Prueba124')
+    await crearCuenta(usuario)
+
+    expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument()
+    expect(screen.getByText('Para crear la cuenta tenés que aceptar los términos.')).toBeInTheDocument()
+    expect(fetchFalso).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Corta1', 'La contraseña debe tener al menos 8 caracteres.'],
+    ['sinmayuscula1', 'La contraseña debe incluir al menos una mayúscula.'],
+    ['SINMINUSCULA1', 'La contraseña debe incluir al menos una minúscula.'],
+    ['SinNumeroAca', 'La contraseña debe incluir al menos un número.'],
+  ])('rechaza la contraseña "%s"', async (password, mensaje) => {
+    const usuario = renderApp('/registro')
+
+    await completar(usuario, password)
+    await crearCuenta(usuario)
+
+    expect(screen.getByText(mensaje)).toBeInTheDocument()
+  })
+
+  it('crea la cuenta, inicia sesión y muestra el inicio', async () => {
+    const fetchFalso = mockFetch(json(SESION, 201), json(SESION.usuario))
+    const usuario = renderApp('/registro')
+
+    await completar(usuario)
+    await usuario.click(screen.getByLabelText(/Acepto los términos/))
+    await crearCuenta(usuario)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hola, Ficticia' })).toBeInTheDocument()
+    expect(fetchFalso.mock.calls[0][0]).toBe('/api/auth/registro')
+    expect(cuerpoEnviado(fetchFalso)).toEqual({
+      nombre: 'Ficticia',
+      apellido: 'Prueba',
+      email: 'ficticia@example.com',
+      password: 'Prueba123',
+      aceptaTerminos: true,
+    })
+    expect(sessionStorage.getItem(CLAVE_SESION)).not.toBeNull()
+  })
+
+  it('muestra los errores de validación del servidor', async () => {
+    mockFetch(json({ status: 400, errors: { '': ['Ya existe una cuenta con ese correo.'] } }, 400))
+    const usuario = renderApp('/registro')
+
+    await completar(usuario)
+    await usuario.click(screen.getByLabelText(/Acepto los términos/))
+    await crearCuenta(usuario)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe una cuenta con ese correo.')
+    expect(screen.getByRole('heading', { level: 1, name: 'Crear cuenta' })).toBeInTheDocument()
+  })
+})
