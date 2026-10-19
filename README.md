@@ -31,3 +31,48 @@ git checkout dev
 ```
 
 Las ramas de trabajo se crean desde `dev`. Ver [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Cómo correrlo en local
+
+Requisitos: .NET 10 SDK, Node.js 24 y PostgreSQL.
+
+1. Secretos de la API (quedan en tu perfil, nunca en el repo). Desde `backend/`:
+
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:TestRH" "Host=localhost;Port=5432;Database=testrh;Username=postgres;Password=<tu-contraseña>" --project src/TestRH.Api
+   ```
+
+   La clave para firmar los tokens (`Jwt:Key`) tiene que ser aleatoria y de al menos 32 caracteres.
+   Estos comandos generan una de 64 y la guardan sin mostrarla:
+
+   ```powershell
+   # PowerShell
+   $key = node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+   dotnet user-secrets set "Jwt:Key" $key --project src/TestRH.Api
+   ```
+
+   ```bash
+   # bash / Git Bash
+   dotnet user-secrets set "Jwt:Key" "$(node -e "console.log(require('crypto').randomBytes(48).toString('base64'))")" --project src/TestRH.Api
+   ```
+
+   Cada integrante genera la suya: no se comparte ni se sube al repo.
+   Para revisar qué quedó guardado: `dotnet user-secrets list --project src/TestRH.Api`.
+
+2. Base de datos y API:
+
+   ```bash
+   dotnet tool restore
+   dotnet ef database update --project src/TestRH.Infrastructure --startup-project src/TestRH.Api
+   dotnet run --project src/TestRH.Api --launch-profile http
+   ```
+
+3. Frontend, en otra terminal:
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   Abrir http://localhost:5173.

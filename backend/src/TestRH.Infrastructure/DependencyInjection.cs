@@ -1,0 +1,65 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using TestRH.Application.Auth;
+using TestRH.Infrastructure.Auth;
+using TestRH.Infrastructure.Identity;
+using TestRH.Infrastructure.Persistence;
+
+namespace TestRH.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
+    {
+        // Cadena de conexión en user-secrets o variables de entorno (RNF-10).
+        services.AddDbContext<AppDbContext>(o => o.UseNpgsql(config.GetConnectionString("TestRH")));
+
+        services.AddIdentityCore<Usuario>(o =>
+            {
+                o.User.RequireUniqueEmail = true;
+                o.Password.RequiredLength = 8;
+                o.Password.RequireDigit = true;
+                o.Password.RequireLowercase = true;
+                o.Password.RequireUppercase = true;
+                o.Password.RequireNonAlphanumeric = false;
+                o.Lockout.MaxFailedAccessAttempts = 5;
+                o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+            })
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddSignInManager()
+            .AddErrorDescriber<IdentityErrorDescriberEs>();
+
+        services.AddOptions<JwtOptions>()
+            .Bind(config.GetSection(JwtOptions.Seccion))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+            {
+                bearer.MapInboundClaims = false;
+                bearer.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = jwt.Value.Issuer,
+                    ValidAudience = jwt.Value.Audience,
+                    IssuerSigningKey = jwt.Value.ClaveFirma(),
+                    NameClaimType = JwtRegisteredClaimNames.Email,
+                    RoleClaimType = JwtTokenService.ClaimRol,
+                    ClockSkew = TimeSpan.FromSeconds(30),
+                };
+            });
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<ITokenService, JwtTokenService>();
+        services.AddScoped<IIdentidadService, IdentidadService>();
+        return services;
+    }
+}
