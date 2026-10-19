@@ -11,8 +11,8 @@ public class AuthServiceTests
 
     public AuthServiceTests() => servicio = new AuthService(identidad, new TokenFalso());
 
-    private static RegistroRequest Registro(bool aceptaTerminos = true) =>
-        new("  Ficticia ", " Prueba  ", "  ficticia@example.com ", "Prueba123", aceptaTerminos);
+    private static RegistroRequest Registro(bool aceptaTerminos = true, string? rol = null) =>
+        new("  Ficticia ", " Prueba  ", "  ficticia@example.com ", "Prueba123", aceptaTerminos, rol);
 
     [Fact]
     public async Task Registrar_sin_aceptar_terminos_falla_y_no_crea_el_usuario()
@@ -33,6 +33,27 @@ public class AuthServiceTests
         Assert.Equal(("ficticia@example.com", "Ficticia", "Prueba"), identidad.UltimoRegistro);
         Assert.Equal(Roles.Candidato, resultado.Respuesta!.Usuario.Rol);
         Assert.Equal($"token-{resultado.Respuesta.Usuario.Id}", resultado.Respuesta.Token);
+    }
+
+    [Fact]
+    public async Task Registrar_con_rol_reclutador_crea_reclutador_y_devuelve_token()
+    {
+        var resultado = await servicio.RegistrarAsync(Registro(rol: " Reclutador "));
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(("ficticia@example.com", "Ficticia", "Prueba"), identidad.UltimoRegistro);
+        Assert.Equal(Roles.Reclutador, resultado.Respuesta!.Usuario.Rol);
+        Assert.Equal("Ficticia", resultado.Respuesta.Usuario.Nombre);
+    }
+
+    [Fact]
+    public async Task Registrar_con_rol_no_permitido_falla_y_no_crea_el_usuario()
+    {
+        var resultado = await servicio.RegistrarAsync(Registro(rol: Roles.Administrador));
+
+        Assert.False(resultado.Exito);
+        Assert.Equal([AuthService.ErrorRolNoPermitido], resultado.Errores);
+        Assert.Equal(0, identidad.Registros);
     }
 
     [Fact]
@@ -83,13 +104,19 @@ public class AuthServiceTests
         public IReadOnlyList<string> ErroresAlRegistrar = [];
         public UsuarioDto? Existente;
 
-        public Task<ResultadoCreacion> RegistrarCandidatoAsync(string email, string password, string nombre, string apellido, CancellationToken ct)
+        public Task<ResultadoCreacion> RegistrarCandidatoAsync(string email, string password, string nombre, string apellido, CancellationToken ct) =>
+            Crear(email, nombre, apellido, Roles.Candidato);
+
+        public Task<ResultadoCreacion> RegistrarReclutadorAsync(string email, string password, string nombre, string apellido, CancellationToken ct) =>
+            Crear(email, nombre, apellido, Roles.Reclutador);
+
+        private Task<ResultadoCreacion> Crear(string email, string nombre, string apellido, string rol)
         {
             Registros++;
             UltimoRegistro = (email, nombre, apellido);
             return Task.FromResult(ErroresAlRegistrar.Count > 0
                 ? new ResultadoCreacion(null, ErroresAlRegistrar)
-                : new ResultadoCreacion(new UsuarioDto(Guid.NewGuid(), email, Roles.Candidato, nombre), []));
+                : new ResultadoCreacion(new UsuarioDto(Guid.NewGuid(), email, rol, nombre), []));
         }
 
         public Task<UsuarioDto?> ValidarCredencialesAsync(string email, string password, CancellationToken ct) =>

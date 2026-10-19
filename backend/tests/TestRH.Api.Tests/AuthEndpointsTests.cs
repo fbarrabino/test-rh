@@ -27,9 +27,9 @@ public class AuthEndpointsTests : IClassFixture<TestRHFactory>
 
     private static string EmailUnico() => $"ficticio-{Guid.NewGuid():N}@example.com";
 
-    private Task<HttpResponseMessage> Registrar(string email, string password = Password, bool aceptaTerminos = true) =>
+    private Task<HttpResponseMessage> Registrar(string email, string password = Password, bool aceptaTerminos = true, string? rol = null) =>
         client.PostAsJsonAsync("/api/auth/registro",
-            new RegistroRequest("Ficticia", "Prueba", email, password, aceptaTerminos));
+            new RegistroRequest("Ficticia", "Prueba", email, password, aceptaTerminos, rol));
 
     private static async Task<string[]> Errores(HttpResponseMessage r) =>
         (await r.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.SelectMany(e => e.Value).ToArray();
@@ -51,6 +51,25 @@ public class AuthEndpointsTests : IClassFixture<TestRHFactory>
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.True(await db.Candidatos.AnyAsync(c => c.UsuarioId == body.Usuario.Id && c.Apellido == "Prueba"));
+    }
+
+    [Fact]
+    public async Task Registro_de_reclutador_crea_cuenta_con_rol_reclutador_y_permite_login()
+    {
+        var email = EmailUnico();
+
+        var r = await Registrar(email, rol: Roles.Reclutador);
+
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        var body = await r.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.Equal(Roles.Reclutador, body!.Usuario.Rol);
+        Assert.Equal("Ficticia", body.Usuario.Nombre);
+
+        var loginResp = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password));
+        Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        var loginBody = await loginResp.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.Equal(Roles.Reclutador, loginBody!.Usuario.Rol);
+        Assert.Equal("Ficticia", loginBody.Usuario.Nombre);
     }
 
     [Fact]

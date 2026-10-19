@@ -7,7 +7,8 @@ public sealed record RegistroRequest(
     [Required(ErrorMessage = "El apellido es obligatorio."), MaxLength(100)] string Apellido,
     [Required(ErrorMessage = "El correo es obligatorio."), EmailAddress(ErrorMessage = "El correo no es válido."), MaxLength(256)] string Email,
     [Required(ErrorMessage = "La contraseña es obligatoria."), MaxLength(128)] string Password,
-    bool AceptaTerminos);
+    bool AceptaTerminos,
+    string? Rol = null);
 
 public sealed record LoginRequest(
     [Required(ErrorMessage = "El correo es obligatorio."), EmailAddress(ErrorMessage = "El correo no es válido.")] string Email,

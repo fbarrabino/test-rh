@@ -34,9 +34,19 @@ Las ramas de trabajo se crean desde `dev`. Ver [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Cómo correrlo en local
 
-Requisitos: .NET 10 SDK, Node.js 24 y PostgreSQL.
+Requisitos: .NET 10 SDK, Node.js 24 y PostgreSQL (con Docker Desktop se levanta en el paso 1).
 
-1. Secretos de la API (quedan en tu perfil, nunca en el repo). Desde `backend/`:
+1. Base de datos con Docker (opcional si ya tenés PostgreSQL). Creá un archivo `.env` en la raíz del repo (está en `.gitignore`):
+
+   ```
+   POSTGRES_PASSWORD=<elegí-una>
+   PGADMIN_PASSWORD=<elegí-otra>
+   ```
+
+   Luego, desde la raíz: `docker compose up -d`. PostgreSQL queda en `localhost:5432` (base `testrh`, usuario `postgres`)
+   y pgAdmin en http://localhost:5050 (usuario `admin@testrh.com`). En pgAdmin, registrá el servidor con host `db`, puerto `5432`.
+
+2. Secretos de la API (quedan en tu perfil, nunca en el repo). Desde `backend/`:
 
    ```bash
    dotnet user-secrets set "ConnectionStrings:TestRH" "Host=localhost;Port=5432;Database=testrh;Username=postgres;Password=<tu-contraseña>" --project src/TestRH.Api
@@ -59,7 +69,7 @@ Requisitos: .NET 10 SDK, Node.js 24 y PostgreSQL.
    Cada integrante genera la suya: no se comparte ni se sube al repo.
    Para revisar qué quedó guardado: `dotnet user-secrets list --project src/TestRH.Api`.
 
-2. Base de datos y API:
+3. Migraciones y API:
 
    ```bash
    dotnet tool restore
@@ -67,7 +77,7 @@ Requisitos: .NET 10 SDK, Node.js 24 y PostgreSQL.
    dotnet run --project src/TestRH.Api --launch-profile http
    ```
 
-3. Frontend, en otra terminal:
+4. Frontend, en otra terminal:
 
    ```bash
    cd frontend

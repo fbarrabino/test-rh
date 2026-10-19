@@ -11,7 +11,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
 {
     public const string CredencialesInvalidas = "Correo o contraseña incorrectos.";
 
-    /// <summary>Registro público: crea una cuenta de Candidato.</summary>
+    /// <summary>Registro público: crea una cuenta de Candidato o Reclutador.</summary>
     [HttpPost("registro")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

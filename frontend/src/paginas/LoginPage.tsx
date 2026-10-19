@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { ApiError, ERROR_INESPERADO, login } from '../api/auth'
+import { ApiError, ERROR_INESPERADO, login, type RolRegistro } from '../api/auth'
 import { AuthLayout } from '../componentes/AuthLayout'
 import { AvisoError, Campo } from '../componentes/Campo'
 import { useSesion } from '../sesion/Sesion'
@@ -11,6 +11,7 @@ type Errores = { email?: string; password?: string }
 export function LoginPage() {
   const { sesion, iniciar } = useSesion()
   const navegar = useNavigate()
+  const [perfil, setPerfil] = useState<RolRegistro>('Candidato')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [recordar, setRecordar] = useState(false)
@@ -44,8 +45,31 @@ export function LoginPage() {
     <AuthLayout>
       <header className="auth-encabezado">
         <h1>Iniciar sesión</h1>
-        <p>Ingresá con tu correo y tu contraseña.</p>
+        <p>
+          {perfil === 'Reclutador'
+            ? 'Ingresá al panel de selección para gestionar puestos, evaluaciones e informes.'
+            : 'Ingresá con tu correo y tu contraseña para acceder a tus evaluaciones.'}
+        </p>
       </header>
+
+      <div className="selector-rol" role="group" aria-label="Tipo de acceso">
+        <button
+          type="button"
+          className="selector-rol-opcion"
+          aria-pressed={perfil === 'Candidato'}
+          onClick={() => setPerfil('Candidato')}
+        >
+          Soy candidato
+        </button>
+        <button
+          type="button"
+          className="selector-rol-opcion"
+          aria-pressed={perfil === 'Reclutador'}
+          onClick={() => setPerfil('Reclutador')}
+        >
+          Soy reclutador
+        </button>
+      </div>
 
       <form className="formulario" onSubmit={enviar} noValidate>
         <AvisoError mensajes={errorServidor} />
@@ -76,7 +100,8 @@ export function LoginPage() {
       </form>
 
       <p className="auth-alternativa">
-        ¿No tenés cuenta? <Link to="/registro">Registrate</Link>
+        ¿No tenés cuenta?{' '}
+        <Link to={perfil === 'Reclutador' ? '/registro?rol=Reclutador' : '/registro'}>Registrate</Link>
       </p>
     </AuthLayout>
   )

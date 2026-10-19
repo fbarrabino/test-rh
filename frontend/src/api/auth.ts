@@ -2,12 +2,15 @@ export type Usuario = { id: string; email: string; rol: string; nombre: string |
 
 export type Sesion = { token: string; expiraEn: string; usuario: Usuario }
 
+export type RolRegistro = 'Candidato' | 'Reclutador'
+
 export type DatosRegistro = {
   nombre: string
   apellido: string
   email: string
   password: string
   aceptaTerminos: boolean
+  rol?: RolRegistro
 }
 
 export const SIN_CONEXION = 'No pudimos conectarnos con el servidor. Revisá tu conexión e intentá de nuevo.'

@@ -129,4 +129,30 @@ describe('Sesión iniciada', () => {
     expect(await titulo('Iniciar sesión')).toBeInTheDocument()
     expect(sessionStorage.getItem(CLAVE_SESION)).toBeNull()
   })
+
+  it('muestra el panel de selección cuando el usuario tiene rol Reclutador', async () => {
+    const sesionReclutador = {
+      ...SESION,
+      usuario: { ...SESION.usuario, rol: 'Reclutador' },
+    }
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesionReclutador))
+    mockFetch(json(sesionReclutador.usuario))
+
+    renderApp('/inicio')
+
+    expect(await titulo('Hola, Ficticia')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Panel de selección y evaluación' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Tablero de procesos' })).toBeInTheDocument()
+  })
+
+  it('muestra las secciones del candidato cuando el usuario tiene rol Candidato', async () => {
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION))
+    mockFetch(json(SESION.usuario))
+
+    renderApp('/inicio')
+
+    expect(await titulo('Hola, Ficticia')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Tu proceso de evaluación' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Mis evaluaciones asignadas' })).toBeInTheDocument()
+  })
 })

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
-import { ApiError, ERROR_INESPERADO, registrar } from '../api/auth'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { ApiError, ERROR_INESPERADO, registrar, type RolRegistro } from '../api/auth'
 import { AuthLayout } from '../componentes/AuthLayout'
 import { AvisoError, Campo } from '../componentes/Campo'
 import { useSesion } from '../sesion/Sesion'
@@ -11,6 +11,9 @@ type Errores = Partial<Record<'nombre' | 'apellido' | 'email' | 'password' | 're
 export function RegistroPage() {
   const { sesion, iniciar } = useSesion()
   const navegar = useNavigate()
+  const [parametros] = useSearchParams()
+  const rolInicial: RolRegistro = parametros.get('rol') === 'Reclutador' ? 'Reclutador' : 'Candidato'
+  const [rol, setRol] = useState<RolRegistro>(rolInicial)
   const [datos, setDatos] = useState({ nombre: '', apellido: '', email: '', password: '', repetir: '' })
   const [aceptaTerminos, setAceptaTerminos] = useState(false)
   const [errores, setErrores] = useState<Errores>({})
@@ -44,6 +47,7 @@ export function RegistroPage() {
         email: datos.email.trim(),
         password: datos.password,
         aceptaTerminos,
+        ...(rol === 'Reclutador' ? { rol: 'Reclutador' } : {}),
       })
       iniciar(sesionNueva, false)
       navegar('/inicio', { replace: true })
@@ -57,8 +61,31 @@ export function RegistroPage() {
     <AuthLayout>
       <header className="auth-encabezado">
         <h1>Crear cuenta</h1>
-        <p>Creá tu cuenta de candidato para responder las evaluaciones que te asignen.</p>
+        <p>
+          {rol === 'Reclutador'
+            ? 'Creá tu cuenta de reclutador para gestionar puestos, evaluaciones e informes.'
+            : 'Creá tu cuenta de candidato para responder las evaluaciones que te asignen.'}
+        </p>
       </header>
+
+      <div className="selector-rol" role="group" aria-label="Tipo de cuenta">
+        <button
+          type="button"
+          className="selector-rol-opcion"
+          aria-pressed={rol === 'Candidato'}
+          onClick={() => setRol('Candidato')}
+        >
+          Soy candidato
+        </button>
+        <button
+          type="button"
+          className="selector-rol-opcion"
+          aria-pressed={rol === 'Reclutador'}
+          onClick={() => setRol('Reclutador')}
+        >
+          Soy reclutador
+        </button>
+      </div>
 
       <form className="formulario" onSubmit={enviar} noValidate>
         <AvisoError mensajes={errorServidor} />
@@ -101,7 +128,7 @@ export function RegistroPage() {
               aria-invalid={errores.terminos ? true : undefined}
               aria-describedby={errores.terminos ? 'error-terminos' : undefined}
             />
-            Acepto los términos y la política de datos personales (Ley 25.326).
+            Acepto los términos y la política de datos personales.
           </label>
           {errores.terminos && (
             <p id="error-terminos" className="campo-error">

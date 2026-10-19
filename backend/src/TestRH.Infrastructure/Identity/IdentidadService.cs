@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.JsonWebTokens;
 using TestRH.Application.Auth;
 using TestRH.Domain;
 using TestRH.Domain.Gestion;
@@ -31,6 +33,29 @@ public sealed class IdentidadService(
         return new ResultadoCreacion(new UsuarioDto(usuario.Id, email, Roles.Candidato, nombre), []);
     }
 
+    public async Task<ResultadoCreacion> RegistrarReclutadorAsync(
+        string email, string password, string nombre, string apellido, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var usuario = new Usuario { UserName = email, Email = email };
+        var resultado = await usuarios.CreateAsync(usuario, password);
+        if (resultado.Succeeded) resultado = await usuarios.AddToRoleAsync(usuario, Roles.Reclutador);
+        if (resultado.Succeeded)
+        {
+            resultado = await usuarios.AddClaimsAsync(usuario, [
+                new Claim(JwtRegisteredClaimNames.GivenName, nombre.Trim()),
+                new Claim(JwtRegisteredClaimNames.FamilyName, apellido.Trim()),
+            ]);
+        }
+        if (!resultado.Succeeded)
+            return new ResultadoCreacion(null, resultado.Errors.Select(e => e.Description).Distinct().ToList());
+
+        await tx.CommitAsync(ct);
+
+        return new ResultadoCreacion(new UsuarioDto(usuario.Id, email, Roles.Reclutador, nombre.Trim()), []);
+    }
+
     public async Task<UsuarioDto?> ValidarCredencialesAsync(string email, string password, CancellationToken ct)
     {
         var usuario = await usuarios.FindByEmailAsync(email);
@@ -54,6 +79,11 @@ public sealed class IdentidadService(
             .Where(c => c.UsuarioId == usuario.Id)
             .Select(c => c.Nombre)
             .FirstOrDefaultAsync(ct);
+        if (nombre is null)
+        {
+            var claims = await usuarios.GetClaimsAsync(usuario);
+            nombre = claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.GivenName)?.Value;
+        }
         return new UsuarioDto(usuario.Id, usuario.Email!, rol, nombre);
     }
 }

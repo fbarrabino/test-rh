@@ -1,0 +1,28 @@
+# Entorno local de base de datos: PostgreSQL + pgAdmin (interfaz web).
+# Las credenciales vienen de un archivo .env en esta carpeta (ignorado por git). Ver README.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: testrh
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - testrh-datos:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@testrh.com
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Definí PGADMIN_PASSWORD en .env}
+    ports:
+      - "5050:80"
+
+volumes:
+  testrh-datos:
