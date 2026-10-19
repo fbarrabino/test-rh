@@ -81,4 +81,28 @@ describe('Registro', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe una cuenta con ese correo.')
     expect(screen.getByRole('heading', { level: 1, name: 'Crear cuenta' })).toBeInTheDocument()
   })
+
+  it('permite crear una cuenta de reclutador y muestra el panel de selección', async () => {
+    const sesionReclutador = {
+      ...SESION,
+      usuario: { ...SESION.usuario, rol: 'Reclutador' },
+    }
+    const fetchFalso = mockFetch(json(sesionReclutador, 201), json(sesionReclutador.usuario))
+    const usuario = renderApp('/registro')
+
+    await usuario.click(screen.getByRole('button', { name: 'Soy reclutador' }))
+    await completar(usuario)
+    await usuario.click(screen.getByLabelText(/Acepto los términos/))
+    await crearCuenta(usuario)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Panel de selección y evaluación' })).toBeInTheDocument()
+    expect(cuerpoEnviado(fetchFalso)).toEqual({
+      nombre: 'Ficticia',
+      apellido: 'Prueba',
+      email: 'ficticia@example.com',
+      password: 'Prueba123',
+      aceptaTerminos: true,
+      rol: 'Reclutador',
+    })
+  })
 })
