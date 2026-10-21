@@ -1,0 +1,57 @@
+using TestRH.Domain.Gestion;
+using TestRH.Domain.Psicometria;
+
+namespace TestRH.Application.Psicometria;
+
+/// <summary>Contrato C-8: catálogo de dimensiones vigentes expuesto al módulo de Gestión.</summary>
+public interface ICatalogoInstrumentos
+{
+    Task<IReadOnlyList<InstrumentoCatalogoDto>> ListarCatalogoVigenteAsync(CancellationToken ct = default);
+    Task<bool> ExisteDimensionVigenteAsync(string instrumentoCodigo, string dimensionCodigo, CancellationToken ct = default);
+}
+
+/// <summary>Contrato C-10: lectura del estado de evaluaciones de una postulación.</summary>
+public interface IEstadoEvaluacionLectura
+{
+    Task<IReadOnlyList<EstadoEvaluacionPostulacionDto>> ObtenerPorPostulacionAsync(Guid postulacionId, CancellationToken ct = default);
+    Task<Guid?> ObtenerPostulacionDeEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default);
+}
+
+/// <summary>Repositorio y Unit of Work para el módulo de Psicometría y vínculo con Gestión.</summary>
+public interface IPsicometriaRepositorio
+{
+    // Instrumentos
+    Task<IReadOnlyList<Instrumento>> ListarInstrumentosAsync(CancellationToken ct = default);
+    Task<Instrumento?> ObtenerInstrumentoCompletoAsync(Guid id, CancellationToken ct = default);
+    Task<IReadOnlyList<Instrumento>> ObtenerInstrumentosCompletosAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+    Task<int> ObtenerUltimaVersionAsync(string codigo, CancellationToken ct = default);
+    Task<bool> FueUsadoEnEvaluacionAsync(Guid instrumentoId, CancellationToken ct = default);
+    Task<IReadOnlySet<Guid>> ObtenerInstrumentosUsadosIdsAsync(CancellationToken ct = default);
+    Task AgregarInstrumentoAsync(Instrumento instrumento, CancellationToken ct = default);
+    Task ReemplazarEstructuraInstrumentoAsync(Instrumento instrumento, Action poblarNuevaEstructura, CancellationToken ct = default);
+
+    // Baterías
+    Task<IReadOnlyList<Bateria>> ListarBateriasAsync(CancellationToken ct = default);
+    Task<Bateria?> ObtenerBateriaAsync(Guid id, CancellationToken ct = default);
+    Task AgregarBateriaAsync(Bateria bateria, CancellationToken ct = default);
+
+    // Candidatos, Postulaciones y Consentimientos (esquema gestion)
+    Task<IReadOnlyList<CandidatoAsignableDto>> ListarCandidatosAsignablesAsync(CancellationToken ct = default);
+    Task<Candidato?> ObtenerCandidatoPorIdAsync(Guid candidatoId, CancellationToken ct = default);
+    Task<Candidato?> ObtenerCandidatoPorUsuarioIdAsync(Guid usuarioId, CancellationToken ct = default);
+    Task<Postulacion> ObtenerOCrearPostulacionAsync(Guid puestoId, Guid candidatoId, Guid reclutadorUsuarioId, DateTime fechaAlta, CancellationToken ct = default);
+    Task<Postulacion?> ObtenerPostulacionAsync(Guid postulacionId, CancellationToken ct = default);
+    Task<IReadOnlyList<Postulacion>> ListarPostulacionesDeCandidatoAsync(Guid candidatoId, CancellationToken ct = default);
+    Task<bool> TieneConsentimientoVigenteAsync(Guid candidatoId, CancellationToken ct = default);
+    Task RegistrarConsentimientoAsync(ConsentimientoInformado consentimiento, CancellationToken ct = default);
+
+    // Evaluaciones
+    Task<Evaluacion?> ObtenerEvaluacionCompletaAsync(Guid evaluacionId, CancellationToken ct = default);
+    Task<IReadOnlyList<Evaluacion>> ListarEvaluacionesCompletasAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<Evaluacion>> ListarEvaluacionesPorPostulacionesAsync(IReadOnlyCollection<Guid> postulacionIds, CancellationToken ct = default);
+    Task AgregarEvaluacionAsync(Evaluacion evaluacion, CancellationToken ct = default);
+    Task GuardarRespuestaAsync(Evaluacion evaluacion, Respuesta respuesta, bool esNueva, CancellationToken ct = default);
+    Task RegistrarCorreccionAtomicaAsync(Evaluacion evaluacion, IReadOnlyCollection<Puntaje> puntajes, Postulacion? postulacion, CancellationToken ct = default);
+
+    Task GuardarCambiosAsync(CancellationToken ct = default);
+}

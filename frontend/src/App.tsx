@@ -1,7 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { EvaluacionesReclutadorPage } from './paginas/EvaluacionesReclutadorPage'
 import { InicioPage } from './paginas/InicioPage'
+import { InstrumentosPage } from './paginas/InstrumentosPage'
 import { LoginPage } from './paginas/LoginPage'
+import { MisEvaluacionesPage } from './paginas/MisEvaluacionesPage'
 import { RegistroPage } from './paginas/RegistroPage'
+import { RendirEvaluacionPage } from './paginas/RendirEvaluacionPage'
 import { RutaProtegida } from './sesion/Sesion'
 
 export function App() {
@@ -14,6 +18,38 @@ export function App() {
         element={
           <RutaProtegida>
             <InicioPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/instrumentos"
+        element={
+          <RutaProtegida>
+            <InstrumentosPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/evaluaciones"
+        element={
+          <RutaProtegida>
+            <EvaluacionesReclutadorPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/mis-evaluaciones"
+        element={
+          <RutaProtegida>
+            <MisEvaluacionesPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/mis-evaluaciones/:id"
+        element={
+          <RutaProtegida>
+            <RendirEvaluacionPage />
           </RutaProtegida>
         }
       />
