@@ -426,5 +426,6 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogo
                         inst?.Version ?? 1,
                         bi.Orden);
                 })
-                .ToList());
+                .ToList(),
+            CodigosAccesoPsicometria.ParaBateria(b.Id));
 }

@@ -137,6 +137,7 @@ export type BateriaDto = {
   nombre: string
   activa: boolean
   instrumentos: BateriaInstrumentoItemDto[]
+  codigoAcceso?: string
 }
 
 export type CrearBateriaRequest = {
@@ -314,6 +315,12 @@ export const asignarEvaluacion = (
 // Rendición (Candidato)
 export const listarMisEvaluaciones = (token: string) =>
   pedirAuth<EvaluacionCandidatoResumenDto[]>(token, '/api/mis-evaluaciones')
+
+export const desbloquearEvaluacionPorCodigo = (token: string, codigo: string) =>
+  pedirAuth<EvaluacionCandidatoResumenDto>(token, '/api/mis-evaluaciones/desbloquear', {
+    method: 'POST',
+    body: JSON.stringify({ codigo }),
+  })
 
 export const obtenerMiEvaluacion = (token: string, id: string) =>
   pedirAuth<EvaluacionParaRendirDto>(token, `/api/mis-evaluaciones/${id}`)

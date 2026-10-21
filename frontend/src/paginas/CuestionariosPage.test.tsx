@@ -51,7 +51,7 @@ describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
     ).toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Nuevo cuestionario' }))
-    await usuario.type(screen.getByLabelText('Código del cuestionario'), 'LIDER-FICT')
+    await usuario.type(screen.getByLabelText(/Código del cuestionario/i), 'LIDER-FICT')
     await usuario.type(
       screen.getByLabelText('Nombre del cuestionario'),
       'Cuestionario Ficticio de Liderazgo',
@@ -68,6 +68,12 @@ describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
     )
     expect(fetchFalso.mock.calls[2][0]).toBe('/api/instrumentos')
     expect(cuerpoEnviado(fetchFalso, 2).codigo).toBe('LIDER-FICT')
+
+    // Cambiar al apartado separado de Baterías
+    await usuario.click(screen.getByRole('tab', { name: /Apartado de Baterías/i }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Baterías de evaluación' }),
+    ).toBeInTheDocument()
   })
 
   it('permite asignar un cuestionario a un candidato y muestra los puntajes corregidos', async () => {
@@ -258,5 +264,37 @@ describe('Rendición de cuestionarios (Candidato)', () => {
         name: '¡Gracias por completar tu evaluación!',
       }),
     ).toBeInTheDocument()
+  })
+
+  it('permite al candidato desbloquear un test ingresando el código compartido por el reclutador', async () => {
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION))
+    const evaluacionDesbloqueada = {
+      id: '99999999-9999-9999-9999-999999999999',
+      titulo: 'Cuestionario Ficticio de Competencias Laborales',
+      instrumentos: ['Cuestionario Ficticio de Competencias Laborales'],
+      estado: 'Asignada',
+      totalItems: 4,
+      itemsRespondidos: 0,
+      fechaAsignacion: '2026-10-21T18:00:00Z',
+      fechaInicio: null,
+      fechaEnvio: null,
+    }
+
+    const fetchFalso = mockFetch(json([]), json(evaluacionDesbloqueada, 201))
+    const usuario = renderApp('/mis-evaluaciones')
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'No tenés evaluaciones pendientes' }),
+    ).toBeInTheDocument()
+
+    await usuario.type(screen.getByLabelText('Código de acceso al test'), 'cps-fict')
+    await usuario.click(screen.getByRole('button', { name: 'Desbloquear test' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '¡Evaluación "Cuestionario Ficticio de Competencias Laborales" desbloqueada! Ya podés comenzar a responderla.',
+    )
+    expect(fetchFalso.mock.calls[1][0]).toBe('/api/mis-evaluaciones/desbloquear')
+    expect(cuerpoEnviado(fetchFalso, 1)).toEqual({ codigo: 'CPS-FICT' })
+    expect(screen.getByRole('link', { name: 'Comenzar evaluación' })).toBeInTheDocument()
   })
 })

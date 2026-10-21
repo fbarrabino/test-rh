@@ -30,6 +30,14 @@ export function App() {
         }
       />
       <Route
+        path="/baterias"
+        element={
+          <RutaProtegida>
+            <InstrumentosPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
         path="/evaluaciones"
         element={
           <RutaProtegida>

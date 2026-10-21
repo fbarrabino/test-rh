@@ -51,6 +51,20 @@ public sealed class EvaluacionesController(EvaluacionService servicio) : Control
     }
 
     [Authorize(Roles = Roles.Candidato)]
+    [HttpPost("mis-evaluaciones/desbloquear")]
+    [ProducesResponseType<EvaluacionCandidatoResumenDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> DesbloquearPorCodigo(DesbloquearEvaluacionRequest req, CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+
+        var resultado = await servicio.DesbloquearPorCodigoAsync(usuarioId, req.Codigo, ct);
+        if (!resultado.Exito) return Errores(resultado.Errores);
+
+        return Created($"/api/mis-evaluaciones/{resultado.Valor!.Id}", resultado.Valor);
+    }
+
+    [Authorize(Roles = Roles.Candidato)]
     [HttpGet("mis-evaluaciones/{id:guid}")]
     [ProducesResponseType<EvaluacionParaRendirDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
