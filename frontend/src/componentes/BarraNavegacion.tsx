@@ -30,7 +30,15 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
                   pathname.startsWith('/instrumentos') ? 'barra-enlace activo' : 'barra-enlace'
                 }
               >
-                Cuestionarios y baterías
+                Cuestionarios
+              </Link>
+              <Link
+                to="/baterias"
+                className={
+                  pathname.startsWith('/baterias') ? 'barra-enlace activo' : 'barra-enlace'
+                }
+              >
+                Baterías
               </Link>
               <Link
                 to="/evaluaciones"

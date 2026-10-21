@@ -154,12 +154,19 @@ public sealed record BateriaInstrumentoItemDto(
     int Version,
     int Orden);
 
+public static class CodigosAccesoPsicometria
+{
+    public static string ParaBateria(Guid bateriaId) =>
+        $"BAT-{bateriaId.ToString("N")[..6].ToUpperInvariant()}";
+}
+
 public sealed record BateriaDto(
     Guid Id,
     Guid PuestoId,
     string Nombre,
     bool Activa,
-    IReadOnlyList<BateriaInstrumentoItemDto> Instrumentos);
+    IReadOnlyList<BateriaInstrumentoItemDto> Instrumentos,
+    string CodigoAcceso = "");
 
 public sealed record BateriaInstrumentoEntradaDto(Guid InstrumentoId, int Orden);
 
@@ -181,6 +188,9 @@ public sealed record AsignarEvaluacionRequest(
     Guid CandidatoId,
     Guid? BateriaId = null,
     Guid? InstrumentoId = null);
+
+public sealed record DesbloquearEvaluacionRequest(
+    [Required(ErrorMessage = "Ingresá el código de acceso del cuestionario o batería.")] string Codigo);
 
 public sealed record PuntajeDimensionResumenDto(
     Guid InstrumentoId,

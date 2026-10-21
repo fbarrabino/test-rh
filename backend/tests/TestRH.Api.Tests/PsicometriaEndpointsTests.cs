@@ -206,4 +206,34 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
         Assert.Equal(80m, dim.Percentil);
         Assert.Equal("Consolidado", dim.Descriptor);
     }
+
+    [Fact]
+    public async Task Candidato_puede_desbloquear_cuestionario_con_el_codigo_del_instrumento_sin_duplicar_pendientes()
+    {
+        var (reclutador, _) = await CrearClienteConRolAsync(Roles.Reclutador);
+        var (candidato, _) = await CrearClienteConRolAsync(Roles.Candidato);
+
+        var rCrear = await reclutador.PostAsJsonAsync("/api/instrumentos", SolicitudInstrumentoFicticio("COD-DESBLOQ"));
+        Assert.Equal(HttpStatusCode.Created, rCrear.StatusCode);
+
+        // Código inexistente devuelve 400
+        var rInvalido = await candidato.PostAsJsonAsync("/api/mis-evaluaciones/desbloquear",
+            new DesbloquearEvaluacionRequest("NO-EXISTE"));
+        Assert.Equal(HttpStatusCode.BadRequest, rInvalido.StatusCode);
+
+        // Código válido del cuestionario crea y desbloquea la evaluación para la candidata
+        var rDesbloqueo1 = await candidato.PostAsJsonAsync("/api/mis-evaluaciones/desbloquear",
+            new DesbloquearEvaluacionRequest("  cod-desbloq "));
+        Assert.Equal(HttpStatusCode.Created, rDesbloqueo1.StatusCode);
+        var ev1 = (await rDesbloqueo1.Content.ReadFromJsonAsync<EvaluacionCandidatoResumenDto>())!;
+        Assert.Equal(EstadosEvaluacion.Asignada, ev1.Estado);
+        Assert.Equal(2, ev1.TotalItems);
+
+        // Si vuelve a ingresar el mismo código mientras sigue pendiente, reutiliza la evaluación sin duplicarla
+        var rDesbloqueo2 = await candidato.PostAsJsonAsync("/api/mis-evaluaciones/desbloquear",
+            new DesbloquearEvaluacionRequest("COD-DESBLOQ"));
+        Assert.Equal(HttpStatusCode.Created, rDesbloqueo2.StatusCode);
+        var ev2 = (await rDesbloqueo2.Content.ReadFromJsonAsync<EvaluacionCandidatoResumenDto>())!;
+        Assert.Equal(ev1.Id, ev2.Id);
+    }
 }

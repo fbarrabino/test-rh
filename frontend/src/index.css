@@ -1041,6 +1041,51 @@ a:hover {
   border-top: 1px solid var(--borde);
 }
 
+.selector-apartado {
+  max-width: 520px;
+}
+
+.caja-codigo-compartir {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--fondo);
+  border: 1px dashed var(--petroleo);
+  border-radius: 6px;
+}
+
+.etiqueta-codigo {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--tinta-suave);
+}
+
+.valor-codigo {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.9375rem;
+  letter-spacing: 0.04em;
+  color: var(--petroleo);
+}
+
+.fila-desbloqueo {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.campo-codigo-desbloqueo {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.fila-desbloqueo .boton-primario {
+  margin-top: 0;
+  height: 46px;
+}
+
 /* ---------- Responsive y movimiento ---------- */
 
 @media (max-width: 900px) {

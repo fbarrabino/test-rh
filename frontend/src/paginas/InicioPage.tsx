@@ -10,6 +10,8 @@ type TarjetaModulo = {
   estado: string
   ruta?: string
   accion?: string
+  rutaSecundaria?: string
+  accionSecundaria?: string
 }
 
 const MODULOS_RECLUTADOR: TarjetaModulo[] = [
@@ -24,10 +26,12 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
   {
     titulo: 'Instrumentos y baterías',
     descripcion:
-      'Configuración de cuestionarios psicométricos, armado de baterías y asignación a candidatos.',
+      'Configuración de cuestionarios psicométricos, armado de baterías y códigos de acceso para candidatos.',
     estado: 'Catálogo activo',
     ruta: '/instrumentos',
-    accion: 'Gestionar cuestionarios',
+    accion: 'Cuestionarios',
+    rutaSecundaria: '/baterias',
+    accionSecundaria: 'Baterías',
   },
   {
     titulo: 'Empresas y puestos',
@@ -145,6 +149,11 @@ export function InicioPage() {
                     <Link to={m.ruta} className="boton-enlace">
                       {m.accion}
                     </Link>
+                    {m.rutaSecundaria && m.accionSecundaria && (
+                      <Link to={m.rutaSecundaria} className="boton-enlace-secundario boton-chico">
+                        {m.accionSecundaria}
+                      </Link>
+                    )}
                   </div>
                 )}
               </article>

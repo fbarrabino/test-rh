@@ -133,6 +133,101 @@ public sealed class EvaluacionService(
     }
 
     /// <summary>
+    /// Permite al candidato autodesbloquear un cuestionario o batería ingresando el código compartido por el reclutador.
+    /// Si ya tenía una evaluación en curso o pendiente para esa batería, la reutiliza sin duplicar.
+    /// </summary>
+    public async Task<ResultadoOperacion<EvaluacionCandidatoResumenDto>> DesbloquearPorCodigoAsync(
+        Guid usuarioId,
+        string codigo,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(codigo))
+            return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo("Ingresá un código válido para desbloquear la evaluación.");
+
+        var candidato = await repo.ObtenerCandidatoPorUsuarioIdAsync(usuarioId, ct);
+        if (candidato is null)
+            return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo("No se encontró el perfil de candidato para tu usuario.");
+
+        var codigoNorm = codigo.Trim().ToUpperInvariant();
+        var baterias = await repo.ListarBateriasAsync(ct);
+        var instrumentos = await repo.ListarInstrumentosAsync(ct);
+
+        Bateria? bateria = baterias.FirstOrDefault(b =>
+            b.Activa &&
+            string.Equals(CodigosAccesoPsicometria.ParaBateria(b.Id), codigoNorm, StringComparison.OrdinalIgnoreCase));
+
+        if (bateria is null)
+        {
+            var instrumento = instrumentos
+                .Where(i => i.Activo && string.Equals(i.Codigo, codigoNorm, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(i => i.Version)
+                .FirstOrDefault();
+
+            if (instrumento is null)
+            {
+                return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo(
+                    $"No se encontró ningún cuestionario o batería activa con el código '{codigoNorm}'.");
+            }
+
+            bateria = baterias.FirstOrDefault(b =>
+                b.Activa &&
+                b.Instrumentos.Count == 1 &&
+                b.Instrumentos[0].InstrumentoId == instrumento.Id);
+
+            if (bateria is null)
+            {
+                bateria = Bateria.Crear(instrumento.Nombre);
+                bateria.AgregarInstrumento(instrumento, 1);
+                await repo.AgregarBateriaAsync(bateria, ct);
+            }
+        }
+
+        var mapaInst = instrumentos.ToDictionary(i => i.Id);
+        var idsInst = bateria.Instrumentos.Select(i => i.InstrumentoId).ToList();
+        if (idsInst.Any(id => !mapaInst.TryGetValue(id, out var inst) || !inst.Activo))
+        {
+            return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo(
+                "El cuestionario o batería asociado al código se encuentra inactivo.");
+        }
+
+        // Si el candidato ya tiene una evaluación pendiente o en curso para esta batería, se la devuelve sin duplicar.
+        var postulacionesPrevias = await repo.ListarPostulacionesDeCandidatoAsync(candidato.Id, ct);
+        if (postulacionesPrevias.Count > 0)
+        {
+            var evalsPrevias = await repo.ListarEvaluacionesPorPostulacionesAsync(
+                postulacionesPrevias.Select(p => p.Id).ToList(), ct);
+            var existente = evalsPrevias.FirstOrDefault(e =>
+                e.BateriaId == bateria.Id &&
+                (e.Estado == EstadosEvaluacion.Asignada || e.Estado == EstadosEvaluacion.EnCurso));
+
+            if (existente is not null)
+            {
+                return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Ok(
+                    AResumenCandidato(existente, bateria, mapaInst));
+            }
+        }
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        var postulacion = await repo.ObtenerOCrearPostulacionAsync(
+            bateria.PuestoId,
+            candidato.Id,
+            usuarioId,
+            ahora,
+            ct);
+
+        var snapshotVersiones = bateria.Instrumentos
+            .Select(bi => (bi.InstrumentoId, bi.Orden))
+            .ToList();
+
+        var nuevaEvaluacion = Evaluacion.Asignar(postulacion.Id, bateria.Id, snapshotVersiones, ahora);
+        await repo.AgregarEvaluacionAsync(nuevaEvaluacion, ct);
+        await repo.GuardarCambiosAsync(ct);
+
+        return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Ok(
+            AResumenCandidato(nuevaEvaluacion, bateria, mapaInst));
+    }
+
+    /// <summary>
     /// Devuelve la evaluación para rendir solo si pertenece al candidato autenticado; null si no existe o es de otro (404).
     /// </summary>
     public async Task<EvaluacionParaRendirDto?> ObtenerParaRendirAsync(Guid usuarioId, Guid evaluacionId, CancellationToken ct = default)
