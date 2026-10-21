@@ -1,0 +1,469 @@
+using TestRH.Domain.Gestion;
+using TestRH.Domain.Psicometria;
+
+namespace TestRH.Application.Psicometria;
+
+/// <summary>
+/// Flujo de asignación, rendición con retoma, consentimiento y corrección atómica (RF-04, RF-05, EVA-04, C-10).
+/// </summary>
+public sealed class EvaluacionService(
+    IPsicometriaRepositorio repo,
+    ICorrectorFactory correctorFactory,
+    TimeProvider reloj) : IEstadoEvaluacionLectura
+{
+    public const string TextoConsentimientoVigente =
+        "Autorizo el tratamiento confidencial de mis respuestas con fines de evaluación laboral y tomo conocimiento de que los puntajes numéricos serán procesados de forma estrictamente anonimizada (sin nombre, documento ni correo) por un asistente de inteligencia artificial como apoyo descriptivo para el profesional reclutador.";
+
+    public Task<IReadOnlyList<CandidatoAsignableDto>> ListarCandidatosAsignablesAsync(CancellationToken ct = default) =>
+        repo.ListarCandidatosAsignablesAsync(ct);
+
+    public async Task<ResultadoOperacion<EvaluacionResumenReclutadorDto>> AsignarAsync(
+        Guid reclutadorUsuarioId,
+        AsignarEvaluacionRequest req,
+        CancellationToken ct = default)
+    {
+        if (req.CandidatoId == Guid.Empty)
+            return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("Debés seleccionar un candidato.");
+
+        var candidato = await repo.ObtenerCandidatoPorIdAsync(req.CandidatoId, ct);
+        if (candidato is null)
+            return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("El candidato seleccionado no existe.");
+
+        Bateria? bateria = null;
+        if (req.BateriaId is { } batId && batId != Guid.Empty)
+        {
+            bateria = await repo.ObtenerBateriaAsync(batId, ct);
+            if (bateria is null || !bateria.Activa)
+                return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La batería seleccionada no existe o está inactiva.");
+        }
+        else if (req.InstrumentoId is { } instId && instId != Guid.Empty)
+        {
+            var instrumento = await repo.ObtenerInstrumentoCompletoAsync(instId, ct);
+            if (instrumento is null || !instrumento.Activo)
+                return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("El cuestionario seleccionado no existe o está inactivo.");
+
+            var existentes = await repo.ListarBateriasAsync(ct);
+            bateria = existentes.FirstOrDefault(b =>
+                b.Activa &&
+                b.Instrumentos.Count == 1 &&
+                b.Instrumentos[0].InstrumentoId == instId);
+
+            if (bateria is null)
+            {
+                bateria = Bateria.Crear(instrumento.Nombre);
+                bateria.AgregarInstrumento(instrumento, 1);
+                await repo.AgregarBateriaAsync(bateria, ct);
+            }
+        }
+        else
+        {
+            return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("Debés indicar un cuestionario o una batería para asignar.");
+        }
+
+        var idsInstrumentos = bateria.Instrumentos.Select(i => i.InstrumentoId).ToList();
+        var instrumentos = await repo.ObtenerInstrumentosCompletosAsync(idsInstrumentos, ct);
+        if (instrumentos.Count != idsInstrumentos.Count || instrumentos.Any(i => !i.Activo))
+            return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La batería contiene instrumentos inactivos o inexistentes.");
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        var postulacion = await repo.ObtenerOCrearPostulacionAsync(
+            bateria.PuestoId,
+            candidato.Id,
+            reclutadorUsuarioId,
+            ahora,
+            ct);
+
+        var snapshotVersiones = bateria.Instrumentos
+            .Select(bi => (bi.InstrumentoId, bi.Orden))
+            .ToList();
+
+        var evaluacion = Evaluacion.Asignar(postulacion.Id, bateria.Id, snapshotVersiones, ahora);
+        await repo.AgregarEvaluacionAsync(evaluacion, ct);
+        await repo.GuardarCambiosAsync(ct);
+
+        var candidatos = await repo.ListarCandidatosAsignablesAsync(ct);
+        var infoCandidato = candidatos.FirstOrDefault(c => c.Id == candidato.Id);
+        var mapaInst = instrumentos.ToDictionary(i => i.Id);
+
+        return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Ok(
+            AResumenReclutador(evaluacion, postulacion, infoCandidato, bateria, mapaInst));
+    }
+
+    public async Task<IReadOnlyList<EvaluacionResumenReclutadorDto>> ListarParaReclutadorAsync(CancellationToken ct = default)
+    {
+        var evaluaciones = await repo.ListarEvaluacionesCompletasAsync(ct);
+        if (evaluaciones.Count == 0) return [];
+
+        var baterias = (await repo.ListarBateriasAsync(ct)).ToDictionary(b => b.Id);
+        var instrumentos = (await repo.ListarInstrumentosAsync(ct)).ToDictionary(i => i.Id);
+        var candidatos = (await repo.ListarCandidatosAsignablesAsync(ct)).ToDictionary(c => c.Id);
+
+        var resultado = new List<EvaluacionResumenReclutadorDto>(evaluaciones.Count);
+        foreach (var ev in evaluaciones.OrderByDescending(e => e.FechaAsignacion))
+        {
+            var postulacion = await repo.ObtenerPostulacionAsync(ev.PostulacionId, ct);
+            if (postulacion is null) continue;
+
+            candidatos.TryGetValue(postulacion.CandidatoId, out var cand);
+            baterias.TryGetValue(ev.BateriaId, out var bat);
+            resultado.Add(AResumenReclutador(ev, postulacion, cand, bat, instrumentos));
+        }
+
+        return resultado;
+    }
+
+    public async Task<IReadOnlyList<EvaluacionCandidatoResumenDto>> ListarMisEvaluacionesAsync(Guid usuarioId, CancellationToken ct = default)
+    {
+        var candidato = await repo.ObtenerCandidatoPorUsuarioIdAsync(usuarioId, ct);
+        if (candidato is null) return [];
+
+        var postulaciones = await repo.ListarPostulacionesDeCandidatoAsync(candidato.Id, ct);
+        if (postulaciones.Count == 0) return [];
+
+        var evaluaciones = await repo.ListarEvaluacionesPorPostulacionesAsync(
+            postulaciones.Select(p => p.Id).ToList(), ct);
+
+        var baterias = (await repo.ListarBateriasAsync(ct)).ToDictionary(b => b.Id);
+        var instrumentos = (await repo.ListarInstrumentosAsync(ct)).ToDictionary(i => i.Id);
+
+        return evaluaciones
+            .OrderByDescending(e => e.FechaAsignacion)
+            .Select(ev => AResumenCandidato(ev, baterias.GetValueOrDefault(ev.BateriaId), instrumentos))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Devuelve la evaluación para rendir solo si pertenece al candidato autenticado; null si no existe o es de otro (404).
+    /// </summary>
+    public async Task<EvaluacionParaRendirDto?> ObtenerParaRendirAsync(Guid usuarioId, Guid evaluacionId, CancellationToken ct = default)
+    {
+        var (evaluacion, candidato, _) = await ObtenerEvaluacionPropiaAsync(usuarioId, evaluacionId, ct);
+        if (evaluacion is null || candidato is null) return null;
+
+        var bateria = await repo.ObtenerBateriaAsync(evaluacion.BateriaId, ct);
+        var idsInst = evaluacion.Instrumentos.OrderBy(i => i.Orden).Select(i => i.InstrumentoId).ToList();
+        var instrumentos = (await repo.ObtenerInstrumentosCompletosAsync(idsInst, ct)).ToDictionary(i => i.Id);
+        var consentimiento = await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
+
+        var itemsParaRendir = new List<ItemParaRendirDto>();
+        var ordenGlobal = 1;
+
+        foreach (var evInst in evaluacion.Instrumentos.OrderBy(i => i.Orden))
+        {
+            if (!instrumentos.TryGetValue(evInst.InstrumentoId, out var inst)) continue;
+            foreach (var item in inst.Items.OrderBy(x => x.Orden))
+            {
+                itemsParaRendir.Add(new ItemParaRendirDto(
+                    item.Id,
+                    inst.Id,
+                    inst.Nombre,
+                    ordenGlobal++,
+                    item.Orden,
+                    item.Enunciado,
+                    item.Opciones
+                        .OrderBy(o => o.Orden)
+                        .Select(o => new OpcionParaRendirDto(o.Id, o.Orden, o.Texto))
+                        .ToList()));
+            }
+        }
+
+        var respondidos = evaluacion.Respuestas
+            .Where(r => r.OpcionRespuestaId.HasValue)
+            .Select(r => new RespuestaGuardadaDto(r.ItemId, r.OpcionRespuestaId, r.LatenciaMs))
+            .ToList();
+
+        var idsRespondidos = respondidos.Select(r => r.ItemId).ToHashSet();
+        var siguienteItem = itemsParaRendir.FirstOrDefault(i => !idsRespondidos.Contains(i.Id))?.Id;
+
+        return new EvaluacionParaRendirDto(
+            evaluacion.Id,
+            bateria?.Nombre ?? itemsParaRendir.FirstOrDefault()?.InstrumentoNombre ?? "Evaluación",
+            evaluacion.Estado,
+            consentimiento,
+            TextoConsentimientoVigente,
+            itemsParaRendir,
+            respondidos,
+            siguienteItem);
+    }
+
+    public async Task<ResultadoOperacion<EvaluacionParaRendirDto>?> IniciarAsync(
+        Guid usuarioId,
+        Guid evaluacionId,
+        IniciarEvaluacionRequest req,
+        CancellationToken ct = default)
+    {
+        var (evaluacion, candidato, _) = await ObtenerEvaluacionPropiaAsync(usuarioId, evaluacionId, ct);
+        if (evaluacion is null || candidato is null) return null;
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        var yaConsintio = await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
+
+        if (!yaConsintio)
+        {
+            if (!req.AceptaTratamientoDatos || !req.AceptaUsoIA)
+            {
+                return ResultadoOperacion<EvaluacionParaRendirDto>.Fallo(
+                    "Debés aceptar el consentimiento informado y el aviso de uso de IA antes de iniciar la evaluación.");
+            }
+
+            var consentimiento = ConsentimientoInformado.Registrar(
+                candidato.Id,
+                req.AceptaTratamientoDatos,
+                req.AceptaUsoIA,
+                ahora);
+            await repo.RegistrarConsentimientoAsync(consentimiento, ct);
+        }
+
+        try
+        {
+            evaluacion.Iniciar(ahora);
+            await repo.GuardarCambiosAsync(ct);
+
+            var vista = await ObtenerParaRendirAsync(usuarioId, evaluacionId, ct);
+            return ResultadoOperacion<EvaluacionParaRendirDto>.Ok(vista!);
+        }
+        catch (TransicionEstadoInvalidaException ex)
+        {
+            return ResultadoOperacion<EvaluacionParaRendirDto>.Fallo(ex.Message);
+        }
+    }
+
+    public async Task<ResultadoOperacion<RespuestaGuardadaDto>?> GuardarRespuestaAsync(
+        Guid usuarioId,
+        Guid evaluacionId,
+        GuardarRespuestaRequest req,
+        CancellationToken ct = default)
+    {
+        var (evaluacion, _, _) = await ObtenerEvaluacionPropiaAsync(usuarioId, evaluacionId, ct);
+        if (evaluacion is null) return null;
+
+        var idsInst = evaluacion.Instrumentos.Select(i => i.InstrumentoId).ToList();
+        var instrumentos = await repo.ObtenerInstrumentosCompletosAsync(idsInst, ct);
+        var item = instrumentos.SelectMany(i => i.Items).FirstOrDefault(i => i.Id == req.ItemId);
+
+        if (item is null)
+            return ResultadoOperacion<RespuestaGuardadaDto>.Fallo("El ítem no pertenece a esta evaluación.");
+
+        if (item.Opciones.All(o => o.Id != req.OpcionRespuestaId))
+            return ResultadoOperacion<RespuestaGuardadaDto>.Fallo("La opción seleccionada no pertenece al ítem.");
+
+        try
+        {
+            var ahora = reloj.GetUtcNow().UtcDateTime;
+            var existia = evaluacion.Respuestas.Any(r => r.ItemId == req.ItemId);
+            var respuesta = evaluacion.RegistrarRespuesta(req.ItemId, req.OpcionRespuestaId, req.LatenciaMs, ahora);
+
+            await repo.GuardarRespuestaAsync(evaluacion, respuesta, !existia, ct);
+            await repo.GuardarCambiosAsync(ct);
+
+            return ResultadoOperacion<RespuestaGuardadaDto>.Ok(
+                new RespuestaGuardadaDto(respuesta.ItemId, respuesta.OpcionRespuestaId, respuesta.LatenciaMs));
+        }
+        catch (Exception ex) when (ex is TransicionEstadoInvalidaException or ArgumentException)
+        {
+            return ResultadoOperacion<RespuestaGuardadaDto>.Fallo(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Envío definitivo idempotente: valida que no falten respuestas, ejecuta el motor determinístico (EVA-02)
+    /// y persiste los puntajes y el estado Corregida en un único Unit of Work.
+    /// </summary>
+    public async Task<ResultadoOperacion<EvaluacionCandidatoResumenDto>?> EnviarYCorregirAsync(
+        Guid usuarioId,
+        Guid evaluacionId,
+        CancellationToken ct = default)
+    {
+        var (evaluacion, _, postulacion) = await ObtenerEvaluacionPropiaAsync(usuarioId, evaluacionId, ct);
+        if (evaluacion is null) return null;
+
+        var bateria = await repo.ObtenerBateriaAsync(evaluacion.BateriaId, ct);
+        var idsInst = evaluacion.Instrumentos.OrderBy(i => i.Orden).Select(i => i.InstrumentoId).ToList();
+        var instrumentos = await repo.ObtenerInstrumentosCompletosAsync(idsInst, ct);
+        var mapaInst = instrumentos.ToDictionary(i => i.Id);
+
+        // Idempotencia (EVA-04 punto 9): si ya está Corregida, devuelve el resumen sin recalcular ni duplicar.
+        if (evaluacion.Estado == EstadosEvaluacion.Corregida)
+        {
+            return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Ok(
+                AResumenCandidato(evaluacion, bateria, mapaInst));
+        }
+
+        try
+        {
+            var ahora = reloj.GetUtcNow().UtcDateTime;
+            var respuestasEntrada = evaluacion.Respuestas
+                .Select(r => new RespuestaEntrada(r.ItemId, r.OpcionRespuestaId))
+                .ToList();
+
+            var todosLosPuntajes = new List<Puntaje>();
+            foreach (var evInst in evaluacion.Instrumentos.OrderBy(i => i.Orden))
+            {
+                if (!mapaInst.TryGetValue(evInst.InstrumentoId, out var inst))
+                    return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo("Uno de los instrumentos de la evaluación no está disponible.");
+
+                var respuestasDelInstrumento = inst.Items
+                    .Select(item => respuestasEntrada.FirstOrDefault(r => r.ItemId == item.Id))
+                    .Where(r => r is not null)
+                    .Cast<RespuestaEntrada>()
+                    .ToList();
+
+                var estrategia = correctorFactory.Resolver(inst.TipoCorreccion);
+                var resultado = estrategia.Corregir(evaluacion.Id, inst, respuestasDelInstrumento, ahora);
+                todosLosPuntajes.AddRange(resultado.Puntajes);
+            }
+
+            evaluacion.MarcarCompletada(ahora);
+            await repo.RegistrarCorreccionAtomicaAsync(evaluacion, todosLosPuntajes, postulacion, ct);
+
+            return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Ok(
+                AResumenCandidato(evaluacion, bateria, mapaInst));
+        }
+        catch (Exception ex) when (ex is TransicionEstadoInvalidaException or InvalidOperationException or ArgumentException)
+        {
+            return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo(ex.Message);
+        }
+    }
+
+    // ---------- Contrato C-10: IEstadoEvaluacionLectura ----------
+
+    public async Task<IReadOnlyList<EstadoEvaluacionPostulacionDto>> ObtenerPorPostulacionAsync(Guid postulacionId, CancellationToken ct = default)
+    {
+        var evaluaciones = await repo.ListarEvaluacionesPorPostulacionesAsync([postulacionId], ct);
+        return evaluaciones
+            .Select(e => new EstadoEvaluacionPostulacionDto(
+                e.Id,
+                e.PostulacionId,
+                e.Estado,
+                e.FechaAsignacion,
+                e.FechaInicio,
+                e.FechaEnvio,
+                e.FechaCorreccion,
+                TieneMarcasValidez: false))
+            .ToList();
+    }
+
+    public async Task<Guid?> ObtenerPostulacionDeEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default)
+    {
+        var ev = await repo.ObtenerEvaluacionCompletaAsync(evaluacionId, ct);
+        return ev?.PostulacionId;
+    }
+
+    // ---------- Auxiliares privados ----------
+
+    private async Task<(Evaluacion? Evaluacion, Candidato? Candidato, Postulacion? Postulacion)> ObtenerEvaluacionPropiaAsync(
+        Guid usuarioId,
+        Guid evaluacionId,
+        CancellationToken ct)
+    {
+        var candidato = await repo.ObtenerCandidatoPorUsuarioIdAsync(usuarioId, ct);
+        if (candidato is null) return (null, null, null);
+
+        var evaluacion = await repo.ObtenerEvaluacionCompletaAsync(evaluacionId, ct);
+        if (evaluacion is null) return (null, candidato, null);
+
+        var postulacion = await repo.ObtenerPostulacionAsync(evaluacion.PostulacionId, ct);
+        if (postulacion is null || postulacion.CandidatoId != candidato.Id)
+            return (null, candidato, null);
+
+        return (evaluacion, candidato, postulacion);
+    }
+
+    private static EvaluacionCandidatoResumenDto AResumenCandidato(
+        Evaluacion ev,
+        Bateria? bateria,
+        IReadOnlyDictionary<Guid, Instrumento> instrumentos)
+    {
+        var nombresInst = new List<string>();
+        var totalItems = 0;
+
+        foreach (var ei in ev.Instrumentos.OrderBy(i => i.Orden))
+        {
+            if (instrumentos.TryGetValue(ei.InstrumentoId, out var inst))
+            {
+                nombresInst.Add(inst.Nombre);
+                totalItems += inst.Items.Count;
+            }
+        }
+
+        var respondidos = ev.Respuestas.Count(r => r.OpcionRespuestaId.HasValue);
+        var titulo = bateria?.Nombre ?? (nombresInst.Count > 0 ? string.Join(" + ", nombresInst) : "Evaluación psicológica");
+
+        return new EvaluacionCandidatoResumenDto(
+            ev.Id,
+            titulo,
+            nombresInst,
+            ev.Estado,
+            totalItems,
+            respondidos,
+            ev.FechaAsignacion,
+            ev.FechaInicio,
+            ev.FechaEnvio);
+    }
+
+    private static EvaluacionResumenReclutadorDto AResumenReclutador(
+        Evaluacion ev,
+        Postulacion postulacion,
+        CandidatoAsignableDto? candidato,
+        Bateria? bateria,
+        IReadOnlyDictionary<Guid, Instrumento> instrumentos)
+    {
+        var totalItems = 0;
+        var nombresInst = new List<string>();
+
+        foreach (var ei in ev.Instrumentos.OrderBy(i => i.Orden))
+        {
+            if (instrumentos.TryGetValue(ei.InstrumentoId, out var inst))
+            {
+                totalItems += inst.Items.Count;
+                nombresInst.Add($"{inst.Nombre} (v{inst.Version})");
+            }
+        }
+
+        var respondidos = ev.Respuestas.Count(r => r.OpcionRespuestaId.HasValue);
+
+        var puntajesDim = new List<PuntajeDimensionResumenDto>();
+        foreach (var p in ev.Puntajes.Where(p => p.Nivel == NivelesPuntaje.Dimension && p.DimensionId.HasValue))
+        {
+            instrumentos.TryGetValue(p.InstrumentoId, out var inst);
+            var dim = inst?.Dimensiones.FirstOrDefault(d => d.Id == p.DimensionId!.Value);
+            var descriptor = dim?.Baremos
+                .FirstOrDefault(b => p.ValorBruto >= b.PuntajeDesde && p.ValorBruto <= b.PuntajeHasta)
+                ?.Descriptor;
+
+            puntajesDim.Add(new PuntajeDimensionResumenDto(
+                p.InstrumentoId,
+                inst?.Nombre ?? "",
+                dim?.Codigo ?? "",
+                dim?.Nombre ?? "",
+                p.ValorBruto,
+                p.Percentil,
+                descriptor));
+        }
+
+        var totales = ev.Puntajes.Where(p => p.Nivel == NivelesPuntaje.Total).ToList();
+        decimal? puntajeTotal = totales.Count > 0 ? totales.Sum(t => t.ValorBruto) : null;
+
+        var nombreCandidato = candidato is not null
+            ? $"{candidato.Nombre} {candidato.Apellido}".Trim()
+            : "Candidato";
+
+        return new EvaluacionResumenReclutadorDto(
+            ev.Id,
+            postulacion.Id,
+            postulacion.CandidatoId,
+            nombreCandidato,
+            candidato?.Email ?? "",
+            ev.BateriaId,
+            bateria?.Nombre ?? string.Join(" + ", nombresInst),
+            ev.Estado,
+            totalItems,
+            respondidos,
+            ev.FechaAsignacion,
+            ev.FechaInicio,
+            ev.FechaEnvio,
+            ev.FechaCorreccion,
+            puntajeTotal,
+            puntajesDim.OrderBy(d => d.DimensionCodigo).ToList());
+    }
+}

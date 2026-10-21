@@ -7,6 +7,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using TestRH.Application.Auth;
+using TestRH.Application.Psicometria;
+using TestRH.Domain.Psicometria;
 using TestRH.Infrastructure.Auth;
 using TestRH.Infrastructure.Identity;
 using TestRH.Infrastructure.Persistence;
@@ -60,6 +62,14 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddScoped<IIdentidadService, IdentidadService>();
+
+        // Motor de corrección determinístico (Strategy + Factory Method) y repositorio de psicometría.
+        services.AddSingleton<ICorrectorStrategy, CorrectorSumaSimpleStrategy>();
+        services.AddSingleton<ICorrectorStrategy, CorrectorSumaPonderadaStrategy>();
+        services.AddSingleton<ICorrectorStrategy, CorrectorPromedioDimensionStrategy>();
+        services.AddSingleton<ICorrectorFactory, CorrectorFactory>();
+        services.AddScoped<IPsicometriaRepositorio, PsicometriaRepositorio>();
+
         return services;
     }
 }

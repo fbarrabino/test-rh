@@ -1,0 +1,121 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
+using TestRH.Application.Psicometria;
+using TestRH.Domain;
+
+namespace TestRH.Api.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api")]
+public sealed class EvaluacionesController(EvaluacionService servicio) : ControllerBase
+{
+    // ---------- Gestión por Reclutador / Administrador ----------
+
+    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
+    [HttpGet("candidatos")]
+    [ProducesResponseType<IReadOnlyList<CandidatoAsignableDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListarCandidatos(CancellationToken ct) =>
+        Ok(await servicio.ListarCandidatosAsignablesAsync(ct));
+
+    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
+    [HttpGet("evaluaciones")]
+    [ProducesResponseType<IReadOnlyList<EvaluacionResumenReclutadorDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListarEvaluaciones(CancellationToken ct) =>
+        Ok(await servicio.ListarParaReclutadorAsync(ct));
+
+    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
+    [HttpPost("evaluaciones")]
+    [ProducesResponseType<EvaluacionResumenReclutadorDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Asignar(AsignarEvaluacionRequest req, CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+
+        var resultado = await servicio.AsignarAsync(usuarioId, req, ct);
+        if (!resultado.Exito) return Errores(resultado.Errores);
+
+        return Created("/api/evaluaciones", resultado.Valor);
+    }
+
+    // ---------- Rendición por Candidato ----------
+
+    [Authorize(Roles = Roles.Candidato)]
+    [HttpGet("mis-evaluaciones")]
+    [ProducesResponseType<IReadOnlyList<EvaluacionCandidatoResumenDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListarMisEvaluaciones(CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+        return Ok(await servicio.ListarMisEvaluacionesAsync(usuarioId, ct));
+    }
+
+    [Authorize(Roles = Roles.Candidato)]
+    [HttpGet("mis-evaluaciones/{id:guid}")]
+    [ProducesResponseType<EvaluacionParaRendirDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ObtenerMiEvaluacion(Guid id, CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+
+        var dto = await servicio.ObtenerParaRendirAsync(usuarioId, id, ct);
+        return dto is null ? NotFound() : Ok(dto);
+    }
+
+    [Authorize(Roles = Roles.Candidato)]
+    [HttpPost("mis-evaluaciones/{id:guid}/iniciar")]
+    [ProducesResponseType<EvaluacionParaRendirDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Iniciar(Guid id, IniciarEvaluacionRequest req, CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+
+        var resultado = await servicio.IniciarAsync(usuarioId, id, req, ct);
+        if (resultado is null) return NotFound();
+        if (!resultado.Exito) return Errores(resultado.Errores);
+
+        return Ok(resultado.Valor);
+    }
+
+    [Authorize(Roles = Roles.Candidato)]
+    [HttpPut("mis-evaluaciones/{id:guid}/respuestas")]
+    [ProducesResponseType<RespuestaGuardadaDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GuardarRespuesta(Guid id, GuardarRespuestaRequest req, CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+
+        var resultado = await servicio.GuardarRespuestaAsync(usuarioId, id, req, ct);
+        if (resultado is null) return NotFound();
+        if (!resultado.Exito) return Errores(resultado.Errores);
+
+        return Ok(resultado.Valor);
+    }
+
+    [Authorize(Roles = Roles.Candidato)]
+    [HttpPost("mis-evaluaciones/{id:guid}/enviar")]
+    [ProducesResponseType<EvaluacionCandidatoResumenDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Enviar(Guid id, CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+
+        var resultado = await servicio.EnviarYCorregirAsync(usuarioId, id, ct);
+        if (resultado is null) return NotFound();
+        if (!resultado.Exito) return Errores(resultado.Errores);
+
+        return Ok(resultado.Valor);
+    }
+
+    private bool TryUsuarioId(out Guid usuarioId) =>
+        Guid.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out usuarioId);
+
+    private ActionResult Errores(IEnumerable<string> errores)
+    {
+        foreach (var e in errores) ModelState.AddModelError(string.Empty, e);
+        return ValidationProblem(ModelState);
+    }
+}

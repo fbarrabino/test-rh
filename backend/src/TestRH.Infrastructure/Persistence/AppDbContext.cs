@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using AppRoles = TestRH.Domain.Roles;
 using TestRH.Domain.Gestion;
+using TestRH.Domain.Psicometria;
 using TestRH.Infrastructure.Identity;
 
 namespace TestRH.Infrastructure.Persistence;
@@ -11,8 +12,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options)
 {
     private const string Gestion = "gestion";
+    private const string Psicometria = "psicometria";
 
+    // Esquema gestion
     public DbSet<Candidato> Candidatos => Set<Candidato>();
+    public DbSet<Postulacion> Postulaciones => Set<Postulacion>();
+    public DbSet<ConsentimientoInformado> Consentimientos => Set<ConsentimientoInformado>();
+
+    // Esquema psicometria (sin columnas de identificación - ADR 0001)
+    public DbSet<Instrumento> Instrumentos => Set<Instrumento>();
+    public DbSet<Dimension> Dimensiones => Set<Dimension>();
+    public DbSet<Item> Items => Set<Item>();
+    public DbSet<OpcionRespuesta> OpcionesRespuesta => Set<OpcionRespuesta>();
+    public DbSet<ClaveCorreccion> ClavesCorreccion => Set<ClaveCorreccion>();
+    public DbSet<Baremo> Baremos => Set<Baremo>();
+    public DbSet<UmbralValidez> UmbralesValidez => Set<UmbralValidez>();
+    public DbSet<Bateria> Baterias => Set<Bateria>();
+    public DbSet<BateriaInstrumento> BateriasInstrumentos => Set<BateriaInstrumento>();
+    public DbSet<Evaluacion> Evaluaciones => Set<Evaluacion>();
+    public DbSet<EvaluacionInstrumento> EvaluacionesInstrumentos => Set<EvaluacionInstrumento>();
+    public DbSet<Respuesta> Respuestas => Set<Respuesta>();
+    public DbSet<Puntaje> Puntajes => Set<Puntaje>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -20,7 +40,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         // Identidad en el esquema gestion, nunca en psicometria (ADR 0001).
         builder.Entity<Usuario>().ToTable("Usuario", Gestion);
-        builder.Entity<Usuario>().HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique(); // Email es UK en el diccionario
+        builder.Entity<Usuario>().HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
         builder.Entity<IdentityRole<Guid>>().ToTable("Rol", Gestion);
         builder.Entity<IdentityUserRole<Guid>>().ToTable("UsuarioRol", Gestion);
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("UsuarioClaim", Gestion);
@@ -28,7 +48,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<IdentityUserToken<Guid>>().ToTable("UsuarioToken", Gestion);
         builder.Entity<IdentityRoleClaim<Guid>>().ToTable("RolClaim", Gestion);
 
-        // Valores fijos: HasData necesita datos deterministas entre migraciones.
         builder.Entity<IdentityRole<Guid>>().HasData(
             Rol("6c1d5f0e-2a4b-4c8e-9f10-000000000001", AppRoles.Administrador),
             Rol("6c1d5f0e-2a4b-4c8e-9f10-000000000002", AppRoles.Empresa),
@@ -48,7 +67,290 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(c => new { c.TipoDocumento, c.NumeroDocumento }).IsUnique();
             e.HasOne<Usuario>().WithOne().HasForeignKey<Candidato>(c => c.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        builder.Entity<Postulacion>(e =>
+        {
+            e.ToTable("Postulacion", Gestion);
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Estado).HasMaxLength(40);
+            e.HasIndex(p => new { p.PuestoId, p.CandidatoId }).IsUnique();
+            e.HasIndex(p => p.CandidatoId);
+        });
+
+        builder.Entity<ConsentimientoInformado>(e =>
+        {
+            e.ToTable("ConsentimientoInformado", Gestion);
+            e.HasKey(c => c.Id);
+            e.Property(c => c.VersionTexto).HasMaxLength(20);
+            e.HasIndex(c => c.CandidatoId);
+        });
+
+        ConfigurarPsicometria(builder);
+        SembrarInstrumentoFicticio(builder);
     }
+
+    private static void ConfigurarPsicometria(ModelBuilder builder)
+    {
+        builder.Entity<Instrumento>(e =>
+        {
+            e.ToTable("Instrumento", Psicometria);
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Codigo).HasMaxLength(40);
+            e.Property(i => i.Nombre).HasMaxLength(200);
+            e.Property(i => i.TipoCorreccion).HasMaxLength(40);
+            e.HasIndex(i => new { i.Codigo, i.Version }).IsUnique();
+
+            e.HasMany(i => i.Dimensiones)
+                .WithOne()
+                .HasForeignKey(d => d.InstrumentoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(i => i.Dimensiones).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            e.HasMany(i => i.Items)
+                .WithOne()
+                .HasForeignKey(x => x.InstrumentoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(i => i.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            e.HasMany(i => i.Umbrales)
+                .WithOne()
+                .HasForeignKey(u => u.InstrumentoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(i => i.Umbrales).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<Dimension>(e =>
+        {
+            e.ToTable("Dimension", Psicometria);
+            e.HasKey(d => d.Id);
+            e.Property(d => d.Codigo).HasMaxLength(40);
+            e.Property(d => d.Nombre).HasMaxLength(150);
+            e.HasIndex(d => new { d.InstrumentoId, d.Codigo }).IsUnique();
+
+            e.HasMany(d => d.Baremos)
+                .WithOne()
+                .HasForeignKey(b => b.DimensionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(d => d.Baremos).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<Item>(e =>
+        {
+            e.ToTable("Item", Psicometria);
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Enunciado).HasMaxLength(1000);
+            e.HasIndex(i => new { i.InstrumentoId, i.Orden }).IsUnique();
+
+            e.HasMany(i => i.Opciones)
+                .WithOne()
+                .HasForeignKey(o => o.ItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(i => i.Opciones).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            e.HasMany(i => i.Claves)
+                .WithOne()
+                .HasForeignKey(c => c.ItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(i => i.Claves).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<OpcionRespuesta>(e =>
+        {
+            e.ToTable("OpcionRespuesta", Psicometria);
+            e.HasKey(o => o.Id);
+            e.Property(o => o.Texto).HasMaxLength(500);
+            e.Property(o => o.Valor).HasPrecision(10, 2);
+            e.HasIndex(o => new { o.ItemId, o.Orden }).IsUnique();
+        });
+
+        builder.Entity<ClaveCorreccion>(e =>
+        {
+            e.ToTable("ClaveCorreccion", Psicometria);
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Peso).HasPrecision(10, 2);
+            e.HasOne<Dimension>()
+                .WithMany()
+                .HasForeignKey(c => c.DimensionId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Baremo>(e =>
+        {
+            e.ToTable("Baremo", Psicometria);
+            e.HasKey(b => b.Id);
+            e.Property(b => b.PuntajeDesde).HasPrecision(10, 2);
+            e.Property(b => b.PuntajeHasta).HasPrecision(10, 2);
+            e.Property(b => b.Percentil).HasPrecision(10, 2);
+            e.Property(b => b.Descriptor).HasMaxLength(120);
+        });
+
+        builder.Entity<UmbralValidez>(e =>
+        {
+            e.ToTable("UmbralValidez", Psicometria);
+            e.HasKey(u => u.Id);
+            e.Property(u => u.Tipo).HasMaxLength(60);
+            e.Property(u => u.Valor).HasPrecision(10, 2);
+        });
+
+        builder.Entity<Bateria>(e =>
+        {
+            e.ToTable("Bateria", Psicometria);
+            e.HasKey(b => b.Id);
+            e.Property(b => b.Nombre).HasMaxLength(200);
+
+            e.HasMany(b => b.Instrumentos)
+                .WithOne()
+                .HasForeignKey(bi => bi.BateriaId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(b => b.Instrumentos).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<BateriaInstrumento>(e =>
+        {
+            e.ToTable("BateriaInstrumento", Psicometria);
+            e.HasKey(bi => new { bi.BateriaId, bi.InstrumentoId });
+            e.HasOne<Instrumento>()
+                .WithMany()
+                .HasForeignKey(bi => bi.InstrumentoId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Evaluacion>(e =>
+        {
+            e.ToTable("Evaluacion", Psicometria);
+            e.HasKey(ev => ev.Id);
+            e.Property(ev => ev.Estado).HasMaxLength(40);
+            e.HasIndex(ev => ev.PostulacionId);
+            e.Ignore(ev => ev.EstadoActual);
+
+            e.HasOne<Bateria>()
+                .WithMany()
+                .HasForeignKey(ev => ev.BateriaId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasMany(ev => ev.Instrumentos)
+                .WithOne()
+                .HasForeignKey(ei => ei.EvaluacionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(ev => ev.Instrumentos).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            e.HasMany(ev => ev.Respuestas)
+                .WithOne()
+                .HasForeignKey(r => r.EvaluacionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(ev => ev.Respuestas).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            e.HasMany(ev => ev.Puntajes)
+                .WithOne()
+                .HasForeignKey(p => p.EvaluacionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(ev => ev.Puntajes).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<EvaluacionInstrumento>(e =>
+        {
+            e.ToTable("EvaluacionInstrumento", Psicometria);
+            e.HasKey(ei => new { ei.EvaluacionId, ei.InstrumentoId });
+            e.HasOne<Instrumento>()
+                .WithMany()
+                .HasForeignKey(ei => ei.InstrumentoId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Respuesta>(e =>
+        {
+            e.ToTable("Respuesta", Psicometria);
+            e.HasKey(r => r.Id);
+            e.HasIndex(r => new { r.EvaluacionId, r.ItemId }).IsUnique();
+            e.HasOne<Item>()
+                .WithMany()
+                .HasForeignKey(r => r.ItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<OpcionRespuesta>()
+                .WithMany()
+                .HasForeignKey(r => r.OpcionRespuestaId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Puntaje>(e =>
+        {
+            e.ToTable("Puntaje", Psicometria);
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Nivel).HasMaxLength(40);
+            e.Property(p => p.ValorBruto).HasPrecision(10, 2);
+            e.Property(p => p.Percentil).HasPrecision(10, 2);
+            e.HasIndex(p => p.EvaluacionId);
+        });
+    }
+
+    // Datos semilla FICTICIOS determinísticos para que el sistema arranque con un cuestionario y batería listos.
+    private static void SembrarInstrumentoFicticio(ModelBuilder builder)
+    {
+        var instId = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000001");
+        var dimEquipoId = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000011");
+        var dimResultadosId = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000012");
+
+        var item1Id = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000021");
+        var item2Id = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000022");
+        var item3Id = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000023");
+        var item4Id = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000024");
+
+        var batId = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000090");
+
+        builder.Entity<Instrumento>().HasData(
+            Instrumento.Crear(
+                "CPS-FICT",
+                "Cuestionario Ficticio de Competencias Laborales",
+                version: 1,
+                TiposCorreccion.SumaSimple,
+                activo: true,
+                id: instId));
+
+        builder.Entity<Dimension>().HasData(
+            Dimension.Crear(instId, "TRAB_EQUIPO", "Trabajo en equipo y colaboración", dimEquipoId),
+            Dimension.Crear(instId, "ORIENT_RES", "Orientación a resultados y planificación", dimResultadosId));
+
+        builder.Entity<Item>().HasData(
+            Item.Crear(instId, 1, "Cuando surge un imprevisto en el equipo, comparto información de inmediato para coordinar la solución.", false, item1Id),
+            Item.Crear(instId, 2, "Prefiero escuchar los puntos de vista de mis compañeros antes de cerrar una propuesta técnica.", false, item2Id),
+            Item.Crear(instId, 3, "Organizo mis tareas semanales con prioridades claras y verifico el avance de cada entregable.", false, item3Id),
+            Item.Crear(instId, 4, "Me cuesta sostener el seguimiento de un objetivo cuando aparecen varias tareas en simultáneo.", false, item4Id));
+
+        builder.Entity<OpcionRespuesta>().HasData(
+            OpcionesLikert(item1Id, "7a1d5f0e-2a4b-4c8e-9f10-00000000011")
+                .Concat(OpcionesLikert(item2Id, "7a1d5f0e-2a4b-4c8e-9f10-00000000012"))
+                .Concat(OpcionesLikert(item3Id, "7a1d5f0e-2a4b-4c8e-9f10-00000000013"))
+                .Concat(OpcionesLikert(item4Id, "7a1d5f0e-2a4b-4c8e-9f10-00000000014"))
+                .ToArray());
+
+        builder.Entity<ClaveCorreccion>().HasData(
+            ClaveCorreccion.Crear(item1Id, dimEquipoId, 1m, invertido: false, Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000201")),
+            ClaveCorreccion.Crear(item2Id, dimEquipoId, 1m, invertido: false, Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000202")),
+            ClaveCorreccion.Crear(item3Id, dimResultadosId, 1m, invertido: false, Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000203")),
+            ClaveCorreccion.Crear(item4Id, dimResultadosId, 1m, invertido: true, Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000204")));
+
+        builder.Entity<Baremo>().HasData(
+            Baremo.Crear(dimEquipoId, 2m, 4m, 25m, "En desarrollo", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000301")),
+            Baremo.Crear(dimEquipoId, 5m, 6m, 60m, "Esperado para el rol", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000302")),
+            Baremo.Crear(dimEquipoId, 7m, 8m, 90m, "Destacado", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000303")),
+            Baremo.Crear(dimResultadosId, 2m, 4m, 25m, "En desarrollo", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000304")),
+            Baremo.Crear(dimResultadosId, 5m, 6m, 60m, "Esperado para el rol", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000305")),
+            Baremo.Crear(dimResultadosId, 7m, 8m, 90m, "Destacado", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000306")));
+
+        builder.Entity<Bateria>().HasData(
+            Bateria.Crear("Batería Inicial de Competencias (Ficticia)", Bateria.PuestoGeneralId, activa: true, id: batId));
+
+        builder.Entity<BateriaInstrumento>().HasData(
+            new BateriaInstrumento(batId, instId, 1));
+    }
+
+    private static IEnumerable<OpcionRespuesta> OpcionesLikert(Guid itemId, string prefijoGuid) =>
+    [
+        OpcionRespuesta.Crear(itemId, 1, "En desacuerdo", 1m, Guid.Parse($"{prefijoGuid}1")),
+        OpcionRespuesta.Crear(itemId, 2, "Parcialmente en desacuerdo", 2m, Guid.Parse($"{prefijoGuid}2")),
+        OpcionRespuesta.Crear(itemId, 3, "Parcialmente de acuerdo", 3m, Guid.Parse($"{prefijoGuid}3")),
+        OpcionRespuesta.Crear(itemId, 4, "Totalmente de acuerdo", 4m, Guid.Parse($"{prefijoGuid}4")),
+    ];
 
     private static IdentityRole<Guid> Rol(string id, string nombre) => new()
     {

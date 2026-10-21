@@ -1,0 +1,209 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using TestRH.Application.Auth;
+using TestRH.Application.Psicometria;
+using TestRH.Domain;
+using TestRH.Domain.Psicometria;
+
+namespace TestRH.Api.Tests;
+
+// Datos ficticios.
+public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<TestRHFactory>
+{
+    private const string Password = "Prueba123";
+
+    private async Task<(HttpClient Cliente, AuthResponse Sesion)> CrearClienteConRolAsync(string rol)
+    {
+        var c = factory.CreateClient();
+        var email = $"{rol.ToLowerInvariant()}-{Guid.NewGuid():N}@example.com";
+        var resp = await c.PostAsJsonAsync("/api/auth/registro",
+            new RegistroRequest("Ficticia", "Prueba", email, Password, true, rol));
+        resp.EnsureSuccessStatusCode();
+        var sesion = (await resp.Content.ReadFromJsonAsync<AuthResponse>())!;
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sesion.Token);
+        return (c, sesion);
+    }
+
+    private static GuardarInstrumentoRequest SolicitudInstrumentoFicticio(string codigo, string nombre = "Cuestionario Ficticio") =>
+        new(
+            Codigo: codigo,
+            Nombre: nombre,
+            TipoCorreccion: TiposCorreccion.SumaSimple,
+            Activo: true,
+            Dimensiones:
+            [
+                new DimensionEntradaDto("AUTONOMIA", "Autonomía operativa", [
+                    new BaremoDto(1m, 2m, 30m, "Inicial"),
+                    new BaremoDto(3m, 4m, 80m, "Consolidado"),
+                ]),
+            ],
+            Items:
+            [
+                new ItemEntradaDto(1, "Planifico mis entregas antes de comenzar el día.", false, [
+                    new OpcionEntradaDto(1, "Rara vez", 1m),
+                    new OpcionEntradaDto(2, "Frecuentemente", 2m),
+                ], [new ClaveEntradaDto("AUTONOMIA", 1m, false)]),
+                new ItemEntradaDto(2, "Postergo las tareas complejas hasta último momento.", false, [
+                    new OpcionEntradaDto(1, "Rara vez", 1m),
+                    new OpcionEntradaDto(2, "Frecuentemente", 2m),
+                ], [new ClaveEntradaDto("AUTONOMIA", 1m, true)]),
+            ]);
+
+    [Fact]
+    public async Task Candidato_no_puede_crear_ni_listar_instrumentos_de_gestion()
+    {
+        var (candidato, _) = await CrearClienteConRolAsync(Roles.Candidato);
+
+        var getResp = await candidato.GetAsync("/api/instrumentos");
+        var postResp = await candidato.PostAsJsonAsync("/api/instrumentos", SolicitudInstrumentoFicticio("BLOQ1"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, getResp.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, postResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reclutador_importa_instrumento_desde_json_C12_y_rechaza_origen_invalido()
+    {
+        var (reclutador, _) = await CrearClienteConRolAsync(Roles.Reclutador);
+        var codigo = $"IMP-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+
+        var jsonValido = new ImportarInstrumentoRequest(
+            Origen: "FICTICIO",
+            Instrumento: new InstrumentoCabeceraJsonDto(codigo, "Instrumento Importado Ficticio", TiposCorreccion.SumaSimple),
+            Dimensiones: [new DimensionJsonDto("D1", "Dimensión Ficticia")],
+            Items:
+            [
+                new ItemJsonDto(1, "Enunciado ficticio 1", false, [
+                    new OpcionJsonDto(1, "Opción A", 1m),
+                    new OpcionJsonDto(2, "Opción B", 2m),
+                ]),
+            ],
+            Claves: [new ClaveJsonDto(1, "D1", 1m, false)],
+            Baremos: [new BaremoJsonDto("D1", 1m, 2m, 50m, "Medio")]);
+
+        var okResp = await reclutador.PostAsJsonAsync("/api/instrumentos/importar", jsonValido);
+        Assert.Equal(HttpStatusCode.Created, okResp.StatusCode);
+        var creado = await okResp.Content.ReadFromJsonAsync<InstrumentoDetalleDto>();
+        Assert.Equal(codigo, creado!.Codigo);
+        Assert.Equal(1, creado.Version);
+
+        var jsonSinOrigen = jsonValido with { Origen = "DESCONOCIDO" };
+        var badResp = await reclutador.PostAsJsonAsync("/api/instrumentos/importar", jsonSinOrigen);
+        Assert.Equal(HttpStatusCode.BadRequest, badResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Editar_un_instrumento_usado_en_evaluacion_crea_nueva_version_y_preserva_la_anterior()
+    {
+        var (reclutador, _) = await CrearClienteConRolAsync(Roles.Reclutador);
+        await CrearClienteConRolAsync(Roles.Candidato);
+
+        var candidatos = await reclutador.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos");
+        var candidatoId = candidatos!.First().Id;
+
+        var codigo = $"VER-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+        var rCrear = await reclutador.PostAsJsonAsync("/api/instrumentos", SolicitudInstrumentoFicticio(codigo, "Versión 1 Original"));
+        var v1 = (await rCrear.Content.ReadFromJsonAsync<InstrumentoDetalleDto>())!;
+        Assert.Equal(1, v1.Version);
+
+        // Asignar el instrumento a una evaluación lo vuelve inmutable (ADR 0002).
+        var rAsig = await reclutador.PostAsJsonAsync("/api/evaluaciones",
+            new AsignarEvaluacionRequest(candidatoId, InstrumentoId: v1.Id));
+        Assert.Equal(HttpStatusCode.Created, rAsig.StatusCode);
+
+        // Editar v1 debe crear automáticamente v2 y mantener v1 intacta.
+        var rEdit = await reclutador.PutAsJsonAsync($"/api/instrumentos/{v1.Id}",
+            SolicitudInstrumentoFicticio(codigo, "Versión 2 Actualizada"));
+        Assert.Equal(HttpStatusCode.OK, rEdit.StatusCode);
+        var v2 = (await rEdit.Content.ReadFromJsonAsync<InstrumentoDetalleDto>())!;
+
+        Assert.NotEqual(v1.Id, v2.Id);
+        Assert.Equal(2, v2.Version);
+        Assert.Equal("Versión 2 Actualizada", v2.Nombre);
+
+        var v1Intacta = await reclutador.GetFromJsonAsync<InstrumentoDetalleDto>($"/api/instrumentos/{v1.Id}");
+        Assert.Equal(1, v1Intacta!.Version);
+        Assert.Equal("Versión 1 Original", v1Intacta.Nombre);
+        Assert.True(v1Intacta.UsadoEnEvaluaciones);
+    }
+
+    [Fact]
+    public async Task Flujo_completo_asignacion_consentimiento_retoma_envio_idempotente_y_aislamiento_entre_candidatos()
+    {
+        var (reclutador, _) = await CrearClienteConRolAsync(Roles.Reclutador);
+        var (candidatoA, sesionA) = await CrearClienteConRolAsync(Roles.Candidato);
+        var (candidatoB, _) = await CrearClienteConRolAsync(Roles.Candidato);
+
+        var candidatos = await reclutador.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos");
+        var idCandidatoA = candidatos!.Single(c => c.UsuarioId == sesionA.Usuario.Id).Id;
+
+        var codigo = $"EVA-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+        var rInst = await reclutador.PostAsJsonAsync("/api/instrumentos", SolicitudInstrumentoFicticio(codigo));
+        var inst = (await rInst.Content.ReadFromJsonAsync<InstrumentoDetalleDto>())!;
+
+        // 1. El reclutador asigna el cuestionario al Candidato A.
+        var rAsignar = await reclutador.PostAsJsonAsync("/api/evaluaciones",
+            new AsignarEvaluacionRequest(idCandidatoA, InstrumentoId: inst.Id));
+        Assert.Equal(HttpStatusCode.Created, rAsignar.StatusCode);
+        var asignada = (await rAsignar.Content.ReadFromJsonAsync<EvaluacionResumenReclutadorDto>())!;
+        Assert.Equal(EstadosEvaluacion.Asignada, asignada.Estado);
+
+        // 2. El Candidato B pide la evaluación del Candidato A -> recibe 404 Not Found.
+        var rIntruso = await candidatoB.GetAsync($"/api/mis-evaluaciones/{asignada.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, rIntruso.StatusCode);
+
+        // 3. El Candidato A intenta iniciar sin aceptar consentimiento -> 400 Bad Request.
+        var rSinCons = await candidatoA.PostAsJsonAsync($"/api/mis-evaluaciones/{asignada.Id}/iniciar",
+            new IniciarEvaluacionRequest(AceptaTratamientoDatos: false, AceptaUsoIA: true));
+        Assert.Equal(HttpStatusCode.BadRequest, rSinCons.StatusCode);
+
+        // 4. El Candidato A acepta consentimiento e inicia -> pasa a EnCurso.
+        var rIniciar = await candidatoA.PostAsJsonAsync($"/api/mis-evaluaciones/{asignada.Id}/iniciar",
+            new IniciarEvaluacionRequest(AceptaTratamientoDatos: true, AceptaUsoIA: true));
+        Assert.Equal(HttpStatusCode.OK, rIniciar.StatusCode);
+        var paraRendir = (await rIniciar.Content.ReadFromJsonAsync<EvaluacionParaRendirDto>())!;
+        Assert.Equal(EstadosEvaluacion.EnCurso, paraRendir.Estado);
+        Assert.Equal(2, paraRendir.Items.Count);
+
+        // 5. Responde el ítem 1 y retoma: la consulta devuelve 1 respuesta guardada y el ítem 2 como siguiente.
+        var item1 = paraRendir.Items[0];
+        var item2 = paraRendir.Items[1];
+        var rResp1 = await candidatoA.PutAsJsonAsync($"/api/mis-evaluaciones/{asignada.Id}/respuestas",
+            new GuardarRespuestaRequest(item1.Id, item1.Opciones[1].Id, LatenciaMs: 1450));
+        Assert.Equal(HttpStatusCode.OK, rResp1.StatusCode);
+
+        var retoma = await candidatoA.GetFromJsonAsync<EvaluacionParaRendirDto>($"/api/mis-evaluaciones/{asignada.Id}");
+        Assert.Single(retoma!.Respuestas);
+        Assert.Equal(item2.Id, retoma.SiguienteItemId);
+
+        // 6. Enviar con ítems incompletos se rechaza y mantiene EnCurso.
+        var rEnvioIncompleto = await candidatoA.PostAsync($"/api/mis-evaluaciones/{asignada.Id}/enviar", null);
+        Assert.Equal(HttpStatusCode.BadRequest, rEnvioIncompleto.StatusCode);
+
+        // 7. Responde el ítem 2 (invertido: elige la opción 1 de valor 1 -> aporta 2) y envía.
+        var rResp2 = await candidatoA.PutAsJsonAsync($"/api/mis-evaluaciones/{asignada.Id}/respuestas",
+            new GuardarRespuestaRequest(item2.Id, item2.Opciones[0].Id, LatenciaMs: 1800));
+        Assert.Equal(HttpStatusCode.OK, rResp2.StatusCode);
+
+        var rEnviar = await candidatoA.PostAsync($"/api/mis-evaluaciones/{asignada.Id}/enviar", null);
+        Assert.Equal(HttpStatusCode.OK, rEnviar.StatusCode);
+        var resumenCandidato = (await rEnviar.Content.ReadFromJsonAsync<EvaluacionCandidatoResumenDto>())!;
+        Assert.Equal(EstadosEvaluacion.Corregida, resumenCandidato.Estado);
+
+        // 8. Doble envío es idempotente y no duplica puntajes.
+        var rReenvio = await candidatoA.PostAsync($"/api/mis-evaluaciones/{asignada.Id}/enviar", null);
+        Assert.Equal(HttpStatusCode.OK, rReenvio.StatusCode);
+
+        // 9. El reclutador consulta las evaluaciones y ve el puntaje calculado (2 + 2 = 4 -> percentil 80 "Consolidado").
+        var listaReclutador = await reclutador.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        var corregida = listaReclutador!.Single(e => e.Id == asignada.Id);
+        Assert.Equal(EstadosEvaluacion.Corregida, corregida.Estado);
+        Assert.Equal(4m, corregida.PuntajeTotal);
+        var dim = Assert.Single(corregida.PuntajesDimension);
+        Assert.Equal("AUTONOMIA", dim.DimensionCodigo);
+        Assert.Equal(4m, dim.ValorBruto);
+        Assert.Equal(80m, dim.Percentil);
+        Assert.Equal("Consolidado", dim.Descriptor);
+    }
+}
