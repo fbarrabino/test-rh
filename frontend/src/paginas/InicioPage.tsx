@@ -4,10 +4,14 @@ import { ApiError, usuarioActual, type Usuario } from '../api/auth'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
 import { useSesion } from '../sesion/Sesion'
 
+type ColorAcento = 'turquesa' | 'indigo' | 'ambar' | 'esmeralda' | 'coral' | 'cielo'
+
 type TarjetaModulo = {
   titulo: string
   descripcion: string
   estado: string
+  acento: ColorAcento
+  etiquetaCategoria: string
   ruta?: string
   accion?: string
   rutaSecundaria?: string
@@ -20,14 +24,18 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
     descripcion:
       'Estado consolidado de las postulaciones de tu organización con filtros por puesto, candidato y etapa.',
     estado: 'Activo',
+    acento: 'ambar',
+    etiquetaCategoria: 'Seguimiento',
     ruta: '/evaluaciones',
     accion: 'Asignar y ver evaluaciones',
   },
   {
     titulo: 'Instrumentos y baterías',
     descripcion:
-      'Configuración de cuestionarios psicométricos, armado de baterías y códigos de acceso para candidatos.',
+      'Configuración de cuestionarios psicométricos, plantillas por puesto, armado de baterías y códigos de acceso.',
     estado: 'Catálogo activo',
+    acento: 'turquesa',
+    etiquetaCategoria: 'Psicometría',
     ruta: '/instrumentos',
     accion: 'Cuestionarios',
     rutaSecundaria: '/baterias',
@@ -38,24 +46,32 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
     descripcion:
       'Definición de puestos de trabajo y rangos requeridos por dimensión psicológica.',
     estado: 'Próxima etapa',
+    acento: 'indigo',
+    etiquetaCategoria: 'Organización',
   },
   {
     titulo: 'Perfil e informes asistidos por IA',
     descripcion:
       'Corrección determinística, contraste gráfico con el puesto y guía de entrevista sobre datos anonimizados.',
     estado: 'Próxima etapa',
+    acento: 'cielo',
+    etiquetaCategoria: 'Análisis e IA',
   },
   {
     titulo: 'Agenda de reuniones',
     descripcion:
       'Programación de entrevistas con candidatos y notificaciones automáticas ante cambios.',
     estado: 'Próxima etapa',
+    acento: 'coral',
+    etiquetaCategoria: 'Entrevistas',
   },
   {
     titulo: 'Validez y bitácora de auditoría',
     descripcion:
       'Indicadores de consistencia y deseabilidad social de los protocolos y trazabilidad de accesos.',
     estado: 'Auditable',
+    acento: 'esmeralda',
+    etiquetaCategoria: 'Trazabilidad',
   },
 ]
 
@@ -63,8 +79,10 @@ const MODULOS_CANDIDATO: TarjetaModulo[] = [
   {
     titulo: 'Mis evaluaciones asignadas',
     descripcion:
-      'Respondé los cuestionarios asignados desde cualquier dispositivo y retomá la sesión cuando lo necesites.',
+      'Desbloqueá tests con tu código o respondé los cuestionarios asignados y retomá la sesión cuando lo necesites.',
     estado: 'Disponible',
+    acento: 'turquesa',
+    etiquetaCategoria: 'Evaluación',
     ruta: '/mis-evaluaciones',
     accion: 'Ir a mis cuestionarios',
   },
@@ -73,18 +91,24 @@ const MODULOS_CANDIDATO: TarjetaModulo[] = [
     descripcion:
       'Consultá la fecha, hora y modalidad de las entrevistas agendadas con el equipo de selección.',
     estado: 'Sin entrevistas programadas',
+    acento: 'coral',
+    etiquetaCategoria: 'Agenda',
   },
   {
     titulo: 'Reporte devolutivo',
     descripcion:
       'Informe de autoconocimiento con tus fortalezas y estilo de trabajo, disponible al completar el proceso.',
     estado: 'Disponible al finalizar',
+    acento: 'indigo',
+    etiquetaCategoria: 'Devolución',
   },
   {
     titulo: 'Privacidad y datos personales',
     descripcion:
       'Tus datos identificatorios se separan de las respuestas psicométricas. Podés solicitar acceso, rectificación o supresión.',
     estado: 'Consentimiento activo',
+    acento: 'esmeralda',
+    etiquetaCategoria: 'Confidencialidad',
   },
 ]
 
@@ -117,14 +141,35 @@ export function InicioPage() {
       <BarraNavegacion usuario={usuario} />
 
       <main className="inicio-contenido">
-        <section className="inicio-bienvenida">
-          <h1>Hola, {usuario.nombre ?? usuario.email}</h1>
-          <p>
-            Ingresaste como <strong>{usuario.rol}</strong> con {usuario.email}.{' '}
-            {esGestion
-              ? 'Desde este panel gestionás los procesos de selección, las baterías psicométricas y los informes de perfil.'
-              : 'Desde este espacio podés completar tus evaluaciones asignadas, ver tus entrevistas y descargar tu reporte devolutivo.'}
-          </p>
+        <section className="inicio-hero">
+          <div className="inicio-bienvenida">
+            <span className="hero-etiqueta">
+              {esGestion ? 'Espacio profesional de selección' : 'Portal del postulante'}
+            </span>
+            <h1>Hola, {usuario.nombre ?? usuario.email}</h1>
+            <p>
+              Ingresaste como <strong>{usuario.rol}</strong> con {usuario.email}.{' '}
+              {esGestion
+                ? 'Desde este panel gestionás los procesos de selección, los cuestionarios situacionales y las baterías psicométricas.'
+                : 'Desde este espacio podés desbloquear y completar tus evaluaciones asignadas, ver tus entrevistas y descargar tu reporte devolutivo.'}
+            </p>
+          </div>
+          <div className="hero-acciones">
+            {esGestion ? (
+              <>
+                <Link to="/instrumentos" className="boton-hero-primario">
+                  Gestionar cuestionarios
+                </Link>
+                <Link to="/evaluaciones" className="boton-hero-secundario">
+                  Asignar evaluaciones
+                </Link>
+              </>
+            ) : (
+              <Link to="/mis-evaluaciones" className="boton-hero-primario">
+                Ingresar código o rendir test
+              </Link>
+            )}
+          </div>
         </section>
 
         <aside className="inicio-principio" aria-label="Principio rector">
@@ -138,10 +183,23 @@ export function InicioPage() {
           </h2>
           <div className="inicio-grilla">
             {modulos.map((m) => (
-              <article key={m.titulo} className="inicio-tarjeta">
+              <article key={m.titulo} className={`inicio-tarjeta acento-${m.acento}`}>
                 <div className="inicio-tarjeta-cabecera">
-                  <h3>{m.titulo}</h3>
-                  <span className="inicio-tarjeta-estado">{m.estado}</span>
+                  <div>
+                    <span className={`pastilla-acento pastilla-${m.acento}`}>
+                      {m.etiquetaCategoria}
+                    </span>
+                    <h3>{m.titulo}</h3>
+                  </div>
+                  <span
+                    className={
+                      m.ruta
+                        ? `inicio-tarjeta-estado estado-${m.acento}`
+                        : 'inicio-tarjeta-estado'
+                    }
+                  >
+                    {m.estado}
+                  </span>
                 </div>
                 <p>{m.descripcion}</p>
                 {m.ruta && m.accion && (

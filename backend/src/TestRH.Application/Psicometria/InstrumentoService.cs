@@ -168,6 +168,54 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogo
         return await CrearAsync(req, ct);
     }
 
+    // ---------- Tests predeterminados por puesto ----------
+
+    public async Task<IReadOnlyList<PlantillaPredeterminadaDto>> ListarPlantillasPredeterminadasAsync(CancellationToken ct = default)
+    {
+        var instrumentos = await repo.ListarInstrumentosAsync(ct);
+        var instalados = instrumentos
+            .GroupBy(i => i.Codigo, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(i => i.Version).First().Id,
+                StringComparer.OrdinalIgnoreCase);
+
+        return PlantillasPredeterminadasPsicometria.ObtenerTodas(instalados);
+    }
+
+    public async Task<ResultadoOperacion<InstrumentoDetalleDto>> InstalarPlantillaPredeterminadaAsync(string codigo, CancellationToken ct = default)
+    {
+        var codigoNorm = codigo?.Trim().ToUpperInvariant() ?? "";
+        var plantilla = PlantillasPredeterminadasPsicometria.ObtenerTodas()
+            .FirstOrDefault(p => string.Equals(p.Codigo, codigoNorm, StringComparison.OrdinalIgnoreCase));
+
+        if (plantilla is null)
+            return ResultadoOperacion<InstrumentoDetalleDto>.Fallo($"No existe un test predeterminado con el código '{codigoNorm}'.");
+
+        var existentes = await repo.ListarInstrumentosAsync(ct);
+        var actual = existentes
+            .Where(i => string.Equals(i.Codigo, plantilla.Codigo, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(i => i.Version)
+            .FirstOrDefault();
+
+        if (actual is not null)
+        {
+            var completo = await repo.ObtenerInstrumentoCompletoAsync(actual.Id, ct);
+            if (completo is not null)
+            {
+                if (!completo.Activo)
+                {
+                    completo.CambiarEstado(true);
+                    await repo.GuardarCambiosAsync(ct);
+                }
+                var usado = await repo.FueUsadoEnEvaluacionAsync(completo.Id, ct);
+                return ResultadoOperacion<InstrumentoDetalleDto>.Ok(ADtoDetalle(completo, usado));
+            }
+        }
+
+        return await CrearAsync(plantilla.Definicion, ct);
+    }
+
     // ---------- Baterías ----------
 
     public async Task<IReadOnlyList<BateriaDto>> ListarBateriasAsync(CancellationToken ct = default)

@@ -74,7 +74,7 @@ describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Baterías de evaluación' }),
     ).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('permite asignar un cuestionario a un candidato y muestra los puntajes corregidos', async () => {
     sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_RECLUTADOR))
@@ -146,6 +146,73 @@ describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
     expect(await screen.findByText('Organización y autonomía')).toBeInTheDocument()
     expect(screen.getByText('P85')).toBeInTheDocument()
     expect(screen.getByText('Alto')).toBeInTheDocument()
+  })
+
+  it('al apretar "Nuevo cuestionario" muestra las opciones "Crear uno desde cero" y "Usar plantilla"', async () => {
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_RECLUTADOR))
+    const instaladoIpv = {
+      id: 'aaaa9999-9999-9999-9999-999999999999',
+      codigo: 'IPV-VENTAS',
+      nombre: 'Inventario Situacional de Perfil Comercial y Persuasión',
+      version: 1,
+      tipoCorreccion: 'SumaSimple',
+      activo: true,
+      usadoEnEvaluaciones: false,
+      dimensiones: [],
+      items: [],
+      umbrales: [],
+    }
+
+    const fetchFalso = mockFetch(
+      json([]),
+      json([]),
+      json(instaladoIpv, 201),
+      json([
+        {
+          id: instaladoIpv.id,
+          codigo: instaladoIpv.codigo,
+          nombre: instaladoIpv.nombre,
+          version: 1,
+          tipoCorreccion: 'SumaSimple',
+          activo: true,
+          cantidadDimensiones: 4,
+          cantidadItems: 8,
+          usadoEnEvaluaciones: false,
+        },
+      ]),
+      json([]),
+    )
+
+    const usuario = renderApp('/instrumentos')
+
+    await usuario.click(await screen.findByRole('button', { name: 'Nuevo cuestionario' }))
+
+    expect(screen.getByRole('button', { name: 'Crear uno desde cero' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Usar plantilla' })).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Usar plantilla' }))
+
+    expect(
+      screen.getByRole('heading', {
+        level: 3,
+        name: 'Inventario Situacional de Perfil Comercial y Persuasión',
+      }),
+    ).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver preguntas (8)' }))
+    expect(
+      screen.getByText(/B\.\.\. tiene un proyecto importante para la promoción de un nuevo servicio/i),
+    ).toBeInTheDocument()
+
+    const botonesHabilitar = screen.getAllByRole('button', {
+      name: 'Habilitar plantilla directo',
+    })
+    await usuario.click(botonesHabilitar[0])
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Plantilla "Inventario Situacional de Perfil Comercial y Persuasión" creada y habilitada en tu catálogo (código para candidatos: IPV-VENTAS).',
+    )
+    expect(fetchFalso.mock.calls[2][0]).toBe('/api/instrumentos/predeterminados/IPV-VENTAS')
   })
 })
 

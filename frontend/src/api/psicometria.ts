@@ -102,6 +102,22 @@ export type GuardarInstrumentoRequest = {
   umbrales?: UmbralValidezDto[]
 }
 
+export type PlantillaPredeterminadaDto = {
+  codigo: string
+  nombre: string
+  puestoSugerido: string
+  categoriaPuesto: string
+  modalidad: string
+  descripcion: string
+  instruccionesSugeridas: string
+  cantidadDimensiones: number
+  cantidadItems: number
+  dimensionesNombres: string[]
+  yaInstalado: boolean
+  instrumentoIdInstalado: string | null
+  definicion: GuardarInstrumentoRequest
+}
+
 export type ImportarInstrumentoRequest = {
   origen: string
   instrumento: { codigo: string; nombre: string; tipoCorreccion: string }
@@ -286,6 +302,16 @@ export const importarInstrumentoJson = (token: string, datos: ImportarInstrument
     method: 'POST',
     body: JSON.stringify(datos),
   })
+
+export const listarPlantillasPredeterminadas = (token: string) =>
+  pedirAuth<PlantillaPredeterminadaDto[]>(token, '/api/instrumentos/predeterminados')
+
+export const instalarPlantillaPredeterminada = (token: string, codigo: string) =>
+  pedirAuth<InstrumentoDetalleDto>(
+    token,
+    `/api/instrumentos/predeterminados/${encodeURIComponent(codigo)}`,
+    { method: 'POST' },
+  )
 
 export const listarBaterias = (token: string) =>
   pedirAuth<BateriaDto[]>(token, '/api/baterias')

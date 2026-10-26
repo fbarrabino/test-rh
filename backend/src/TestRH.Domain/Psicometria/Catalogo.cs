@@ -44,7 +44,7 @@ public class Instrumento
             Codigo = codigo.Trim().ToUpperInvariant(),
             Nombre = nombre.Trim(),
             Version = version,
-            TipoCorreccion = tipoCorreccion.Trim().ToUpperInvariant(),
+            TipoCorreccion = TiposCorreccion.Normalizar(tipoCorreccion),
             Activo = activo,
         };
     }
@@ -56,7 +56,7 @@ public class Instrumento
             throw new ArgumentException($"El tipo de corrección '{tipoCorreccion}' no está soportado.", nameof(tipoCorreccion));
 
         Nombre = nombre.Trim();
-        TipoCorreccion = tipoCorreccion.Trim().ToUpperInvariant();
+        TipoCorreccion = TiposCorreccion.Normalizar(tipoCorreccion);
         Activo = activo;
     }
 

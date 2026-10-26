@@ -269,8 +269,18 @@ export function EvaluacionesReclutadorPage() {
             <p>No hay evaluaciones asignadas todavía.</p>
           ) : (
             <div className="lista-evaluaciones">
-              {evaluaciones.map((ev) => (
-                <article key={ev.id} className="inicio-tarjeta tarjeta-evaluacion">
+              {evaluaciones.map((ev) => {
+                const acento =
+                  ev.estado === 'Corregida'
+                    ? 'esmeralda'
+                    : ev.estado === 'EnCurso'
+                      ? 'cielo'
+                      : 'ambar'
+                return (
+                  <article
+                    key={ev.id}
+                    className={`inicio-tarjeta tarjeta-evaluacion acento-${acento}`}
+                  >
                   <div className="inicio-tarjeta-cabecera">
                     <div>
                       <span className="codigo-pastilla">{ev.bateriaNombre}</span>
@@ -332,7 +342,8 @@ export function EvaluacionesReclutadorPage() {
                     </div>
                   )}
                 </article>
-              ))}
+                )
+              })}
             </div>
           )}
         </section>

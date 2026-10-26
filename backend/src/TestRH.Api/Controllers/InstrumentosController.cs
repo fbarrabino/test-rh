@@ -20,6 +20,22 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
     public async Task<IActionResult> Catalogo(CancellationToken ct) =>
         Ok(await servicio.ListarCatalogoVigenteAsync(ct));
 
+    [HttpGet("instrumentos/predeterminados")]
+    [ProducesResponseType<IReadOnlyList<PlantillaPredeterminadaDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListarPredeterminados(CancellationToken ct) =>
+        Ok(await servicio.ListarPlantillasPredeterminadasAsync(ct));
+
+    [HttpPost("instrumentos/predeterminados/{codigo}")]
+    [ProducesResponseType<InstrumentoDetalleDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> InstalarPredeterminado(string codigo, CancellationToken ct)
+    {
+        var resultado = await servicio.InstalarPlantillaPredeterminadaAsync(codigo, ct);
+        if (!resultado.Exito) return ErroresDeValidacion(resultado.Errores);
+
+        return CreatedAtAction(nameof(Obtener), new { id = resultado.Valor!.Id }, resultado.Valor);
+    }
+
     [HttpGet("instrumentos/{id:guid}")]
     [ProducesResponseType<InstrumentoDetalleDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
