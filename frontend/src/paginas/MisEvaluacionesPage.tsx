@@ -154,8 +154,13 @@ export function MisEvaluacionesPage() {
             <div className="inicio-grilla">
               {evaluaciones.map((ev) => {
                 const finalizada = ev.estado === 'Corregida' || ev.estado === 'Completada'
+                const acento = finalizada
+                  ? 'esmeralda'
+                  : ev.estado === 'EnCurso'
+                    ? 'cielo'
+                    : 'turquesa'
                 return (
-                  <article key={ev.id} className="inicio-tarjeta">
+                  <article key={ev.id} className={`inicio-tarjeta acento-${acento}`}>
                     <div className="inicio-tarjeta-cabecera">
                       <h3>{ev.titulo}</h3>
                       <span

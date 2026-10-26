@@ -7,6 +7,7 @@ import {
   crearInstrumento,
   editarInstrumento,
   importarInstrumentoJson,
+  instalarPlantillaPredeterminada,
   listarBaterias,
   listarInstrumentos,
   obtenerInstrumento,
@@ -19,20 +20,20 @@ import {
 } from '../api/psicometria'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
 import { useSesion } from '../sesion/Sesion'
-
-const OPCIONES_LIKERT_BASE = [
-  { orden: 1, texto: 'Nunca', valor: 1 },
-  { orden: 2, texto: 'A veces', valor: 2 },
-  { orden: 3, texto: 'Frecuentemente', valor: 3 },
-  { orden: 4, texto: 'Siempre', valor: 4 },
-]
+import {
+  INSTRUCCIONES_CUADERNILLO_IPV,
+  OPCIONES_LIKERT_BASE,
+  OPCIONES_SITUACIONALES_ABC,
+  PLANTILLAS_PREDETERMINADAS_PUESTOS,
+  type PlantillaPuestoLocal,
+} from './plantillasPredeterminadas'
 
 const PLANTILLA_JSON_FICTICIA: ImportarInstrumentoRequest = {
   origen: 'FICTICIO',
   instrumento: {
     codigo: 'ADAP-FICT',
     nombre: 'Cuestionario Ficticio de Adaptabilidad y Trabajo Colaborativo',
-    tipoCorreccion: 'SumaSimple',
+    tipoCorreccion: 'SUMA_SIMPLE',
   },
   dimensiones: [
     { codigo: 'ADAP', nombre: 'Adaptabilidad al cambio' },
@@ -76,7 +77,7 @@ function nuevoFormularioInstrumento(): GuardarInstrumentoRequest {
   return {
     codigo: '',
     nombre: '',
-    tipoCorreccion: 'SumaSimple',
+    tipoCorreccion: 'SUMA_SIMPLE',
     activo: true,
     dimensiones: [
       {
@@ -121,6 +122,7 @@ export function InstrumentosPage() {
   const [mensajeExito, setMensajeExito] = useState<string | null>(null)
 
   const [modoEditor, setModoEditor] = useState<string | null>(null)
+  const [origenNuevo, setOrigenNuevo] = useState<'desde-cero' | 'plantilla'>('desde-cero')
   const [usadoEnEvaluaciones, setUsadoEnEvaluaciones] = useState(false)
   const [versionActual, setVersionActual] = useState(1)
   const [formInstrumento, setFormInstrumento] = useState<GuardarInstrumentoRequest>(
@@ -135,6 +137,10 @@ export function InstrumentosPage() {
 
   const [nombreBateria, setNombreBateria] = useState('')
   const [seleccionBateria, setSeleccionBateria] = useState<string[]>([])
+
+  // Filtros y vista previa dentro de "Usar plantilla"
+  const [filtroCategoriaPuesto, setFiltroCategoriaPuesto] = useState<string>('Todos')
+  const [codigoVistaPrevia, setCodigoVistaPrevia] = useState<string | null>(null)
 
   const cargarDatos = useCallback(async (token: string) => {
     const [insts, bats] = await Promise.all([listarInstrumentos(token), listarBaterias(token)])
@@ -189,10 +195,64 @@ export function InstrumentosPage() {
   function abrirNuevoInstrumento() {
     setErrores([])
     setMensajeExito(null)
+    setMostrarImportador(false)
     setUsadoEnEvaluaciones(false)
     setVersionActual(1)
+    setOrigenNuevo('desde-cero')
     setFormInstrumento(nuevoFormularioInstrumento())
     setModoEditor('nuevo')
+  }
+
+  function cargarPlantillaEnFormulario(plantilla: PlantillaPuestoLocal) {
+    setErrores([])
+    setMensajeExito(
+      `Se cargó la plantilla "${plantilla.nombre}" (${plantilla.puestoSugerido}). Podés revisar o adaptar sus preguntas antes de guardar.`,
+    )
+    setUsadoEnEvaluaciones(false)
+    setVersionActual(1)
+    setFormInstrumento({
+      codigo: plantilla.codigo,
+      nombre: plantilla.nombre,
+      tipoCorreccion: plantilla.definicion.tipoCorreccion,
+      activo: true,
+      dimensiones: plantilla.definicion.dimensiones.map((d) => ({
+        codigo: d.codigo,
+        nombre: d.nombre,
+        baremos: d.baremos?.map((b) => ({ ...b })) ?? [],
+      })),
+      items: plantilla.definicion.items.map((i) => ({
+        orden: i.orden,
+        enunciado: i.enunciado,
+        esDeseabilidadSocial: i.esDeseabilidadSocial,
+        opciones: i.opciones.map((o) => ({ ...o })),
+        claves: i.claves?.map((c) => ({ ...c })) ?? [],
+      })),
+      umbrales: plantilla.definicion.umbrales?.map((u) => ({ ...u })) ?? [],
+    })
+    setOrigenNuevo('desde-cero')
+  }
+
+  async function habilitarTestPredeterminado(plantilla: PlantillaPuestoLocal) {
+    if (!sesion) return
+    setErrores([])
+    setMensajeExito(null)
+    setGuardando(true)
+    try {
+      const instalado = await instalarPlantillaPredeterminada(sesion.token, plantilla.codigo)
+      setMensajeExito(
+        `Plantilla "${instalado.nombre}" creada y habilitada en tu catálogo (código para candidatos: ${instalado.codigo}).`,
+      )
+      setModoEditor(null)
+      await cargarDatos(sesion.token)
+    } catch (e) {
+      setErrores(
+        e instanceof ApiError
+          ? e.mensajes
+          : ['No se pudo habilitar la plantilla predeterminada en el catálogo.'],
+      )
+    } finally {
+      setGuardando(false)
+    }
   }
 
   async function abrirEdicionInstrumento(id: string) {
@@ -367,10 +427,12 @@ export function InstrumentosPage() {
     }))
   }
 
-  function agregarItem() {
+  function agregarItem(formato: 'likert' | 'situacional' = 'likert') {
     setFormInstrumento((prev) => {
       const orden = prev.items.length + 1
       const primeraDim = prev.dimensiones[0]?.codigo ?? 'DIM1'
+      const opcionesBase =
+        formato === 'situacional' ? OPCIONES_SITUACIONALES_ABC : OPCIONES_LIKERT_BASE
       return {
         ...prev,
         items: [
@@ -379,7 +441,7 @@ export function InstrumentosPage() {
             orden,
             enunciado: '',
             esDeseabilidadSocial: false,
-            opciones: OPCIONES_LIKERT_BASE.map((o) => ({ ...o })),
+            opciones: opcionesBase.map((o) => ({ ...o })),
             claves: [{ dimensionCodigo: primeraDim, peso: 1, invertido: false }],
           },
         ],
@@ -402,12 +464,28 @@ export function InstrumentosPage() {
     )
   }
 
+  const categoriasDisponibles = [
+    'Todos',
+    ...Array.from(new Set(PLANTILLAS_PREDETERMINADAS_PUESTOS.map((p) => p.categoriaPuesto))),
+  ]
+
+  const plantillasFiltradas =
+    filtroCategoriaPuesto === 'Todos'
+      ? PLANTILLAS_PREDETERMINADAS_PUESTOS
+      : PLANTILLAS_PREDETERMINADAS_PUESTOS.filter(
+          (p) => p.categoriaPuesto === filtroCategoriaPuesto,
+        )
+
   return (
     <div className="inicio">
       <BarraNavegacion usuario={sesion.usuario} />
 
       <main className="inicio-contenido">
-        <div className="selector-rol selector-apartado" role="tablist" aria-label="Apartados del catálogo">
+        <div
+          className="selector-rol selector-apartado"
+          role="tablist"
+          aria-label="Apartados del catálogo"
+        >
           <button
             type="button"
             role="tab"
@@ -452,8 +530,8 @@ export function InstrumentosPage() {
               <div className="inicio-bienvenida">
                 <h1>Cuestionarios psicométricos</h1>
                 <p>
-                  Creá y editá instrumentos psicométricos, importalos desde JSON o copiá el código de
-                  acceso para que un candidato desbloquee el test directamente.
+                  Creá y editá instrumentos psicométricos desde cero o a partir de plantillas por
+                  puesto, y copiá el código de acceso para que los candidatos desbloqueen el test.
                 </p>
               </div>
               <div className="acciones-cabecera">
@@ -517,289 +595,548 @@ export function InstrumentosPage() {
                 className="panel-bloque"
                 aria-label={modoEditor === 'nuevo' ? 'Crear cuestionario' : 'Editar cuestionario'}
               >
-                <h2 className="inicio-subtitulo">
-                  {modoEditor === 'nuevo'
-                    ? 'Crear nuevo cuestionario'
-                    : `Editar cuestionario (v${versionActual})`}
-                </h2>
+                <div className="cabecera-seccion">
+                  <h2 className="inicio-subtitulo">
+                    {modoEditor === 'nuevo'
+                      ? 'Nuevo cuestionario'
+                      : `Editar cuestionario (v${versionActual})`}
+                  </h2>
+                  <button
+                    type="button"
+                    className="boton-secundario boton-chico"
+                    onClick={() => setModoEditor(null)}
+                  >
+                    Cerrar
+                  </button>
+                </div>
 
-                {modoEditor !== 'nuevo' && usadoEnEvaluaciones && (
-                  <p className="aviso-versionado">
-                    Este cuestionario ya fue asignado en evaluaciones previas. Al guardar cambios se
-                    generará automáticamente la versión <strong>v{versionActual + 1}</strong> sin
-                    alterar las evaluaciones anteriores.
-                  </p>
-                )}
-
-                <form className="formulario" onSubmit={guardarFormularioInstrumento} noValidate>
-                  <div className="formulario-tres-columnas">
-                    <div className="campo">
-                      <label htmlFor="inst-codigo">Código del cuestionario (también sirve para desbloqueo)</label>
-                      <div className="campo-control">
-                        <input
-                          id="inst-codigo"
-                          type="text"
-                          placeholder="Ej. COMP-FICT"
-                          value={formInstrumento.codigo}
-                          onChange={(e) =>
-                            setFormInstrumento((p) => ({ ...p, codigo: e.target.value }))
-                          }
-                        />
-                      </div>
-                    </div>
-
-                    <div className="campo">
-                      <label htmlFor="inst-nombre">Nombre del cuestionario</label>
-                      <div className="campo-control">
-                        <input
-                          id="inst-nombre"
-                          type="text"
-                          placeholder="Ej. Cuestionario de Competencias Laborales"
-                          value={formInstrumento.nombre}
-                          onChange={(e) =>
-                            setFormInstrumento((p) => ({ ...p, nombre: e.target.value }))
-                          }
-                        />
-                      </div>
-                    </div>
-
-                    <div className="campo">
-                      <label htmlFor="inst-estrategia">Estrategia de corrección</label>
-                      <div className="campo-control">
-                        <select
-                          id="inst-estrategia"
-                          className="campo-select"
-                          value={formInstrumento.tipoCorreccion}
-                          onChange={(e) =>
-                            setFormInstrumento((p) => ({ ...p, tipoCorreccion: e.target.value }))
-                          }
-                        >
-                          <option value="SumaSimple">Suma simple</option>
-                          <option value="SumaPonderada">Suma ponderada</option>
-                          <option value="PromedioDimension">Promedio por dimensión</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="subbloque-editor">
-                    <div className="cabecera-seccion">
-                      <h3>Dimensiones evaluadas ({formInstrumento.dimensiones.length})</h3>
-                      <button type="button" className="boton-secundario" onClick={agregarDimension}>
-                        Agregar dimensión
-                      </button>
-                    </div>
-
-                    {formInstrumento.dimensiones.map((dim, idx) => (
-                      <div key={idx} className="tarjeta-subitem">
-                        <div className="formulario-fila">
-                          <div className="campo">
-                            <label htmlFor={`dim-codigo-${idx}`}>Código dimensión #{idx + 1}</label>
-                            <div className="campo-control">
-                              <input
-                                id={`dim-codigo-${idx}`}
-                                type="text"
-                                value={dim.codigo}
-                                onChange={(e) =>
-                                  actualizarDimension(idx, { codigo: e.target.value.toUpperCase() })
-                                }
-                              />
-                            </div>
-                          </div>
-                          <div className="campo">
-                            <label htmlFor={`dim-nombre-${idx}`}>Nombre dimensión #{idx + 1}</label>
-                            <div className="campo-control">
-                              <input
-                                id={`dim-nombre-${idx}`}
-                                type="text"
-                                value={dim.nombre}
-                                onChange={(e) =>
-                                  actualizarDimension(idx, { nombre: e.target.value })
-                                }
-                              />
-                            </div>
-                          </div>
-                        </div>
-                        {formInstrumento.dimensiones.length > 1 && (
-                          <button
-                            type="button"
-                            className="boton-enlace-peligro"
-                            onClick={() => quitarDimension(idx)}
-                          >
-                            Quitar dimensión
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="subbloque-editor">
-                    <div className="cabecera-seccion">
-                      <h3>Ítems y preguntas ({formInstrumento.items.length})</h3>
-                      <button type="button" className="boton-secundario" onClick={agregarItem}>
-                        Agregar ítem
-                      </button>
-                    </div>
-
-                    {formInstrumento.items.map((item, idx) => {
-                      const claveActual = item.claves?.[0] ?? {
-                        dimensionCodigo: formInstrumento.dimensiones[0]?.codigo ?? '',
-                        peso: 1,
-                        invertido: false,
-                      }
-
-                      return (
-                        <div key={idx} className="tarjeta-subitem">
-                          <div className="cabecera-seccion">
-                            <strong>Ítem #{item.orden}</strong>
-                            {formInstrumento.items.length > 1 && (
-                              <button
-                                type="button"
-                                className="boton-enlace-peligro"
-                                onClick={() => quitarItem(idx)}
-                              >
-                                Eliminar ítem
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="campo">
-                            <label htmlFor={`item-enunciado-${idx}`}>
-                              Enunciado del ítem #{item.orden}
-                            </label>
-                            <div className="campo-control">
-                              <input
-                                id={`item-enunciado-${idx}`}
-                                type="text"
-                                placeholder="Escribí la afirmación o pregunta para el candidato..."
-                                value={item.enunciado}
-                                onChange={(e) => actualizarItem(idx, { enunciado: e.target.value })}
-                              />
-                            </div>
-                          </div>
-
-                          <div className="formulario-tres-columnas">
-                            <div className="campo">
-                              <label htmlFor={`item-dim-${idx}`}>Dimensión que puntúa</label>
-                              <div className="campo-control">
-                                <select
-                                  id={`item-dim-${idx}`}
-                                  className="campo-select"
-                                  value={claveActual.dimensionCodigo}
-                                  onChange={(e) =>
-                                    actualizarItem(idx, {
-                                      claves: [
-                                        { ...claveActual, dimensionCodigo: e.target.value },
-                                      ],
-                                    })
-                                  }
-                                >
-                                  {formInstrumento.dimensiones.map((d) => (
-                                    <option key={d.codigo} value={d.codigo}>
-                                      {d.codigo} — {d.nombre}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            </div>
-
-                            <div className="campo">
-                              <label htmlFor={`item-peso-${idx}`}>Peso de corrección</label>
-                              <div className="campo-control">
-                                <input
-                                  id={`item-peso-${idx}`}
-                                  type="number"
-                                  min="0.1"
-                                  step="0.1"
-                                  value={claveActual.peso}
-                                  onChange={(e) =>
-                                    actualizarItem(idx, {
-                                      claves: [
-                                        { ...claveActual, peso: Number(e.target.value) || 1 },
-                                      ],
-                                    })
-                                  }
-                                />
-                              </div>
-                            </div>
-
-                            <div className="campo casillas-item">
-                              <label className="casilla">
-                                <input
-                                  type="checkbox"
-                                  checked={claveActual.invertido}
-                                  onChange={(e) =>
-                                    actualizarItem(idx, {
-                                      claves: [{ ...claveActual, invertido: e.target.checked }],
-                                    })
-                                  }
-                                />
-                                <span>Puntaje invertido</span>
-                              </label>
-                              <label className="casilla">
-                                <input
-                                  type="checkbox"
-                                  checked={item.esDeseabilidadSocial}
-                                  onChange={(e) =>
-                                    actualizarItem(idx, {
-                                      esDeseabilidadSocial: e.target.checked,
-                                    })
-                                  }
-                                />
-                                <span>Control de deseabilidad social</span>
-                              </label>
-                            </div>
-                          </div>
-
-                          <div className="opciones-editor">
-                            <span className="etiqueta-opciones">Opciones de respuesta:</span>
-                            <div className="grilla-opciones-editor">
-                              {item.opciones.map((op, opIdx) => (
-                                <div key={opIdx} className="opcion-par">
-                                  <input
-                                    type="text"
-                                    aria-label={`Texto opción ${op.orden} del ítem ${item.orden}`}
-                                    value={op.texto}
-                                    onChange={(e) => {
-                                      const nuevas = item.opciones.map((o, i) =>
-                                        i === opIdx ? { ...o, texto: e.target.value } : o,
-                                      )
-                                      actualizarItem(idx, { opciones: nuevas })
-                                    }}
-                                  />
-                                  <input
-                                    type="number"
-                                    aria-label={`Valor opción ${op.orden} del ítem ${item.orden}`}
-                                    value={op.valor}
-                                    onChange={(e) => {
-                                      const nuevas = item.opciones.map((o, i) =>
-                                        i === opIdx ? { ...o, valor: Number(e.target.value) } : o,
-                                      )
-                                      actualizarItem(idx, { opciones: nuevas })
-                                    }}
-                                  />
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-
-                  <div className="acciones-fila">
-                    <button type="submit" className="boton-primario" disabled={guardando}>
-                      Guardar cuestionario
+                {modoEditor === 'nuevo' && (
+                  <div
+                    className="selector-rol selector-apartado"
+                    role="group"
+                    aria-label="Modo de creación del cuestionario"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={origenNuevo === 'desde-cero'}
+                      className="selector-rol-opcion"
+                      onClick={() => {
+                        setOrigenNuevo('desde-cero')
+                        setFormInstrumento(nuevoFormularioInstrumento())
+                      }}
+                    >
+                      Crear uno desde cero
                     </button>
                     <button
                       type="button"
-                      className="boton-secundario"
-                      onClick={() => setModoEditor(null)}
+                      aria-pressed={origenNuevo === 'plantilla'}
+                      className="selector-rol-opcion"
+                      onClick={() => setOrigenNuevo('plantilla')}
                     >
-                      Cancelar
+                      Usar plantilla
                     </button>
                   </div>
-                </form>
+                )}
+
+                {modoEditor === 'nuevo' && origenNuevo === 'plantilla' ? (
+                  <div className="subbloque-editor">
+                    <div className="inicio-bienvenida">
+                      <h3>Plantillas predeterminadas según el puesto a evaluar</h3>
+                      <p className="texto-secundario">
+                        Elegí una plantilla con preguntas situacionales <strong>A, B y C</strong>{' '}
+                        (estilo cuadernillo I.P.V). Podés habilitarla directo en tu catálogo o
+                        cargarla en el formulario para editarla antes de guardar.
+                      </p>
+                    </div>
+
+                    <aside
+                      className="inicio-principio"
+                      aria-label="Instrucciones de cuadernillo situacional"
+                    >
+                      <strong>Instrucciones sugeridas del cuadernillo (A / B / C):</strong>{' '}
+                      {INSTRUCCIONES_CUADERNILLO_IPV}
+                    </aside>
+
+                    <div
+                      className="barra-filtros-puesto"
+                      role="group"
+                      aria-label="Filtrar por tipo de puesto"
+                    >
+                      {categoriasDisponibles.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          aria-pressed={filtroCategoriaPuesto === cat}
+                          className={
+                            filtroCategoriaPuesto === cat
+                              ? 'pastilla-filtro activa'
+                              : 'pastilla-filtro'
+                          }
+                          onClick={() => setFiltroCategoriaPuesto(cat)}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="lista-evaluaciones">
+                      {plantillasFiltradas.map((plantilla, idx) => {
+                        const acentos = ['ambar', 'indigo', 'turquesa', 'cielo'] as const
+                        const acento = acentos[idx % acentos.length]
+                        const yaEnCatalogo = instrumentos.find(
+                          (i) =>
+                            i.codigo.toUpperCase() === plantilla.codigo.toUpperCase() && i.activo,
+                        )
+                        const abierto = codigoVistaPrevia === plantilla.codigo
+
+                        return (
+                          <article
+                            key={plantilla.codigo}
+                            className={`inicio-tarjeta tarjeta-plantilla-puesto acento-${acento}`}
+                          >
+                            <div className="inicio-tarjeta-cabecera">
+                              <div>
+                                <span className="codigo-pastilla">{plantilla.categoriaPuesto}</span>
+                                <h3>{plantilla.nombre}</h3>
+                                <p className="puesto-sugerido-etiqueta">
+                                  <strong>Puestos recomendados:</strong> {plantilla.puestoSugerido}
+                                </p>
+                              </div>
+                              <span
+                                className={
+                                  yaEnCatalogo
+                                    ? 'inicio-tarjeta-estado estado-activo'
+                                    : 'inicio-tarjeta-estado'
+                                }
+                              >
+                                {yaEnCatalogo ? 'Ya habilitado' : plantilla.modalidad}
+                              </span>
+                            </div>
+
+                            <p>{plantilla.descripcion}</p>
+
+                            <div className="dimensiones-pastillas">
+                              {plantilla.definicion.dimensiones.map((d) => (
+                                <span key={d.codigo} className="pastilla-dimension">
+                                  <strong>{d.codigo}:</strong> {d.nombre}
+                                </span>
+                              ))}
+                            </div>
+
+                            {abierto && (
+                              <div className="cuadernillo-vista-previa">
+                                <h4>
+                                  Cuadernillo de situaciones ({plantilla.definicion.items.length}{' '}
+                                  preguntas con opciones A, B y C)
+                                </h4>
+                                <ol className="lista-situaciones-previa">
+                                  {plantilla.definicion.items.map((it) => (
+                                    <li key={it.orden} className="situacion-previa-item">
+                                      <p className="situacion-previa-enunciado">{it.enunciado}</p>
+                                      <ul className="situacion-previa-opciones">
+                                        {it.opciones.map((op) => (
+                                          <li key={op.orden}>{op.texto}</li>
+                                        ))}
+                                      </ul>
+                                    </li>
+                                  ))}
+                                </ol>
+                              </div>
+                            )}
+
+                            <div className="inicio-tarjeta-pie">
+                              <button
+                                type="button"
+                                className="boton-primario boton-chico"
+                                onClick={() => cargarPlantillaEnFormulario(plantilla)}
+                              >
+                                Cargar plantilla para editar
+                              </button>
+                              {!yaEnCatalogo && (
+                                <button
+                                  type="button"
+                                  className="boton-secundario boton-chico"
+                                  disabled={guardando}
+                                  onClick={() => void habilitarTestPredeterminado(plantilla)}
+                                >
+                                  Habilitar plantilla directo
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="boton-secundario boton-chico"
+                                onClick={() =>
+                                  setCodigoVistaPrevia(abierto ? null : plantilla.codigo)
+                                }
+                              >
+                                {abierto
+                                  ? 'Ocultar preguntas'
+                                  : `Ver preguntas (${plantilla.definicion.items.length})`}
+                              </button>
+                            </div>
+                          </article>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {modoEditor !== 'nuevo' && usadoEnEvaluaciones && (
+                      <p className="aviso-versionado">
+                        Este cuestionario ya fue asignado en evaluaciones previas. Al guardar cambios
+                        se generará automáticamente la versión <strong>v{versionActual + 1}</strong>{' '}
+                        sin alterar las evaluaciones anteriores.
+                      </p>
+                    )}
+
+                    <form className="formulario" onSubmit={guardarFormularioInstrumento} noValidate>
+                      <div className="formulario-tres-columnas">
+                        <div className="campo">
+                          <label htmlFor="inst-codigo">
+                            Código del cuestionario (también sirve para desbloqueo)
+                          </label>
+                          <div className="campo-control">
+                            <input
+                              id="inst-codigo"
+                              type="text"
+                              placeholder="Ej. COMP-FICT"
+                              value={formInstrumento.codigo}
+                              onChange={(e) =>
+                                setFormInstrumento((p) => ({ ...p, codigo: e.target.value }))
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="campo">
+                          <label htmlFor="inst-nombre">Nombre del cuestionario</label>
+                          <div className="campo-control">
+                            <input
+                              id="inst-nombre"
+                              type="text"
+                              placeholder="Ej. Cuestionario de Competencias Laborales"
+                              value={formInstrumento.nombre}
+                              onChange={(e) =>
+                                setFormInstrumento((p) => ({ ...p, nombre: e.target.value }))
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="campo">
+                          <label htmlFor="inst-estrategia">Estrategia de corrección</label>
+                          <div className="campo-control">
+                            <select
+                              id="inst-estrategia"
+                              className="campo-select"
+                              value={formInstrumento.tipoCorreccion}
+                              onChange={(e) =>
+                                setFormInstrumento((p) => ({
+                                  ...p,
+                                  tipoCorreccion: e.target.value,
+                                }))
+                              }
+                            >
+                              <option value="SUMA_SIMPLE">Suma simple</option>
+                              <option value="SUMA_PONDERADA">Suma ponderada</option>
+                              <option value="PROMEDIO_DIMENSION">Promedio por dimensión</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="subbloque-editor">
+                        <div className="cabecera-seccion">
+                          <h3>Dimensiones evaluadas ({formInstrumento.dimensiones.length})</h3>
+                          <button
+                            type="button"
+                            className="boton-secundario"
+                            onClick={agregarDimension}
+                          >
+                            Agregar dimensión
+                          </button>
+                        </div>
+
+                        {formInstrumento.dimensiones.map((dim, idx) => (
+                          <div key={idx} className="tarjeta-subitem">
+                            <div className="formulario-fila">
+                              <div className="campo">
+                                <label htmlFor={`dim-codigo-${idx}`}>
+                                  Código dimensión #{idx + 1}
+                                </label>
+                                <div className="campo-control">
+                                  <input
+                                    id={`dim-codigo-${idx}`}
+                                    type="text"
+                                    value={dim.codigo}
+                                    onChange={(e) =>
+                                      actualizarDimension(idx, {
+                                        codigo: e.target.value.toUpperCase(),
+                                      })
+                                    }
+                                  />
+                                </div>
+                              </div>
+                              <div className="campo">
+                                <label htmlFor={`dim-nombre-${idx}`}>
+                                  Nombre dimensión #{idx + 1}
+                                </label>
+                                <div className="campo-control">
+                                  <input
+                                    id={`dim-nombre-${idx}`}
+                                    type="text"
+                                    value={dim.nombre}
+                                    onChange={(e) =>
+                                      actualizarDimension(idx, { nombre: e.target.value })
+                                    }
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                            {formInstrumento.dimensiones.length > 1 && (
+                              <button
+                                type="button"
+                                className="boton-enlace-peligro"
+                                onClick={() => quitarDimension(idx)}
+                              >
+                                Quitar dimensión
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="subbloque-editor">
+                        <div className="cabecera-seccion">
+                          <h3>Ítems y preguntas ({formInstrumento.items.length})</h3>
+                          <div className="acciones-cabecera">
+                            <button
+                              type="button"
+                              className="boton-secundario boton-chico"
+                              onClick={() => agregarItem('situacional')}
+                            >
+                              + Agregar situación A / B / C
+                            </button>
+                            <button
+                              type="button"
+                              className="boton-secundario boton-chico"
+                              onClick={() => agregarItem('likert')}
+                            >
+                              + Agregar ítem Likert
+                            </button>
+                          </div>
+                        </div>
+
+                        {formInstrumento.items.map((item, idx) => {
+                          const claveActual = item.claves?.[0] ?? {
+                            dimensionCodigo: formInstrumento.dimensiones[0]?.codigo ?? '',
+                            peso: 1,
+                            invertido: false,
+                          }
+
+                          return (
+                            <div key={idx} className="tarjeta-subitem">
+                              <div className="cabecera-seccion">
+                                <strong>Ítem #{item.orden}</strong>
+                                <div className="acciones-cabecera">
+                                  <button
+                                    type="button"
+                                    className="boton-secundario boton-chico"
+                                    onClick={() =>
+                                      actualizarItem(idx, {
+                                        opciones: OPCIONES_SITUACIONALES_ABC.map((o) => ({
+                                          ...o,
+                                        })),
+                                      })
+                                    }
+                                  >
+                                    Formato A / B / C (3 opciones)
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="boton-secundario boton-chico"
+                                    onClick={() =>
+                                      actualizarItem(idx, {
+                                        opciones: OPCIONES_LIKERT_BASE.map((o) => ({ ...o })),
+                                      })
+                                    }
+                                  >
+                                    Escala Likert (4 opciones)
+                                  </button>
+                                  {formInstrumento.items.length > 1 && (
+                                    <button
+                                      type="button"
+                                      className="boton-enlace-peligro"
+                                      onClick={() => quitarItem(idx)}
+                                    >
+                                      Eliminar ítem
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="campo">
+                                <label htmlFor={`item-enunciado-${idx}`}>
+                                  Enunciado del ítem #{item.orden}
+                                </label>
+                                <div className="campo-control">
+                                  <input
+                                    id={`item-enunciado-${idx}`}
+                                    type="text"
+                                    placeholder="Escribí la situación o pregunta para el candidato..."
+                                    value={item.enunciado}
+                                    onChange={(e) =>
+                                      actualizarItem(idx, { enunciado: e.target.value })
+                                    }
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="formulario-tres-columnas">
+                                <div className="campo">
+                                  <label htmlFor={`item-dim-${idx}`}>Dimensión que puntúa</label>
+                                  <div className="campo-control">
+                                    <select
+                                      id={`item-dim-${idx}`}
+                                      className="campo-select"
+                                      value={claveActual.dimensionCodigo}
+                                      onChange={(e) =>
+                                        actualizarItem(idx, {
+                                          claves: [
+                                            {
+                                              ...claveActual,
+                                              dimensionCodigo: e.target.value,
+                                            },
+                                          ],
+                                        })
+                                      }
+                                    >
+                                      {formInstrumento.dimensiones.map((d) => (
+                                        <option key={d.codigo} value={d.codigo}>
+                                          {d.codigo} — {d.nombre}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                </div>
+
+                                <div className="campo">
+                                  <label htmlFor={`item-peso-${idx}`}>Peso de corrección</label>
+                                  <div className="campo-control">
+                                    <input
+                                      id={`item-peso-${idx}`}
+                                      type="number"
+                                      min="0.1"
+                                      step="0.1"
+                                      value={claveActual.peso}
+                                      onChange={(e) =>
+                                        actualizarItem(idx, {
+                                          claves: [
+                                            {
+                                              ...claveActual,
+                                              peso: Number(e.target.value) || 1,
+                                            },
+                                          ],
+                                        })
+                                      }
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="campo casillas-item">
+                                  <label className="casilla">
+                                    <input
+                                      type="checkbox"
+                                      checked={claveActual.invertido}
+                                      onChange={(e) =>
+                                        actualizarItem(idx, {
+                                          claves: [
+                                            { ...claveActual, invertido: e.target.checked },
+                                          ],
+                                        })
+                                      }
+                                    />
+                                    <span>Puntaje invertido</span>
+                                  </label>
+                                  <label className="casilla">
+                                    <input
+                                      type="checkbox"
+                                      checked={item.esDeseabilidadSocial}
+                                      onChange={(e) =>
+                                        actualizarItem(idx, {
+                                          esDeseabilidadSocial: e.target.checked,
+                                        })
+                                      }
+                                    />
+                                    <span>Control de deseabilidad social</span>
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div className="opciones-editor">
+                                <span className="etiqueta-opciones">
+                                  Opciones de respuesta y puntaje asignado a cada alternativa:
+                                </span>
+                                <div className="lista-opciones-editor">
+                                  {item.opciones.map((op, opIdx) => (
+                                    <div key={opIdx} className="fila-opcion-editor">
+                                      <span className="insignia-orden-opcion">
+                                        Opción {op.orden}
+                                      </span>
+                                      <input
+                                        type="text"
+                                        className="input-opcion-texto"
+                                        aria-label={`Texto opción ${op.orden} del ítem ${item.orden}`}
+                                        placeholder={`Texto de la opción ${op.orden}...`}
+                                        value={op.texto}
+                                        onChange={(e) => {
+                                          const nuevas = item.opciones.map((o, i) =>
+                                            i === opIdx ? { ...o, texto: e.target.value } : o,
+                                          )
+                                          actualizarItem(idx, { opciones: nuevas })
+                                        }}
+                                      />
+                                      <div className="caja-puntaje-opcion">
+                                        <span className="etiqueta-puntaje-opcion">Puntos</span>
+                                        <input
+                                          type="number"
+                                          className="input-opcion-valor"
+                                          aria-label={`Valor opción ${op.orden} del ítem ${item.orden}`}
+                                          value={op.valor}
+                                          onChange={(e) => {
+                                            const nuevas = item.opciones.map((o, i) =>
+                                              i === opIdx
+                                                ? { ...o, valor: Number(e.target.value) }
+                                                : o,
+                                            )
+                                            actualizarItem(idx, { opciones: nuevas })
+                                          }}
+                                        />
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      <div className="acciones-fila">
+                        <button type="submit" className="boton-primario" disabled={guardando}>
+                          Guardar cuestionario
+                        </button>
+                        <button
+                          type="button"
+                          className="boton-secundario"
+                          onClick={() => setModoEditor(null)}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </form>
+                  </>
+                )}
               </section>
             )}
 
@@ -813,8 +1150,14 @@ export function InstrumentosPage() {
                 <p>No hay cuestionarios registrados todavía.</p>
               ) : (
                 <div className="inicio-grilla">
-                  {instrumentos.map((inst) => (
-                    <article key={inst.id} className="inicio-tarjeta">
+                  {instrumentos.map((inst, idx) => {
+                    const acentos = ['turquesa', 'indigo', 'ambar', 'esmeralda', 'cielo'] as const
+                    const acento = acentos[idx % acentos.length]
+                    return (
+                      <article
+                        key={inst.id}
+                        className={`inicio-tarjeta acento-${inst.activo ? acento : 'suave'}`}
+                      >
                       <div className="inicio-tarjeta-cabecera">
                         <div>
                           <span className="codigo-pastilla">
@@ -871,7 +1214,8 @@ export function InstrumentosPage() {
                         </button>
                       </div>
                     </article>
-                  ))}
+                  )
+                  })}
                 </div>
               )}
             </section>
@@ -938,10 +1282,12 @@ export function InstrumentosPage() {
                 <p>No hay baterías creadas todavía.</p>
               ) : (
                 <div className="inicio-grilla">
-                  {baterias.map((b) => {
+                  {baterias.map((b, idx) => {
+                    const acentos = ['indigo', 'turquesa', 'ambar', 'esmeralda'] as const
+                    const acento = acentos[idx % acentos.length]
                     const codigoAcceso = b.codigoAcceso || codigoBateriaFallback(b.id)
                     return (
-                      <article key={b.id} className="inicio-tarjeta">
+                      <article key={b.id} className={`inicio-tarjeta acento-${acento}`}>
                         <div className="inicio-tarjeta-cabecera">
                           <h3>{b.nombre}</h3>
                           <span className="inicio-tarjeta-estado">

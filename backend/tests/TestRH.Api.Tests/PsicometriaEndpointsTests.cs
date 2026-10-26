@@ -236,4 +236,31 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
         var ev2 = (await rDesbloqueo2.Content.ReadFromJsonAsync<EvaluacionCandidatoResumenDto>())!;
         Assert.Equal(ev1.Id, ev2.Id);
     }
+
+    [Fact]
+    public async Task Reclutador_puede_listar_e_instalar_tests_predeterminados_por_puesto_con_opciones_situacionales_ABC()
+    {
+        var (reclutador, _) = await CrearClienteConRolAsync(Roles.Reclutador);
+
+        var predeterminados = await reclutador.GetFromJsonAsync<List<PlantillaPredeterminadaDto>>("/api/instrumentos/predeterminados");
+        Assert.NotNull(predeterminados);
+        Assert.Contains(predeterminados!, p => p.Codigo == "IPV-VENTAS");
+        Assert.Contains(predeterminados!, p => p.Codigo == "LID-EQUIPOS");
+
+        var rInstalar = await reclutador.PostAsync("/api/instrumentos/predeterminados/IPV-VENTAS", null);
+        Assert.Equal(HttpStatusCode.Created, rInstalar.StatusCode);
+        var instalado = (await rInstalar.Content.ReadFromJsonAsync<InstrumentoDetalleDto>())!;
+        Assert.Equal("IPV-VENTAS", instalado.Codigo);
+        Assert.Equal(1, instalado.Version);
+        Assert.Equal(4, instalado.Dimensiones.Count);
+        Assert.Equal(8, instalado.Items.Count);
+        Assert.All(instalado.Items, i => Assert.Equal(3, i.Opciones.Count));
+
+        // Volver a instalarlo es idempotente y no crea una versión 2 innecesaria
+        var rReinstalar = await reclutador.PostAsync("/api/instrumentos/predeterminados/IPV-VENTAS", null);
+        Assert.Equal(HttpStatusCode.Created, rReinstalar.StatusCode);
+        var reinstalado = (await rReinstalar.Content.ReadFromJsonAsync<InstrumentoDetalleDto>())!;
+        Assert.Equal(instalado.Id, reinstalado.Id);
+        Assert.Equal(1, reinstalado.Version);
+    }
 }

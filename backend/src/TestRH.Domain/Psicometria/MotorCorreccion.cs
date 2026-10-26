@@ -8,9 +8,18 @@ public static class TiposCorreccion
 
     public static readonly IReadOnlyList<string> Todos = [SumaSimple, SumaPonderada, PromedioDimension];
 
+    public static string Normalizar(string? tipo) =>
+        (tipo?.Trim().Replace("-", "_").Replace(" ", "_").ToUpperInvariant()) switch
+        {
+            "SUMASIMPLE" or "SUMA_SIMPLE" => SumaSimple,
+            "SUMAPONDERADA" or "SUMA_PONDERADA" => SumaPonderada,
+            "PROMEDIODIMENSION" or "PROMEDIO_DIMENSION" or "PROMEDIO_POR_DIMENSION" => PromedioDimension,
+            var otro => otro ?? string.Empty
+        };
+
     public static bool EsValido(string? tipo) =>
         !string.IsNullOrWhiteSpace(tipo) &&
-        Todos.Contains(tipo.Trim().ToUpperInvariant(), StringComparer.Ordinal);
+        Todos.Contains(Normalizar(tipo), StringComparer.Ordinal);
 }
 
 public sealed record RespuestaEntrada(Guid ItemId, Guid? OpcionRespuestaId);
@@ -222,7 +231,7 @@ public sealed class CorrectorFactory : ICorrectorFactory
     public ICorrectorStrategy Resolver(string tipoCorreccion)
     {
         if (!string.IsNullOrWhiteSpace(tipoCorreccion) &&
-            estrategias.TryGetValue(tipoCorreccion.Trim().ToUpperInvariant(), out var estrategia))
+            estrategias.TryGetValue(TiposCorreccion.Normalizar(tipoCorreccion), out var estrategia))
         {
             return estrategia;
         }
