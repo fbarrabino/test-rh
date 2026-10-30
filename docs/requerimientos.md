@@ -182,8 +182,8 @@ Dueño: Equipo · Tareas: T1.7
 - [ ] Factory Method
 - [ ] Template Method
 - [x] Decorator (anonimización)
-- [ ] Adapter
-- [ ] Facade
+- [x] Adapter
+- [x] Facade
 - [ ] State
 - [ ] Chain of Responsibility
 - [ ] Specification
@@ -216,10 +216,10 @@ Dueño: Equipo · Tareas: T3.1, T4.2
 
 - [x] TipoCorreccion en el diseño de BD (ADR 0003)
 - [ ] Alta de empresa, puesto e instrumento sin modificar código, verificada
-- [ ] Cambio de proveedor de IA por configuración, verificado
+- [x] Cambio de proveedor de IA por configuración, verificado
 
 ### RNF-10 — Despliegue y configuración
 Dueño: Equipo · Tareas: T1.6
 > Cadena de conexión, credenciales de IA y límites operativos por configuración, sin modificar código.
 
-- [ ] Configuración por user-secrets y variables de entorno
+- [x] Configuración por user-secrets y variables de entorno

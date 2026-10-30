@@ -1,4 +1,5 @@
 using TestRH.Application.Auth;
+using TestRH.Application.IA;
 using TestRH.Application.Psicometria;
 using TestRH.Infrastructure;
 
@@ -13,6 +14,7 @@ builder.Services.AddScoped<InstrumentoService>();
 builder.Services.AddScoped<ICatalogoInstrumentos>(sp => sp.GetRequiredService<InstrumentoService>());
 builder.Services.AddScoped<EvaluacionService>();
 builder.Services.AddScoped<IEstadoEvaluacionLectura>(sp => sp.GetRequiredService<EvaluacionService>());
+builder.Services.AddScoped<IAnalisisIA, ServicioAnalisisIA>();
 
 var app = builder.Build();
 

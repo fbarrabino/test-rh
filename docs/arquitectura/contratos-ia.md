@@ -169,3 +169,13 @@ En la base, `InformeIA.Contenido` guarda el JSON de `contenido` y `GuiaEntrevist
 ```
 
 Mientras tanto, el frontend trabaja con rutas falsas en `frontend/src/api/mocks/rutas.ts` (INF-02), cubriendo los estados Generado, Pendiente, NoDisponible, error 503 y reporte sin revisar.
+
+### Estado de la implementación
+
+- **IA-02:** `POST` y `GET /evaluaciones/{evaluacionId}/informe` ya responden (`InformesIAController` → `IAnalisisIA`). El contenido sale de instrucciones provisorias; el prompt definitivo y el guardarraíl llegan en IA-03. El `GET` todavía no devuelve `NoDisponible`: necesita el registro de solicitudes de IA-05.
+- **Contratos provisorios** (`TestRH.Infrastructure/IA/Provisorios.cs`, registrados con `TryAdd` para que la implementación real los reemplace):
+  - C-6: puntajes por dimensión de la evaluación corregida, sin rango requerido ni marcas de validez (EVA-05 y EVA-06).
+  - C-2: la postulación existente, sin empresa (GES-03). Por eso el reclutador accede solo a sus propias postulaciones y el rol Empresa todavía no accede.
+  - C-5: la auditoría va al log.
+  - InformeIA: en memoria hasta IA-03.
+  - SolicitudIA: vacío hasta IA-05.
