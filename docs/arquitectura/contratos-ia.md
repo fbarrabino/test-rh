@@ -1,0 +1,162 @@
+# Contratos del módulo de IA
+
+Contratos que expone y consume el módulo de IA. Decisión de fondo: [ADR 0007](../adr/0007-integracion-ia.md). Estado: Propuesto. Si una firma cambia, se avisa en la tarea del consumidor y se actualiza este archivo y la subpágina «Contratos entre módulos» el mismo día.
+
+## 1. Entrada que consume: C-6 (`IPerfilCalculadoLectura`, EVA-06)
+
+El módulo de IA no define C-6; lo usa. De cada dimensión toma código, nombre, valor bruto, percentil, descriptor, rango requerido y estado, y además las marcas de validez por detector. La variante para el reporte no trae rango requerido ni estado. C-6 nunca devuelve identidad, puesto ni empresa. Hasta EVA-06 se usa un perfil FICTICIO fijo.
+
+## 2. Puerto hacia el proveedor (Application, IA-01 e IA-02)
+
+```csharp
+public interface IClienteIA
+{
+    Task<RespuestaClienteIA> GenerarAsync(SolicitudAnonimaIA solicitud, CancellationToken ct);
+}
+
+public enum TipoSalidaIA { InformePerfil, ReporteDevolutivo }
+
+public sealed record SolicitudAnonimaIA(
+    TipoSalidaIA Tipo,
+    string Instrucciones,                         // texto fijo del código (prompt de IA-03/IA-04), nunca de una persona
+    IReadOnlyList<DimensionAnonimaIA> Dimensiones,
+    IReadOnlyList<MarcaValidezIA> MarcasValidez);
+
+public sealed record DimensionAnonimaIA(
+    string Codigo,
+    string Nombre,
+    decimal ValorBruto,
+    decimal? Percentil,
+    string? Descriptor,
+    decimal? RequeridoMinimo,                     // null en el reporte devolutivo
+    decimal? RequeridoMaximo,                     // null en el reporte devolutivo
+    string? Estado);                              // Coincide | Brecha | AProfundizar; null en el reporte
+
+public sealed record MarcaValidezIA(string Detector, bool Superado);
+
+public sealed record RespuestaClienteIA(string Texto, string ModeloVersion);
+
+public sealed class DatoPersonalDetectadoException : Exception;  // el mensaje no incluye el dato detectado
+```
+
+Registro en DI: `IClienteIA` → `ClienteIAAnonimizador`, que envuelve a `ClienteIAGemini` o a `ClienteIAFake` según `IA:Proveedor`. Los adaptadores son `internal` y nunca se registran bajo `IClienteIA`.
+
+## 3. Lista blanca (RF-08)
+
+Solo estos campos pueden llegar al proveedor. Cualquier otro tiene que agregarse acá primero, con revisión.
+
+| Campo | Origen | Reporte devolutivo |
+|---|---|---|
+| `Tipo` | código | sí |
+| `Instrucciones` | texto fijo del código | sí (otras instrucciones) |
+| `Dimensiones[].Codigo`, `Nombre` | catálogo del instrumento (C-6) | sí |
+| `Dimensiones[].ValorBruto`, `Percentil`, `Descriptor` | motor de corrección (C-6) | sí |
+| `Dimensiones[].RequeridoMinimo`, `RequeridoMaximo`, `Estado` | contraste (C-6) | **no** (siempre null) |
+| `MarcasValidez[].Detector`, `Superado` | detección de sesgo (C-6) | no |
+
+**Nunca salen:** nombre, apellido, documento, correo, teléfono, ids de usuario, candidato, postulación o evaluación, título del puesto, empresa, reclutador ni fechas de la evaluación. Tampoco ningún texto libre escrito por una persona.
+
+**Escáner** (falla cerrada, sobre todo texto que sale, `Instrucciones` incluido): correo electrónico, teléfono, secuencia de 7 o más dígitos (parecida a un documento) y nombre propio (dos o más palabras capitalizadas seguidas) en un campo de texto que no sea `Nombre` de dimensión ni `Descriptor`.
+
+## 4. Lenguaje prohibido (guardarraíl, IA-03 e IA-04)
+
+Se compara en minúsculas, sin tildes y por palabra completa:
+
+- **Veredictos:** apto, apta, no apto, no apta, inapto, inapta, idóneo, idónea, no idóneo, aprobado, desaprobado, reprobado, descalificado, «el mejor candidato», «candidato ideal», «perfil ideal».
+- **Recomendación de contratar o descartar:** «recomendamos contratar», «se recomienda contratar», «recomendamos su contratación», «se recomienda descartar», «descartar al candidato», «rechazar al candidato», «no contratar», «debería ser contratado», «debería ser seleccionado».
+- **Diagnóstico clínico:** diagnóstico, trastorno, patología, patológico, psicopatía, psicopatológico, TDAH, DSM, CIE-10, CIE-11, «depresión clínica», «ansiedad clínica», bipolar, esquizofrenia.
+- **Solo en el reporte devolutivo** (además de lo anterior): puesto, vacante, requerido, brecha, coincidencia, «resultado del proceso», seleccionado.
+
+Si hay coincidencia, se regenera `IA:MaxRegeneraciones` veces (1 por defecto). Si persiste, el texto no se guarda y el resultado queda `RechazadaGuardarrail`.
+
+## 5. C-7: REST de IA hacia el frontend (IA-02 a IA-04 → IA-07)
+
+Sigue C-9: JWT Bearer, errores con ProblemDetails, fechas UTC ISO-8601, ids uuid, 404 para recursos de otra empresa o de otro candidato. Base: `/api`.
+
+| Método y ruta | Rol | Respuestas |
+|---|---|---|
+| `POST /evaluaciones/{evaluacionId}/informe` | Reclutador, Empresa, Administrador | 200 `InformeDto` en `Generado` · 409 si la evaluación no está `Corregida` · 503 ProblemDetails si la IA no está disponible · 404 |
+| `GET /evaluaciones/{evaluacionId}/informe` | Reclutador, Empresa, Administrador | 200 `InformeDto` (cualquier estado) · 404 |
+| `POST /evaluaciones/{evaluacionId}/reporte` | Administrador | 200 `ReporteRevisionDto` · 409 · 503 · 404 |
+| `GET /evaluaciones/{evaluacionId}/reporte` | Administrador | 200 `ReporteRevisionDto` · 404 |
+| `PUT /evaluaciones/{evaluacionId}/reporte/revision` | Administrador | 204 · 409 si no hay reporte generado · 404 |
+| `GET /mis-evaluaciones/{evaluacionId}/reporte` | Candidato (solo lo suyo) | 200 `ReporteCandidatoDto` · 404 |
+
+Las dos rutas de reporte para el Administrador (generar y leer para revisar) no estaban en la subpágina de contratos: se agregan porque la revisión profesional (D-07, D-16) necesita leer el reporte antes de marcarlo.
+
+### Estados
+
+| Estado | Informe | Reporte del candidato |
+|---|---|---|
+| `Generado` | Hay un informe guardado; viene con contenido. | Generado **y** revisado; viene con contenido. |
+| `Pendiente` | Todavía no se generó. Sin contenido. | No existe o está en revisión. Sin contenido. |
+| `NoDisponible` | El último intento falló (proveedor caído, tiempo agotado o guardarraíl) y no hay informe previo. Sin contenido; la UI ofrece reintentar. | No se usa: el candidato ve `Pendiente`. |
+
+Si ya hay un informe y un intento posterior falla, se sigue devolviendo el anterior en `Generado`.
+
+### DTO
+
+```ts
+type EstadoIA = 'Generado' | 'Pendiente' | 'NoDisponible'
+
+type InformeDto = {
+  evaluacionId: string
+  estado: EstadoIA
+  contenido: {
+    resumen: string
+    dimensiones: { codigo: string; nombre: string; descripcion: string }[]
+    coincidencias: string[]
+    brechas: string[]
+    aspectosAProfundizar: string[]
+  } | null
+  guiaEntrevista: string[] | null              // preguntas sugeridas
+  fechaGeneracion: string | null
+  modeloVersion: string | null
+}
+
+type ReporteRevisionDto = {
+  evaluacionId: string
+  estado: 'Generado' | 'Pendiente' | 'NoDisponible'
+  contenido: ContenidoReporte | null
+  revisadoPorProfesional: boolean
+  fechaGeneracion: string | null
+}
+
+type ReporteCandidatoDto = {
+  evaluacionId: string
+  estado: 'Generado' | 'Pendiente'
+  contenido: ContenidoReporte | null           // null salvo que esté revisado
+  fechaGeneracion: string | null
+}
+
+type ContenidoReporte = {
+  fortalezas: string[]
+  estiloDeTrabajo: string
+  rolesAfines: string[]
+}
+```
+
+En la base, `InformeIA.Contenido` guarda el JSON de `contenido` y `GuiaEntrevista` el de `guiaEntrevista`. El proveedor devuelve ese mismo JSON por salida estructurada (`responseSchema`).
+
+### Ejemplo (FICTICIO)
+
+```json
+{
+  "evaluacionId": "00000000-0000-0000-0000-0000000000a1",
+  "estado": "Generado",
+  "contenido": {
+    "resumen": "Perfil FICTICIO con puntajes medios a altos en organización y comunicación.",
+    "dimensiones": [
+      { "codigo": "D1", "nombre": "Organización", "descripcion": "Percentil 70: planifica y sostiene rutinas de trabajo." }
+    ],
+    "coincidencias": ["Organización dentro del rango requerido."],
+    "brechas": ["Tolerancia a la presión por debajo del mínimo definido."],
+    "aspectosAProfundizar": ["Cómo prioriza tareas con plazos simultáneos."]
+  },
+  "guiaEntrevista": ["Contame una situación con dos entregas el mismo día: ¿qué hiciste?"],
+  "fechaGeneracion": "2026-11-02T14:00:00Z",
+  "modeloVersion": "FICTICIO-modelo-1"
+}
+```
+
+Mientras tanto, el frontend trabaja con rutas falsas en `frontend/src/api/mocks/rutas.ts` (INF-02), cubriendo los estados Generado, Pendiente, NoDisponible, error 503 y reporte sin revisar.
