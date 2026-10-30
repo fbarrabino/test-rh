@@ -56,8 +56,13 @@ export function useSesion() {
   return contexto
 }
 
-/** Solo mejora la navegación: la autorización real la valida el servidor en cada pedido. */
-export function RutaProtegida({ children }: { children: ReactNode }) {
+/**
+ * Solo mejora la navegación: la autorización real la valida el servidor en cada pedido.
+ * Con `roles`, un usuario de otro rol vuelve al inicio.
+ */
+export function RutaProtegida({ children, roles }: { children: ReactNode; roles?: string[] }) {
   const { sesion } = useSesion()
-  return sesion ? children : <Navigate to="/login" replace />
+  if (!sesion) return <Navigate to="/login" replace />
+  if (roles && !roles.includes(sesion.usuario.rol)) return <Navigate to="/inicio" replace />
+  return children
 }
