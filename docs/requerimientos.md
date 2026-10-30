@@ -73,8 +73,8 @@ Dueño: Barrabino · Tareas: T3.5 · Patrón: Chain of Responsibility · BD: Res
 Dueño: Oporto · Tareas: T4.1 · Patrón: Decorator · BD: no aplica (código)
 > Solo puntajes, percentiles y descriptores; nunca nombre, documento, correo ni datos identificatorios.
 
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-09 — Informe de perfil en lenguaje natural
 Dueño: Oporto · Tareas: T4.2, T4.3 · Patrón: Facade · BD: InformeIA
@@ -181,7 +181,7 @@ Dueño: Equipo · Tareas: T1.7
 - [ ] Strategy
 - [ ] Factory Method
 - [ ] Template Method
-- [ ] Decorator (anonimización)
+- [x] Decorator (anonimización)
 - [ ] Adapter
 - [ ] Facade
 - [ ] State

@@ -36,10 +36,19 @@ public sealed record MarcaValidezIA(string Detector, bool Superado);
 
 public sealed record RespuestaClienteIA(string Texto, string ModeloVersion);
 
-public sealed class DatoPersonalDetectadoException : Exception;  // el mensaje no incluye el dato detectado
+// Falla cerrada. IntentoId es el mismo id que queda en auditoría y en SolicitudIA. Motivo = "Detector=…; Campo=…", nunca el dato.
+public sealed class EnvioIABloqueadoException(Guid intentoId, string motivo) : Exception;
+
+// Contrato C-5 (GES-06), usado por el decorador para registrar el bloqueo.
+public interface IAuditoriaRegistro
+{
+    Task RegistrarAsync(string accion, string entidad, Guid entidadId, string detalle, CancellationToken ct = default);
+}
 ```
 
-Registro en DI: `IClienteIA` → `ClienteIAAnonimizador`, que envuelve a `ClienteIAGemini` o a `ClienteIAFake` según `IA:Proveedor`. Los adaptadores son `internal` y nunca se registran bajo `IClienteIA`.
+Registro en DI: `services.AgregarClienteIA<TAdaptador>()` (Infrastructure) registra `IClienteIA` → `ClienteIAAnonimizador`, que envuelve a `ClienteIAGemini` o a `ClienteIAFake` según `IA:Proveedor`. El adaptador no se registra: se construye adentro del decorador. Los adaptadores son `internal`. `ArquitecturaIATests` falla si una clase fuera de `TestRH.Infrastructure.IA` depende de un adaptador o si un registro lo expone.
+
+Al bloquear, el decorador registra en C-5: acción `EnvioIABloqueado`, entidad `SolicitudIA`, id del intento y como detalle el motivo.
 
 ## 3. Lista blanca (RF-08)
 
@@ -56,7 +65,7 @@ Solo estos campos pueden llegar al proveedor. Cualquier otro tiene que agregarse
 
 **Nunca salen:** nombre, apellido, documento, correo, teléfono, ids de usuario, candidato, postulación o evaluación, título del puesto, empresa, reclutador ni fechas de la evaluación. Tampoco ningún texto libre escrito por una persona.
 
-**Escáner** (falla cerrada, sobre todo texto que sale, `Instrucciones` incluido): correo electrónico, teléfono, secuencia de 7 o más dígitos (parecida a un documento) y nombre propio (dos o más palabras capitalizadas seguidas) en un campo de texto que no sea `Nombre` de dimensión ni `Descriptor`.
+**Escáner** (falla cerrada, sobre todo texto que sale, `Instrucciones` incluido): correo electrónico, teléfono, secuencia de 7 o más dígitos (parecida a un documento) y nombre propio (dos o más palabras capitalizadas seguidas) en `Instrucciones`. En `Nombre` y `Descriptor` de dimensión las mayúsculas se permiten. Además, un reporte devolutivo con rango requerido, estado o marcas de validez se bloquea.
 
 ## 4. Lenguaje prohibido (guardarraíl, IA-03 e IA-04)
 

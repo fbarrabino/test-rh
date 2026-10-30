@@ -33,7 +33,7 @@ Requisitos comunes a Gemini: mayores de 18 años y uso profesional (los término
    - **Facade** `IAnalisisIA`: genera y lee el informe y el reporte; es lo único que usan los controladores.
    - El perfil entra por el contrato C-6 (`IPerfilCalculadoLectura`, de EVA-06). El módulo de IA nunca lee el esquema `gestion` ni hace join a `Candidato` (ADR 0001).
 3. **Anonimización por lista blanca** (RF-08): solo pueden salir los campos listados en contratos-ia.md, que son puntajes, percentiles, descriptores, rango requerido y marcas de validez. Nunca nombre, apellido, documento, correo, teléfono, título del puesto ni empresa. Tampoco texto libre escrito por una persona.
-4. **Falla cerrada**: si el escáner detecta algo parecido a un dato personal (correo, teléfono, secuencia de 7 o más dígitos, nombre propio en un campo de texto), se lanza `DatoPersonalDetectadoException` y **no** se llama al proveedor. El intento se registra en auditoría (C-5) sin el dato detectado.
+4. **Falla cerrada**: si el escáner detecta algo parecido a un dato personal (correo, teléfono, secuencia de 7 o más dígitos, nombre propio en las instrucciones), o si un reporte devolutivo trae datos del puesto o de validez, se lanza `EnvioIABloqueadoException` y **no** se llama al proveedor. El intento se registra en auditoría (C-5) con el detector y el campo, nunca con el dato detectado.
 5. **Guardarraíles de contenido**: toda respuesta se revisa contra la lista de lenguaje prohibido de contratos-ia.md: veredictos, recomendación de contratar o descartar, diagnóstico clínico. Si hay coincidencia, se regenera **una sola vez** con la instrucción reforzada. Si persiste, el texto **no se guarda ni se muestra**: el resultado queda `RechazadaGuardarrail` y el usuario ve el estado `NoDisponible`.
 6. **Modo degradado** (RNF-04): el tiempo máximo por llamada es configurable (`IA:TimeoutSegundos`, 25 s por defecto, para entrar en los 30 s de RNF-03). Ante un error, un tiempo agotado o una cuota excedida (HTTP 429) no se reintenta en el mismo pedido. El informe queda `NoDisponible`, la UI ofrece reintentar y rendición, corrección y contraste siguen operativos.
 7. **Qué se guarda de cada solicitud** (`SolicitudIA`): solo metadatos, que son fecha y hora, resultado, versión del modelo (`modelVersion` de la respuesta) y duración. **Nunca** el contenido enviado. Valores de `Resultado` (definen los provisorios del DER, D-13): `Exitosa`, `Error`, `Timeout`, `ProveedorNoDisponible`, `BloqueadaAnonimizacion` y `RechazadaGuardarrail`.
@@ -45,7 +45,7 @@ D-10 pide «no entrenamiento con datos de API» y la capa gratuita de Gemini **n
 - Durante el TFI (desarrollo, demo y validación con Valeria) al proveedor llegan **solo datos FICTICIOS** y ya anonimizados. Esto ya lo exigen la regla 7 del proyecto y D-17.
 - **Antes de procesar evaluaciones de candidatos reales** hay que pasar a la capa paga de Gemini (mismo adaptador: solo cambian el proyecto y la clave) o a otro proveedor que cumpla D-10. Ese cambio no toca código, solo configuración.
 - El aviso de uso de IA al candidato (RNF-02) y el encuadre legal (DOC-06) mencionan el proveedor y estas condiciones.
-- A confirmar por el equipo, con Valeria y con la docente.
+- Lo decidió el dueño de D-10 (Lautaro) el 30/10/2026: el sistema es un trabajo académico, no se ofrece a clientes y la capa paga se adopta si eso cambia. Se informa al equipo, a Valeria y a la docente.
 
 ## Consecuencias
 - Cambiar de proveedor es escribir un adaptador nuevo y cambiar `IA:Proveedor`; la lógica de negocio no se toca (RNF-09).
