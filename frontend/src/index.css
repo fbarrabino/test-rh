@@ -1456,3 +1456,75 @@ a:hover {
     transition: none !important;
   }
 }
+
+/* ---------- Gestión: ABMC (GES-11) ---------- */
+
+.gestion-secciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.gestion-pestana {
+  padding: 8px 14px;
+  font-weight: 600;
+  color: var(--petroleo);
+  text-decoration: none;
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+}
+
+.gestion-pestana:hover {
+  border-color: var(--petroleo-claro);
+}
+
+.gestion-pestana:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.gestion-pestana.activa {
+  color: var(--sobre-petroleo);
+  background: var(--petroleo);
+  border-color: var(--petroleo);
+}
+
+.abm-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.abm-botones,
+.abm-acciones,
+.abm-paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.abm-paginacion {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.perfil-puesto-fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 12px;
+  margin: 0;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.perfil-puesto-fila legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
