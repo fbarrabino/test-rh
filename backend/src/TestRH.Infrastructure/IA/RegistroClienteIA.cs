@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TestRH.Application.Auditoria;
 using TestRH.Application.IA;
+using TestRH.Infrastructure.Persistence;
 
 namespace TestRH.Infrastructure.IA;
 
@@ -36,7 +37,7 @@ public static class RegistroClienteIA
         services.TryAddScoped<IPerfilCalculadoLectura, PerfilCalculadoProvisorio>();
         services.TryAddScoped<IPostulacionLectura, PostulacionLecturaProvisoria>();
         services.TryAddScoped<IAuditoriaRegistro, AuditoriaProvisoria>();
-        services.TryAddSingleton<IInformeIARepositorio, InformeIAEnMemoria>();
+        services.AddScoped<IInformeIARepositorio, InformeIARepositorio>();
         services.TryAddSingleton<IRegistroSolicitudesIA, RegistroSolicitudesIAVacio>();
         return services;
     }

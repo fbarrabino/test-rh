@@ -14,8 +14,8 @@ Informe generado por el proveedor de IA a partir de datos anonimizados.
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador del informe. | RF-09 |
 | EvaluacionId | uuid | No | FK | Evaluación de origen (esquema psicometria). | RF-09 |
-| Contenido | string | No | — | Texto del informe. Evidencia y explica; no emite veredicto. | RF-09 |
-| GuiaEntrevista | string | No | — | Guía de entrevista sugerida. | RF-09 |
+| Contenido | string | No | — | JSON de `contenido` del contrato C-7. Evidencia y explica; no emite veredicto (pasó el guardarraíl). | RF-09 |
+| GuiaEntrevista | string | No | — | JSON de `guiaEntrevista` del contrato C-7: preguntas sugeridas. | RF-09 |
 | ModeloVersion | string | No | — | Versión del modelo usado. | RF-09 |
 | DuracionMs | int | No | — | Duración de la generación en milisegundos. | RF-09 |
 | FechaGeneracion | datetime | No | — | Momento de la generación. | RF-09 |

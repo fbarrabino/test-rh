@@ -291,6 +291,41 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("Postulacion", "gestion");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.IA.InformeIA", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("DuracionMs")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("EvaluacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaGeneracion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GuiaEntrevista")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ModeloVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvaluacionId", "FechaGeneracion");
+
+                    b.ToTable("InformeIA", "ia");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Psicometria.Baremo", b =>
                 {
                     b.Property<Guid>("Id")

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using AppRoles = TestRH.Domain.Roles;
 using TestRH.Domain.Gestion;
+using TestRH.Domain.IA;
 using TestRH.Domain.Psicometria;
 using TestRH.Infrastructure.Identity;
 
@@ -13,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     private const string Gestion = "gestion";
     private const string Psicometria = "psicometria";
+    private const string IA = "ia";
 
     // Esquema gestion
     public DbSet<Candidato> Candidatos => Set<Candidato>();
@@ -33,6 +35,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<EvaluacionInstrumento> EvaluacionesInstrumentos => Set<EvaluacionInstrumento>();
     public DbSet<Respuesta> Respuestas => Set<Respuesta>();
     public DbSet<Puntaje> Puntajes => Set<Puntaje>();
+
+    // Esquema ia (solo datos anonimizados y metadatos - ADR 0007)
+    public DbSet<InformeIA> InformesIA => Set<InformeIA>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -87,6 +92,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         ConfigurarPsicometria(builder);
         SembrarInstrumentoFicticio(builder);
+
+        // ponytail: sin FK a psicometria.Evaluacion; las claves entre esquemas llegan juntas en INT-01.
+        builder.Entity<InformeIA>(e =>
+        {
+            e.ToTable("InformeIA", IA);
+            e.HasKey(i => i.Id);
+            e.Property(i => i.ModeloVersion).HasMaxLength(100);
+            e.HasIndex(i => new { i.EvaluacionId, i.FechaGeneracion });
+        });
     }
 
     private static void ConfigurarPsicometria(ModelBuilder builder)

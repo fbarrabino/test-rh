@@ -21,7 +21,7 @@ public interface IPostulacionLectura
 /// <summary>EmpresaId es null mientras Gestión no tenga empresas (GES-03).</summary>
 public sealed record PostulacionLecturaDto(Guid Id, Guid PuestoId, Guid? EmpresaId, Guid CandidatoId, Guid ReclutadorId, string Estado);
 
-/// <summary>Persistencia del informe (InformeIA). La implementación con EF llega en IA-03.</summary>
+/// <summary>Persistencia del informe (InformeIA): guarda cada generación y devuelve la más reciente.</summary>
 public interface IInformeIARepositorio
 {
     Task<InformeIAGuardado?> ObtenerAsync(Guid evaluacionId, CancellationToken ct = default);

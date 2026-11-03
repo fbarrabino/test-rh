@@ -24,6 +24,13 @@ public class ServicioAnalisisIATests
         }
         """;
 
+    private const string RespuestaConVeredicto = """
+        {
+          "resumen": "Perfil FICTICIO apto para el rol.",
+          "dimensiones": [], "coincidencias": [], "brechas": [], "aspectosAProfundizar": [], "guiaEntrevista": []
+        }
+        """;
+
     private readonly List<string> pasos = [];
     private readonly EvaluacionesFalsas evaluaciones;
     private readonly PostulacionesFalsas postulaciones;
@@ -31,7 +38,7 @@ public class ServicioAnalisisIATests
     private readonly ClienteEspia proveedor;
     private readonly InformesEnMemoria informes;
     private readonly RegistroFalso registro;
-    private readonly ServicioAnalisisIA servicio;
+    private ServicioAnalisisIA servicio;
 
     public ServicioAnalisisIATests()
     {
@@ -41,11 +48,13 @@ public class ServicioAnalisisIATests
         proveedor = new(pasos) { Texto = RespuestaValida };
         informes = new(pasos);
         registro = new(pasos);
-        servicio = new ServicioAnalisisIA(
-            evaluaciones, postulaciones, perfiles,
-            new ClienteIAAnonimizador(proveedor, new AuditoriaNula()),
-            informes, registro, new RelojFijo(Ahora));
+        servicio = Servicio();
     }
+
+    private ServicioAnalisisIA Servicio(int maxRegeneraciones = 1) => new(
+        evaluaciones, postulaciones, perfiles,
+        new ClienteIAAnonimizador(proveedor, new AuditoriaNula()),
+        informes, registro, new RelojFijo(Ahora), maxRegeneraciones);
 
     private static PerfilCalculadoIA Perfil(bool corregida = true, string descriptor = "Consolidado") =>
         new(corregida, [new DimensionAnonimaIA("D1", "Organización", 4, 70, descriptor, 3, 5, "Coincide")], []);
@@ -190,6 +199,64 @@ public class ServicioAnalisisIATests
         Assert.Equal(ResultadoPedidoIA.NoEncontrada, inexistente.Resultado);
     }
 
+    [Fact]
+    public async Task Una_respuesta_con_lenguaje_prohibido_se_regenera_una_vez_con_la_instruccion_reforzada()
+    {
+        proveedor.Siguientes.Enqueue(RespuestaConVeredicto);
+
+        var resultado = await GenerarComoReclutador();
+
+        Assert.Equal(ResultadoPedidoIA.Ok, resultado.Resultado);
+        Assert.Equal("Perfil FICTICIO con organización consolidada.", resultado.Informe!.Contenido!.Resumen);
+        Assert.Equal(
+            [ServicioAnalisisIA.InstruccionesInforme, ServicioAnalisisIA.InstruccionesInforme + ServicioAnalisisIA.RefuerzoGuardarrail],
+            proveedor.Recibidas.Select(r => r.Instrucciones));
+        Assert.Equal([ResultadosSolicitudIA.RechazadaGuardarrail, ResultadosSolicitudIA.Exitosa], registro.Solicitudes.Select(s => s.Resultado));
+        Assert.NotEqual(registro.Solicitudes[0].Id, registro.Solicitudes[1].Id);
+    }
+
+    [Theory]
+    [InlineData(RespuestaConVeredicto)]
+    [InlineData("""{ "resumen": "Perfil FICTICIO.", "guiaEntrevista": ["¿Por qué deberías ser seleccionado o descartado? Se recomienda contratar."] }""")]
+    public async Task Si_el_lenguaje_prohibido_persiste_el_texto_no_se_guarda_y_queda_no_disponible(string texto)
+    {
+        proveedor.Texto = texto;
+
+        var resultado = await GenerarComoReclutador();
+
+        Assert.Equal(ResultadoPedidoIA.NoDisponible, resultado.Resultado);
+        Assert.Null(resultado.Informe!.Contenido);
+        Assert.Equal(2, proveedor.Recibidas.Count);
+        Assert.All(registro.Solicitudes, s => Assert.Equal(ResultadosSolicitudIA.RechazadaGuardarrail, s.Resultado));
+        Assert.Null(await informes.ObtenerAsync(EvaluacionId));
+    }
+
+    [Fact]
+    public async Task Con_cero_regeneraciones_configuradas_el_primer_rechazo_es_definitivo()
+    {
+        servicio = Servicio(maxRegeneraciones: 0);
+        proveedor.Texto = RespuestaConVeredicto;
+
+        var resultado = await GenerarComoReclutador();
+
+        Assert.Equal(ResultadoPedidoIA.NoDisponible, resultado.Resultado);
+        Assert.Single(proveedor.Recibidas);
+    }
+
+    [Fact]
+    public async Task Un_rechazo_posterior_no_borra_el_informe_anterior()
+    {
+        await GenerarComoReclutador();
+        proveedor.Texto = RespuestaConVeredicto;
+
+        var regenerado = await GenerarComoReclutador();
+        var consultado = await servicio.ObtenerInformeAsync(EvaluacionId, ReclutadorId, Roles.Reclutador);
+
+        Assert.Equal(ResultadoPedidoIA.NoDisponible, regenerado.Resultado);
+        Assert.Equal(EstadosInformeIA.Generado, consultado.Informe!.Estado);
+        Assert.Equal("Perfil FICTICIO con organización consolidada.", consultado.Informe.Contenido!.Resumen);
+    }
+
     // ---------- Fakes de los contratos ----------
 
     private sealed class EvaluacionesFalsas(List<string> pasos) : Dictionary<Guid, Guid>, IEstadoEvaluacionLectura
@@ -226,6 +293,7 @@ public class ServicioAnalisisIATests
     {
         public List<SolicitudAnonimaIA> Recibidas { get; } = [];
         public string Texto { get; set; } = "";
+        public Queue<string> Siguientes { get; } = []; // se usan antes que Texto, una por llamada
         public string? Fallo { get; set; }
 
         public Task<RespuestaClienteIA> GenerarAsync(SolicitudAnonimaIA solicitud, CancellationToken ct = default)
@@ -233,7 +301,7 @@ public class ServicioAnalisisIATests
             pasos.Add("proveedor");
             Recibidas.Add(solicitud);
             if (Fallo is not null) throw new FalloProveedorIAException(Fallo, "fallo simulado");
-            return Task.FromResult(new RespuestaClienteIA(Texto, "modelo-ficticio"));
+            return Task.FromResult(new RespuestaClienteIA(Siguientes.TryDequeue(out var t) ? t : Texto, "modelo-ficticio"));
         }
     }
 

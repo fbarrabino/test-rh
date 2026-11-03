@@ -69,14 +69,14 @@ Solo estos campos pueden llegar al proveedor. Cualquier otro tiene que agregarse
 
 ## 4. Lenguaje prohibido (guardarraíl, IA-03 e IA-04)
 
-Se compara en minúsculas, sin tildes y por palabra completa:
+Se compara en minúsculas, sin tildes, por palabra completa y también en plural (`GuardarrailContenidoIA`). Se revisa todo el texto redactado: resumen, nombres y descripciones de dimensión, listas y guía de entrevista.
 
 - **Veredictos:** apto, apta, no apto, no apta, inapto, inapta, idóneo, idónea, no idóneo, aprobado, desaprobado, reprobado, descalificado, «el mejor candidato», «candidato ideal», «perfil ideal».
 - **Recomendación de contratar o descartar:** «recomendamos contratar», «se recomienda contratar», «recomendamos su contratación», «se recomienda descartar», «descartar al candidato», «rechazar al candidato», «no contratar», «debería ser contratado», «debería ser seleccionado».
 - **Diagnóstico clínico:** diagnóstico, trastorno, patología, patológico, psicopatía, psicopatológico, TDAH, DSM, CIE-10, CIE-11, «depresión clínica», «ansiedad clínica», bipolar, esquizofrenia.
 - **Solo en el reporte devolutivo** (además de lo anterior): puesto, vacante, requerido, brecha, coincidencia, «resultado del proceso», seleccionado.
 
-Si hay coincidencia, se regenera `IA:MaxRegeneraciones` veces (1 por defecto). Si persiste, el texto no se guarda y el resultado queda `RechazadaGuardarrail`.
+Si hay coincidencia, se regenera `IA:MaxRegeneraciones` veces (1 por defecto) agregando al prompt `RefuerzoGuardarrail`. Cada llamada al proveedor es una `SolicitudIA` propia: la rechazada queda `RechazadaGuardarrail`. Si persiste, el texto no se guarda y el informe queda `NoDisponible`.
 
 ## 5. C-7: REST de IA hacia el frontend (IA-02 a IA-04 → IA-07)
 
@@ -172,10 +172,10 @@ Mientras tanto, el frontend trabaja con rutas falsas en `frontend/src/api/mocks/
 
 ### Estado de la implementación
 
-- **IA-02:** `POST` y `GET /evaluaciones/{evaluacionId}/informe` ya responden (`InformesIAController` → `IAnalisisIA`). El contenido sale de instrucciones provisorias; el prompt definitivo y el guardarraíl llegan en IA-03. El `GET` todavía no devuelve `NoDisponible`: necesita el registro de solicitudes de IA-05.
+- **IA-02:** `POST` y `GET /evaluaciones/{evaluacionId}/informe` ya responden (`InformesIAController` → `IAnalisisIA`). El `GET` todavía no devuelve `NoDisponible`: necesita el registro de solicitudes de IA-05.
+- **IA-03:** prompt definitivo (`ServicioAnalisisIA.InstruccionesInforme`), guardarraíl con regeneración y `InformeIA` persistido con EF en `ia.InformeIA` (una fila por generación; vale la más reciente). La FK a `psicometria.Evaluacion` llega con las demás claves entre esquemas en INT-01.
 - **Contratos provisorios** (`TestRH.Infrastructure/IA/Provisorios.cs`, registrados con `TryAdd` para que la implementación real los reemplace):
   - C-6: puntajes por dimensión de la evaluación corregida, sin rango requerido ni marcas de validez (EVA-05 y EVA-06).
   - C-2: la postulación existente, sin empresa (GES-03). Por eso el reclutador accede solo a sus propias postulaciones y el rol Empresa todavía no accede.
   - C-5: la auditoría va al log.
-  - InformeIA: en memoria hasta IA-03.
   - SolicitudIA: vacío hasta IA-05.

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using TestRH.Application.Auditoria;
 using TestRH.Application.IA;
@@ -54,21 +53,6 @@ internal sealed class AuditoriaProvisoria(ILogger<AuditoriaProvisoria> log) : IA
     public Task RegistrarAsync(string accion, string entidad, Guid entidadId, string detalle, CancellationToken ct = default)
     {
         log.LogInformation("Auditoría {Accion} {Entidad} {EntidadId}: {Detalle}", accion, entidad, entidadId, detalle);
-        return Task.CompletedTask;
-    }
-}
-
-/// <summary>InformeIA en memoria hasta IA-03 (persistencia con EF): se pierde al reiniciar la API.</summary>
-internal sealed class InformeIAEnMemoria : IInformeIARepositorio
-{
-    private readonly ConcurrentDictionary<Guid, InformeIAGuardado> informes = new();
-
-    public Task<InformeIAGuardado?> ObtenerAsync(Guid evaluacionId, CancellationToken ct = default) =>
-        Task.FromResult(informes.GetValueOrDefault(evaluacionId));
-
-    public Task GuardarAsync(InformeIAGuardado informe, CancellationToken ct = default)
-    {
-        informes[informe.EvaluacionId] = informe;
         return Task.CompletedTask;
     }
 }
