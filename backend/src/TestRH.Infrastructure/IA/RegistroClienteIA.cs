@@ -36,9 +36,11 @@ public static class RegistroClienteIA
 
         services.TryAddScoped<IPerfilCalculadoLectura, PerfilCalculadoProvisorio>();
         services.TryAddScoped<IPostulacionLectura, PostulacionLecturaProvisoria>();
+        services.TryAddScoped<ICandidatoDelUsuarioLectura, CandidatoDelUsuarioProvisorio>();
         services.TryAddScoped<IAuditoriaRegistro, AuditoriaProvisoria>();
         services.AddScoped<IInformeIARepositorio, InformeIARepositorio>();
         services.AddScoped<IRegistroSolicitudesIA, SolicitudIARepositorio>();
+        services.AddScoped<IReporteDevolutivoRepositorio, ReporteDevolutivoRepositorio>();
         return services;
     }
 

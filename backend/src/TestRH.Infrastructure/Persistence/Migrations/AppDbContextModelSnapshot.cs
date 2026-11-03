@@ -326,6 +326,32 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("InformeIA", "ia");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.IA.ReporteDevolutivo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("EvaluacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaGeneracion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("RevisadoPorProfesional")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvaluacionId", "FechaGeneracion");
+
+                    b.ToTable("ReporteDevolutivo", "ia");
+                });
+
             modelBuilder.Entity("TestRH.Domain.IA.SolicitudIA", b =>
                 {
                     b.Property<Guid>("Id")
@@ -350,9 +376,14 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("EvaluacionId", "FechaHora");
+                    b.HasIndex("EvaluacionId", "Tipo", "FechaHora");
 
                     b.ToTable("SolicitudIA", "ia");
                 });

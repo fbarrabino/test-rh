@@ -9,14 +9,18 @@ public sealed class SolicitudIARepositorio(AppDbContext db) : IRegistroSolicitud
 {
     public async Task RegistrarAsync(SolicitudIARegistro s, CancellationToken ct = default)
     {
-        db.SolicitudesIA.Add(SolicitudIA.Registrar(s.Id, s.EvaluacionId, s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs));
+        db.SolicitudesIA.Add(SolicitudIA.Registrar(
+            s.Id, s.EvaluacionId, s.Tipo.ToString(), s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs));
         await db.SaveChangesAsync(ct);
     }
 
-    public Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, CancellationToken ct = default) =>
-        db.SolicitudesIA
-            .Where(s => s.EvaluacionId == evaluacionId)
+    public Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, TipoSalidaIA tipo, CancellationToken ct = default)
+    {
+        var t = tipo.ToString();
+        return db.SolicitudesIA
+            .Where(s => s.EvaluacionId == evaluacionId && s.Tipo == t)
             .OrderByDescending(s => s.FechaHora)
             .Select(s => s.Resultado)
             .FirstOrDefaultAsync(ct);
+    }
 }

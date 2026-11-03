@@ -36,16 +36,39 @@ public sealed record InformeIAGuardado(
     int DuracionMs,
     DateTime FechaGeneracion);
 
+/// <summary>Contrato C-1 (proveedor: GES-01): candidato que corresponde al usuario autenticado; null si no es candidato.</summary>
+public interface ICandidatoDelUsuarioLectura
+{
+    Task<Guid?> ObtenerCandidatoIdAsync(Guid usuarioId, CancellationToken ct = default);
+}
+
+/// <summary>Persistencia del reporte devolutivo (ReporteDevolutivo): guarda cada generación; vale la más reciente.</summary>
+public interface IReporteDevolutivoRepositorio
+{
+    Task<ReporteDevolutivoGuardado?> ObtenerAsync(Guid evaluacionId, CancellationToken ct = default);
+    Task GuardarAsync(ReporteDevolutivoGuardado reporte, CancellationToken ct = default);
+
+    /// <summary>Marca como revisado el reporte más reciente y devuelve su id; null si no hay ninguno.</summary>
+    Task<Guid?> MarcarRevisadoAsync(Guid evaluacionId, CancellationToken ct = default);
+}
+
+public sealed record ReporteDevolutivoGuardado(
+    Guid EvaluacionId,
+    ContenidoReporteIA Contenido,
+    DateTime FechaGeneracion,
+    bool RevisadoPorProfesional);
+
 /// <summary>Registro de cada llamada al proveedor (SolicitudIA): solo metadatos, nunca el contenido.</summary>
 public interface IRegistroSolicitudesIA
 {
     Task RegistrarAsync(SolicitudIARegistro solicitud, CancellationToken ct = default);
 
-    /// <summary>Resultado de la solicitud más reciente de la evaluación, o null si nunca se pidió.</summary>
-    Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, CancellationToken ct = default);
+    /// <summary>Resultado de la solicitud más reciente de ese tipo para la evaluación, o null si nunca se pidió.</summary>
+    Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, TipoSalidaIA tipo, CancellationToken ct = default);
 }
 
-public sealed record SolicitudIARegistro(Guid Id, Guid EvaluacionId, DateTime FechaHora, string Resultado, string ModeloVersion, int DuracionMs);
+public sealed record SolicitudIARegistro(
+    Guid Id, Guid EvaluacionId, TipoSalidaIA Tipo, DateTime FechaHora, string Resultado, string ModeloVersion, int DuracionMs);
 
 /// <summary>Valores de SolicitudIA.Resultado (ADR 0007).</summary>
 public static class ResultadosSolicitudIA

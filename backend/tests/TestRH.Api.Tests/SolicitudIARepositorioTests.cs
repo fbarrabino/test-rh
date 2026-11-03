@@ -12,8 +12,8 @@ public class SolicitudIARepositorioTests
     private readonly DbContextOptions<AppDbContext> opciones =
         new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase($"solicitudes-{Guid.NewGuid()}").Options;
 
-    private static SolicitudIARegistro Solicitud(string resultado, DateTime fecha) =>
-        new(Guid.NewGuid(), EvaluacionId, fecha, resultado, "modelo-ficticio", 850);
+    private static SolicitudIARegistro Solicitud(string resultado, DateTime fecha, TipoSalidaIA tipo = TipoSalidaIA.InformePerfil) =>
+        new(Guid.NewGuid(), EvaluacionId, tipo, fecha, resultado, "modelo-ficticio", 850);
 
     [Fact]
     public async Task Registra_cada_solicitud_con_sus_metadatos()
@@ -25,20 +25,22 @@ public class SolicitudIARepositorioTests
         var fila = await otro.SolicitudesIA.SingleAsync();
 
         Assert.Equal(
-            (registrada.Id, registrada.EvaluacionId, registrada.FechaHora, registrada.Resultado, registrada.ModeloVersion, registrada.DuracionMs),
-            (fila.Id, fila.EvaluacionId, fila.FechaHora, fila.Resultado, fila.ModeloVersion, fila.DuracionMs));
+            (registrada.Id, registrada.EvaluacionId, "InformePerfil", registrada.FechaHora, registrada.Resultado, registrada.ModeloVersion, registrada.DuracionMs),
+            (fila.Id, fila.EvaluacionId, fila.Tipo, fila.FechaHora, fila.Resultado, fila.ModeloVersion, fila.DuracionMs));
     }
 
     [Fact]
-    public async Task Devuelve_el_resultado_de_la_solicitud_mas_reciente_de_la_evaluacion()
+    public async Task Devuelve_el_resultado_de_la_solicitud_mas_reciente_de_la_evaluacion_y_del_tipo()
     {
         await using var db = new AppDbContext(opciones);
         var repo = new SolicitudIARepositorio(db);
         await repo.RegistrarAsync(Solicitud(ResultadosSolicitudIA.Timeout, new DateTime(2026, 11, 3, 10, 0, 0, DateTimeKind.Utc)));
         await repo.RegistrarAsync(Solicitud(ResultadosSolicitudIA.Exitosa, new DateTime(2026, 11, 3, 9, 0, 0, DateTimeKind.Utc)));
+        await repo.RegistrarAsync(Solicitud(ResultadosSolicitudIA.Error, new DateTime(2026, 11, 3, 11, 0, 0, DateTimeKind.Utc), TipoSalidaIA.ReporteDevolutivo));
 
-        Assert.Equal(ResultadosSolicitudIA.Timeout, await repo.ObtenerUltimoResultadoAsync(EvaluacionId));
-        Assert.Null(await repo.ObtenerUltimoResultadoAsync(Guid.NewGuid()));
+        Assert.Equal(ResultadosSolicitudIA.Timeout, await repo.ObtenerUltimoResultadoAsync(EvaluacionId, TipoSalidaIA.InformePerfil));
+        Assert.Equal(ResultadosSolicitudIA.Error, await repo.ObtenerUltimoResultadoAsync(EvaluacionId, TipoSalidaIA.ReporteDevolutivo));
+        Assert.Null(await repo.ObtenerUltimoResultadoAsync(Guid.NewGuid(), TipoSalidaIA.InformePerfil));
     }
 
     [Fact]
@@ -46,6 +48,6 @@ public class SolicitudIARepositorioTests
     {
         var propiedades = typeof(SolicitudIA).GetProperties().Select(p => p.Name).Order();
 
-        Assert.Equal(["DuracionMs", "EvaluacionId", "FechaHora", "Id", "ModeloVersion", "Resultado"], propiedades);
+        Assert.Equal(["DuracionMs", "EvaluacionId", "FechaHora", "Id", "ModeloVersion", "Resultado", "Tipo"], propiedades);
     }
 }
