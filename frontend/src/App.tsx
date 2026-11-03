@@ -6,6 +6,7 @@ import { LoginPage } from './paginas/LoginPage'
 import { MisEvaluacionesPage } from './paginas/MisEvaluacionesPage'
 import { RegistroPage } from './paginas/RegistroPage'
 import { RendirEvaluacionPage } from './paginas/RendirEvaluacionPage'
+import { ROLES_CANDIDATO, ROLES_GESTION } from './sesion/roles'
 import { RutaProtegida } from './sesion/Sesion'
 
 export function App() {
@@ -24,7 +25,7 @@ export function App() {
       <Route
         path="/instrumentos"
         element={
-          <RutaProtegida>
+          <RutaProtegida roles={ROLES_GESTION}>
             <InstrumentosPage />
           </RutaProtegida>
         }
@@ -32,7 +33,7 @@ export function App() {
       <Route
         path="/baterias"
         element={
-          <RutaProtegida>
+          <RutaProtegida roles={ROLES_GESTION}>
             <InstrumentosPage />
           </RutaProtegida>
         }
@@ -40,7 +41,7 @@ export function App() {
       <Route
         path="/evaluaciones"
         element={
-          <RutaProtegida>
+          <RutaProtegida roles={ROLES_GESTION}>
             <EvaluacionesReclutadorPage />
           </RutaProtegida>
         }
@@ -48,7 +49,7 @@ export function App() {
       <Route
         path="/mis-evaluaciones"
         element={
-          <RutaProtegida>
+          <RutaProtegida roles={ROLES_CANDIDATO}>
             <MisEvaluacionesPage />
           </RutaProtegida>
         }
@@ -56,7 +57,7 @@ export function App() {
       <Route
         path="/mis-evaluaciones/:id"
         element={
-          <RutaProtegida>
+          <RutaProtegida roles={ROLES_CANDIDATO}>
             <RendirEvaluacionPage />
           </RutaProtegida>
         }

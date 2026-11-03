@@ -18,6 +18,7 @@ public sealed class TestRHFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Jwt:Key", "clave-solo-para-tests-de-integracion-0123456789");
+        builder.UseSetting("IA:Proveedor", "Fake"); // nunca llamar a un proveedor real desde los tests
 
         builder.ConfigureServices(services =>
         {

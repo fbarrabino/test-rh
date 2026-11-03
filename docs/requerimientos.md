@@ -73,8 +73,8 @@ Dueño: Barrabino · Tareas: T3.5 · Patrón: Chain of Responsibility · BD: Res
 Dueño: Oporto · Tareas: T4.1 · Patrón: Decorator · BD: no aplica (código)
 > Solo puntajes, percentiles y descriptores; nunca nombre, documento, correo ni datos identificatorios.
 
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-09 — Informe de perfil en lenguaje natural
 Dueño: Oporto · Tareas: T4.2, T4.3 · Patrón: Facade · BD: InformeIA
@@ -181,9 +181,9 @@ Dueño: Equipo · Tareas: T1.7
 - [ ] Strategy
 - [ ] Factory Method
 - [ ] Template Method
-- [ ] Decorator (anonimización)
-- [ ] Adapter
-- [ ] Facade
+- [x] Decorator (anonimización)
+- [x] Adapter
+- [x] Facade
 - [ ] State
 - [ ] Chain of Responsibility
 - [ ] Specification
@@ -216,10 +216,10 @@ Dueño: Equipo · Tareas: T3.1, T4.2
 
 - [x] TipoCorreccion en el diseño de BD (ADR 0003)
 - [ ] Alta de empresa, puesto e instrumento sin modificar código, verificada
-- [ ] Cambio de proveedor de IA por configuración, verificado
+- [x] Cambio de proveedor de IA por configuración, verificado
 
 ### RNF-10 — Despliegue y configuración
 Dueño: Equipo · Tareas: T1.6
 > Cadena de conexión, credenciales de IA y límites operativos por configuración, sin modificar código.
 
-- [ ] Configuración por user-secrets y variables de entorno
+- [x] Configuración por user-secrets y variables de entorno

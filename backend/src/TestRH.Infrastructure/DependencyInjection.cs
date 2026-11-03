@@ -10,6 +10,7 @@ using TestRH.Application.Auth;
 using TestRH.Application.Psicometria;
 using TestRH.Domain.Psicometria;
 using TestRH.Infrastructure.Auth;
+using TestRH.Infrastructure.IA;
 using TestRH.Infrastructure.Identity;
 using TestRH.Infrastructure.Persistence;
 
@@ -69,6 +70,9 @@ public static class DependencyInjection
         services.AddSingleton<ICorrectorStrategy, CorrectorPromedioDimensionStrategy>();
         services.AddSingleton<ICorrectorFactory, CorrectorFactory>();
         services.AddScoped<IPsicometriaRepositorio, PsicometriaRepositorio>();
+
+        // Módulo de IA: proveedor por configuración, siempre detrás del decorador de anonimización (ADR 0007).
+        services.AgregarIA(config);
 
         return services;
     }
