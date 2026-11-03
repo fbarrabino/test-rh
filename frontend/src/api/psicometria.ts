@@ -375,3 +375,36 @@ export const enviarMiEvaluacion = (token: string, id: string) =>
   pedirAuth<EvaluacionCandidatoResumenDto>(token, `/api/mis-evaluaciones/${id}/enviar`, {
     method: 'POST',
   })
+
+// Perfil calculado vs. requerido y validez (C-6 REST, docs/arquitectura/contratos-evaluacion.md)
+export type EstadoDimension = 'Coincide' | 'Brecha' | 'AProfundizar'
+
+export type DimensionPerfilDto = {
+  instrumentoCodigo: string
+  dimensionCodigo: string
+  dimensionNombre: string
+  valorBruto: number
+  percentil: number | null
+  descriptor: string | null
+  requeridoMinimo: number | null
+  requeridoMaximo: number | null
+  estado: EstadoDimension | null
+}
+
+export type ResultadoValidezDto = {
+  detector: string
+  valor: number
+  umbral: number
+  marcado: boolean
+  detalle: string
+}
+
+export type PerfilEvaluacionDto = {
+  evaluacionId: string
+  fechaCorreccion: string
+  dimensiones: DimensionPerfilDto[]
+  validez: ResultadoValidezDto[]
+}
+
+export const obtenerPerfilEvaluacion = (token: string, id: string) =>
+  pedirAuth<PerfilEvaluacionDto>(token, `/api/evaluaciones/${id}/perfil`)

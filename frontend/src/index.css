@@ -1456,3 +1456,137 @@ a:hover {
     transition: none !important;
   }
 }
+
+/* ---------- Perfil vs. requerido (EVA-08) ---------- */
+
+.perfil-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 16px;
+  list-style: none;
+}
+
+.perfil-resumen li {
+  padding: 4px 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.perfil-resumen .acento-esmeralda,
+.perfil-fila.acento-esmeralda .perfil-estado {
+  color: var(--esmeralda);
+  background: var(--esmeralda-suave);
+}
+
+.perfil-resumen .acento-coral,
+.perfil-fila.acento-coral .perfil-estado {
+  color: var(--coral);
+  background: var(--coral-suave);
+}
+
+.perfil-resumen .acento-ambar,
+.perfil-fila.acento-ambar .perfil-estado {
+  color: var(--ambar);
+  background: var(--ambar-suave);
+}
+
+.perfil-fila.acento-neutro .perfil-estado {
+  color: var(--tinta-suave);
+  background: var(--fondo);
+}
+
+.perfil-grafico {
+  display: grid;
+  gap: 8px;
+}
+
+.perfil-escala-marcas {
+  position: relative;
+  height: 1.2em;
+  font-size: 0.75rem;
+  color: var(--tinta-suave);
+}
+
+.perfil-escala-marcas span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.perfil-escala-marcas span:first-child {
+  transform: none;
+}
+
+.perfil-escala-marcas span:last-child {
+  transform: translateX(-100%);
+}
+
+.perfil-dimensiones {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.perfil-fila-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.perfil-estado {
+  margin-left: auto;
+  padding: 2px 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.perfil-pista {
+  position: relative;
+  height: 14px;
+  margin: 8px 0 6px;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+}
+
+.perfil-rango {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(226 169 59 / 0.3);
+  border: 1px solid var(--ocre);
+  border-radius: 999px;
+}
+
+.perfil-marca {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  background: var(--menta);
+  border: 2px solid var(--petroleo);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.perfil-detalle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tinta-suave);
+}
+
+.perfil-grafico .radar-leyenda {
+  color: var(--tinta-suave);
+}
+
+@media (max-width: 640px) {
+  .perfil-estado {
+    margin-left: 0;
+  }
+}
