@@ -257,6 +257,32 @@ public class ServicioAnalisisIATests
         Assert.Equal("Perfil FICTICIO con organización consolidada.", consultado.Informe.Contenido!.Resumen);
     }
 
+    [Theory]
+    [InlineData(ResultadosSolicitudIA.Timeout)]
+    [InlineData(ResultadosSolicitudIA.ProveedorNoDisponible)]
+    public async Task Obtener_despues_de_un_intento_fallido_sin_informe_previo_devuelve_no_disponible(string fallo)
+    {
+        proveedor.Fallo = fallo;
+        await GenerarComoReclutador();
+
+        var consultado = await servicio.ObtenerInformeAsync(EvaluacionId, ReclutadorId, Roles.Reclutador);
+
+        Assert.Equal((ResultadoPedidoIA.Ok, EstadosInformeIA.NoDisponible), (consultado.Resultado, consultado.Informe!.Estado));
+        Assert.Null(consultado.Informe.Contenido);
+    }
+
+    [Fact]
+    public async Task Obtener_despues_de_un_intento_fallido_con_informe_previo_devuelve_el_anterior()
+    {
+        await GenerarComoReclutador();
+        proveedor.Fallo = ResultadosSolicitudIA.Timeout;
+        await GenerarComoReclutador();
+
+        var consultado = await servicio.ObtenerInformeAsync(EvaluacionId, ReclutadorId, Roles.Reclutador);
+
+        Assert.Equal(EstadosInformeIA.Generado, consultado.Informe!.Estado);
+    }
+
     // ---------- Fakes de los contratos ----------
 
     private sealed class EvaluacionesFalsas(List<string> pasos) : Dictionary<Guid, Guid>, IEstadoEvaluacionLectura
@@ -330,6 +356,9 @@ public class ServicioAnalisisIATests
             Solicitudes.Add(solicitud);
             return Task.CompletedTask;
         }
+
+        public Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, CancellationToken ct = default) =>
+            Task.FromResult(Solicitudes.LastOrDefault(s => s.EvaluacionId == evaluacionId)?.Resultado);
     }
 
     private sealed class AuditoriaNula : IAuditoriaRegistro

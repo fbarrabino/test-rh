@@ -36,10 +36,13 @@ public sealed record InformeIAGuardado(
     int DuracionMs,
     DateTime FechaGeneracion);
 
-/// <summary>Registro de cada llamada al proveedor (SolicitudIA): solo metadatos. Se completa en IA-05.</summary>
+/// <summary>Registro de cada llamada al proveedor (SolicitudIA): solo metadatos, nunca el contenido.</summary>
 public interface IRegistroSolicitudesIA
 {
     Task RegistrarAsync(SolicitudIARegistro solicitud, CancellationToken ct = default);
+
+    /// <summary>Resultado de la solicitud más reciente de la evaluación, o null si nunca se pidió.</summary>
+    Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, CancellationToken ct = default);
 }
 
 public sealed record SolicitudIARegistro(Guid Id, Guid EvaluacionId, DateTime FechaHora, string Resultado, string ModeloVersion, int DuracionMs);

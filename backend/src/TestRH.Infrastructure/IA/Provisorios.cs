@@ -56,9 +56,3 @@ internal sealed class AuditoriaProvisoria(ILogger<AuditoriaProvisoria> log) : IA
         return Task.CompletedTask;
     }
 }
-
-/// <summary>Registro de SolicitudIA vacío: se completa en IA-05.</summary>
-internal sealed class RegistroSolicitudesIAVacio : IRegistroSolicitudesIA
-{
-    public Task RegistrarAsync(SolicitudIARegistro solicitud, CancellationToken ct = default) => Task.CompletedTask;
-}
