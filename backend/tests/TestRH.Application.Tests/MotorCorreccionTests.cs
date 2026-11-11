@@ -120,7 +120,7 @@ public class MotorCorreccionTests
     }
 
     [Fact]
-    public void Baremo_con_hueco_lanza_excepcion_y_nunca_inventa_percentil()
+    public void Baremo_con_hueco_no_lanza_excepcion_y_nunca_inventa_percentil()
     {
         var inst = Instrumento.Crear("HUECO", "Prueba Hueco", 1, TiposCorreccion.SumaSimple);
         var dim = inst.AgregarDimension("D1", "Dimensión");
@@ -132,9 +132,67 @@ public class MotorCorreccionTests
         item.AgregarOpcion(2, "Cuatro", 4m);
         item.AgregarClave(dim.Id, 1m, false);
 
-        Assert.Throws<InvalidOperationException>(() =>
-            factory.Resolver(TiposCorreccion.SumaSimple)
-                .Corregir(Guid.NewGuid(), inst, [new RespuestaEntrada(item.Id, op.Id)], FechaFija));
+        var resultado = factory.Resolver(TiposCorreccion.SumaSimple)
+            .Corregir(Guid.NewGuid(), inst, [new RespuestaEntrada(item.Id, op.Id)], FechaFija);
+
+        var puntajeDim = Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Dimension);
+        Assert.Equal(3m, puntajeDim.ValorBruto);
+        Assert.Null(puntajeDim.Percentil);
+        Assert.Null(resultado.DescriptoresPorDimension[dim.Id]);
+    }
+
+    // ---------- (a) Valor sin tramo de baremo: percentil nulo, sin excepción ----------
+
+    // Baremo FICTICIO [2..3] y [4..6]: deja el hueco (3..4) de 1 punto que hoy admite InstrumentoService.
+    private static (Instrumento Inst, Guid DimId, RespuestaEntrada[] Respuestas) InstrumentoFicticioDosItems(
+        string tipoCorreccion,
+        decimal valor1,
+        decimal peso1,
+        decimal valor2,
+        decimal peso2)
+    {
+        var inst = Instrumento.Crear("BAREMO-FICT", "Instrumento Ficticio de Baremo", 1, tipoCorreccion);
+        var dim = inst.AgregarDimension("DIM1", "Dimensión Ficticia");
+        dim.AgregarBaremo(2m, 3m, 25m, "Bajo");
+        dim.AgregarBaremo(4m, 6m, 80m, "Alto");
+
+        var item1 = inst.AgregarItem(1, "Enunciado ficticio 1");
+        var op1 = item1.AgregarOpcion(1, "Opción ficticia", valor1);
+        item1.AgregarClave(dim.Id, peso1);
+
+        var item2 = inst.AgregarItem(2, "Enunciado ficticio 2");
+        var op2 = item2.AgregarOpcion(1, "Opción ficticia", valor2);
+        item2.AgregarClave(dim.Id, peso2);
+
+        return (inst, dim.Id, [new RespuestaEntrada(item1.Id, op1.Id), new RespuestaEntrada(item2.Id, op2.Id)]);
+    }
+
+    // tipo, valor1, peso1, valor2, peso2, bruto esperado de la dimensión.
+    public static TheoryData<string, decimal, decimal, decimal, decimal, decimal> ValoresSinTramo => new()
+    {
+        { TiposCorreccion.SumaSimple, 2m, 1m, 1.5m, 1m, 3.5m },        // 2 + 1.5 = 3.5 (hueco)
+        { TiposCorreccion.SumaPonderada, 1m, 1.5m, 1m, 2m, 3.5m },     // 1*1.5 + 1*2 = 3.5 (hueco)
+        { TiposCorreccion.PromedioDimension, 3m, 1m, 4m, 1m, 3.5m },   // (3 + 4) / 2 = 3.5 (hueco)
+        { TiposCorreccion.SumaSimple, 0.5m, 1m, 0.5m, 1m, 1m },        // debajo del primer tramo
+        { TiposCorreccion.SumaSimple, 3.5m, 1m, 3.5m, 1m, 7m },        // arriba del último tramo
+    };
+
+    [Theory]
+    [MemberData(nameof(ValoresSinTramo))]
+    public void Valor_sin_tramo_de_baremo_da_percentil_y_descriptor_nulos_sin_excepcion(
+        string tipo, decimal valor1, decimal peso1, decimal valor2, decimal peso2, decimal brutoEsperado)
+    {
+        var (inst, dimId, respuestas) = InstrumentoFicticioDosItems(tipo, valor1, peso1, valor2, peso2);
+
+        var resultado = factory.Resolver(inst.TipoCorreccion).Corregir(Guid.NewGuid(), inst, respuestas, FechaFija);
+
+        var puntajeDim = Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Dimension);
+        Assert.Equal(brutoEsperado, puntajeDim.ValorBruto);
+        Assert.Null(puntajeDim.Percentil);
+        Assert.Null(resultado.DescriptoresPorDimension[dimId]);
+
+        var total = Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Total);
+        Assert.Equal(brutoEsperado, total.ValorBruto);
     }
 
     [Fact]
