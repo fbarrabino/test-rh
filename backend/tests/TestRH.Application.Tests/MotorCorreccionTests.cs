@@ -195,6 +195,212 @@ public class MotorCorreccionTests
         Assert.Equal(brutoEsperado, total.ValorBruto);
     }
 
+    // ---------- Reglas vigentes: bordes de baremo y redondeo ----------
+
+    // Regla vigente, pendiente de validación con la psicóloga.
+    // Los dos límites del tramo son inclusivos: Desde <= bruto <= Hasta.
+    [Theory]
+    [InlineData(1, 1, 2, 25, "Bajo")]  // límite inferior de [2..3]
+    [InlineData(1.5, 1.5, 3, 25, "Bajo")]  // límite superior de [2..3]
+    [InlineData(2, 2, 4, 80, "Alto")]  // límite inferior de [4..6]
+    [InlineData(3, 3, 6, 80, "Alto")]  // límite superior de [4..6]
+    public void Borde_de_tramo_es_inclusivo_en_ambos_limites(
+        double valor1, double valor2, double brutoEsperado, double percentilEsperado, string descriptorEsperado)
+    {
+        var (inst, dimId, respuestas) = InstrumentoFicticioDosItems(
+            TiposCorreccion.SumaSimple, (decimal)valor1, 1m, (decimal)valor2, 1m);
+
+        var resultado = factory.Resolver(inst.TipoCorreccion).Corregir(Guid.NewGuid(), inst, respuestas, FechaFija);
+
+        var puntajeDim = Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Dimension);
+        Assert.Equal((decimal)brutoEsperado, puntajeDim.ValorBruto);
+        Assert.Equal((decimal)percentilEsperado, puntajeDim.Percentil);
+        Assert.Equal(descriptorEsperado, resultado.DescriptoresPorDimension[dimId]);
+    }
+
+    // Regla vigente, pendiente de validación con la psicóloga.
+    // Hoy no hay "tramo ganador" en un límite compartido: el dominio rechaza la configuración porque los tramos se solapan.
+    [Fact]
+    public void Tramos_contiguos_con_limite_compartido_no_se_pueden_configurar()
+    {
+        var inst = Instrumento.Crear("LIMITE-FICT", "Instrumento Ficticio de Límite", 1, TiposCorreccion.SumaSimple);
+        var dim = inst.AgregarDimension("DIM1", "Dimensión Ficticia");
+        dim.AgregarBaremo(2m, 4m, 25m, "Bajo");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => dim.AgregarBaremo(4m, 6m, 80m, "Alto"));
+        Assert.Contains("se solapan", ex.Message);
+    }
+
+    // Regla vigente, pendiente de validación con la psicóloga.
+    // El bruto de la dimensión se redondea a 2 decimales con MidpointRounding.AwayFromZero antes de aplicar el baremo.
+    [Fact]
+    public void Redondeo_a_dos_decimales_es_away_from_zero_antes_del_baremo()
+    {
+        // (4*3 + 1*5) / (3 + 5) = 17 / 8 = 2.125 -> 2.13 (con redondeo bancario sería 2.12).
+        var (inst, _, respuestas) = InstrumentoFicticioDosItems(TiposCorreccion.PromedioDimension, 4m, 3m, 1m, 5m);
+
+        var resultado = factory.Resolver(inst.TipoCorreccion).Corregir(Guid.NewGuid(), inst, respuestas, FechaFija);
+
+        var puntajeDim = Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Dimension);
+        Assert.Equal(2.13m, puntajeDim.ValorBruto);
+        Assert.Equal(25m, puntajeDim.Percentil);
+    }
+
+    // ---------- Reglas vigentes: (b) inversión y (c) total ----------
+
+    // Regla vigente, pendiente de validación con la psicóloga.
+    // La dimensión usa el valor invertido ((max + min) - elegido); el puntaje de nivel Item guarda el valor elegido sin invertir.
+    [Theory]
+    [InlineData(0, 1, 4)] // elige 1 -> (4 + 1) - 1 = 4
+    [InlineData(1, 2, 3)] // elige 2 -> (4 + 1) - 2 = 3 (3 no es un valor de opción: escala 1, 2, 4 no equidistante)
+    [InlineData(2, 4, 1)] // elige 4 -> (4 + 1) - 4 = 1
+    public void Item_invertido_la_dimension_usa_el_valor_invertido_y_el_puntaje_de_item_el_valor_elegido(
+        int indiceOpcion, int valorItemEsperado, int aporteInvertidoEsperado)
+    {
+        var (inst, _, item1, item2) = ConstruirInstrumentoPrueba(TiposCorreccion.SumaSimple, invertido2: true);
+        var respuestas = new[]
+        {
+            new RespuestaEntrada(item1.Id, item1.Opciones[0].Id), // valor 1, directo
+            new RespuestaEntrada(item2.Id, item2.Opciones[indiceOpcion].Id),
+        };
+
+        var resultado = factory.Resolver(inst.TipoCorreccion).Corregir(Guid.NewGuid(), inst, respuestas, FechaFija);
+
+        var puntajeItem2 = Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Item && p.ItemId == item2.Id);
+        Assert.Equal(valorItemEsperado, puntajeItem2.ValorBruto);
+
+        var puntajeDim = Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Dimension);
+        Assert.Equal(1m + aporteInvertidoEsperado, puntajeDim.ValorBruto);
+    }
+
+    // Regla vigente, pendiente de validación con la psicóloga.
+    // Un ítem con claves en 2 dimensiones aporta a ambas, y el total es la suma de los brutos de dimensión
+    // (cuenta el ítem dos veces; con PROMEDIO_DIMENSION es una suma de promedios).
+    [Theory]
+    [InlineData(TiposCorreccion.SumaSimple, 4, 6, 10)]          // A = 4; B = 4 + 2; total = 10
+    [InlineData(TiposCorreccion.SumaPonderada, 4, 6, 10)]       // pesos 1: igual que la suma simple
+    [InlineData(TiposCorreccion.PromedioDimension, 4, 3, 7)]    // A = 4; B = (4 + 2) / 2; total = 4 + 3
+    public void Item_con_claves_en_dos_dimensiones_aporta_a_ambas_y_el_total_suma_las_dimensiones(
+        string tipo, int brutoA, int brutoB, int totalEsperado)
+    {
+        var inst = Instrumento.Crear("MULTI-FICT", "Instrumento Ficticio Multidimensión", 1, tipo);
+        var dimA = inst.AgregarDimension("A", "Dimensión Ficticia A");
+        var dimB = inst.AgregarDimension("B", "Dimensión Ficticia B");
+
+        var item1 = inst.AgregarItem(1, "Enunciado ficticio 1");
+        var op1 = item1.AgregarOpcion(1, "Opción ficticia", 4m);
+        item1.AgregarClave(dimA.Id);
+        item1.AgregarClave(dimB.Id);
+
+        var item2 = inst.AgregarItem(2, "Enunciado ficticio 2");
+        var op2 = item2.AgregarOpcion(1, "Opción ficticia", 2m);
+        item2.AgregarClave(dimB.Id);
+
+        var resultado = factory.Resolver(tipo).Corregir(
+            Guid.NewGuid(), inst, [new RespuestaEntrada(item1.Id, op1.Id), new RespuestaEntrada(item2.Id, op2.Id)], FechaFija);
+
+        Assert.Equal(brutoA, Assert.Single(resultado.Puntajes, p => p.DimensionId == dimA.Id).ValorBruto);
+        Assert.Equal(brutoB, Assert.Single(resultado.Puntajes, p => p.DimensionId == dimB.Id).ValorBruto);
+        Assert.Equal(totalEsperado, Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Total).ValorBruto);
+
+        // La suma de los puntajes de ítem (4 + 2 = 6) no coincide con el total.
+        Assert.Equal(6m, resultado.Puntajes.Where(p => p.Nivel == NivelesPuntaje.Item).Sum(p => p.ValorBruto));
+    }
+
+    // Regla vigente, pendiente de validación con la psicóloga.
+    // Sin dimensiones, el total es la suma de los valores elegidos (InstrumentoService exige al menos una dimensión).
+    [Fact]
+    public void Instrumento_sin_dimensiones_el_total_es_la_suma_de_los_valores_elegidos()
+    {
+        var inst = Instrumento.Crear("SINDIM-FICT", "Instrumento Ficticio sin Dimensiones", 1, TiposCorreccion.SumaSimple);
+        var item1 = inst.AgregarItem(1, "Enunciado ficticio 1");
+        var op1 = item1.AgregarOpcion(1, "Opción ficticia", 1.5m);
+        var item2 = inst.AgregarItem(2, "Enunciado ficticio 2");
+        var op2 = item2.AgregarOpcion(1, "Opción ficticia", 2m);
+
+        var resultado = factory.Resolver(inst.TipoCorreccion).Corregir(
+            Guid.NewGuid(), inst, [new RespuestaEntrada(item1.Id, op1.Id), new RespuestaEntrada(item2.Id, op2.Id)], FechaFija);
+
+        Assert.DoesNotContain(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Dimension);
+        Assert.Equal(3.5m, Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Total).ValorBruto);
+    }
+
+    [Fact]
+    public void Dimension_sin_baremo_da_percentil_y_descriptor_nulos()
+    {
+        var inst = Instrumento.Crear("SINBAR-FICT", "Instrumento Ficticio sin Baremo", 1, TiposCorreccion.SumaSimple);
+        var dim = inst.AgregarDimension("DIM1", "Dimensión Ficticia");
+        var item = inst.AgregarItem(1, "Enunciado ficticio");
+        var op = item.AgregarOpcion(1, "Opción ficticia", 3m);
+        item.AgregarClave(dim.Id);
+
+        var resultado = factory.Resolver(inst.TipoCorreccion).Corregir(
+            Guid.NewGuid(), inst, [new RespuestaEntrada(item.Id, op.Id)], FechaFija);
+
+        var puntajeDim = Assert.Single(resultado.Puntajes, p => p.Nivel == NivelesPuntaje.Dimension);
+        Assert.Equal(3m, puntajeDim.ValorBruto);
+        Assert.Null(puntajeDim.Percentil);
+        Assert.Null(resultado.DescriptoresPorDimension[dim.Id]);
+    }
+
+    // ---------- Casos de error ----------
+
+    [Fact]
+    public void Respuesta_con_opcion_nula_se_trata_como_item_sin_responder()
+    {
+        var (inst, _, item1, item2) = ConstruirInstrumentoPrueba(TiposCorreccion.SumaSimple);
+        var respuestas = new[]
+        {
+            new RespuestaEntrada(item1.Id, item1.Opciones[0].Id),
+            new RespuestaEntrada(item2.Id, null),
+        };
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            factory.Resolver(inst.TipoCorreccion).Corregir(Guid.NewGuid(), inst, respuestas, FechaFija));
+
+        Assert.Contains("Falta responder el ítem 2", ex.Message);
+    }
+
+    [Fact]
+    public void Opcion_de_otro_item_lanza_excepcion()
+    {
+        var (inst, _, item1, item2) = ConstruirInstrumentoPrueba(TiposCorreccion.SumaSimple);
+        var respuestas = new[]
+        {
+            new RespuestaEntrada(item1.Id, item1.Opciones[0].Id),
+            new RespuestaEntrada(item2.Id, item1.Opciones[1].Id), // opción del ítem 1
+        };
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            factory.Resolver(inst.TipoCorreccion).Corregir(Guid.NewGuid(), inst, respuestas, FechaFija));
+
+        Assert.Contains("no pertenece al ítem", ex.Message);
+    }
+
+    [Fact]
+    public void Instrumento_sin_items_o_item_sin_opciones_lanza_excepcion()
+    {
+        var sinItems = Instrumento.Crear("VACIO-FICT", "Instrumento Ficticio Vacío", 1, TiposCorreccion.SumaSimple);
+        var exSinItems = Assert.Throws<InvalidOperationException>(() =>
+            factory.Resolver(sinItems.TipoCorreccion).Corregir(Guid.NewGuid(), sinItems, [], FechaFija));
+        Assert.Contains("no tiene ítems", exSinItems.Message);
+
+        var sinOpciones = Instrumento.Crear("SINOP-FICT", "Instrumento Ficticio sin Opciones", 1, TiposCorreccion.SumaSimple);
+        var item = sinOpciones.AgregarItem(1, "Enunciado ficticio");
+        var exSinOpciones = Assert.Throws<InvalidOperationException>(() =>
+            factory.Resolver(sinOpciones.TipoCorreccion).Corregir(
+                Guid.NewGuid(), sinOpciones, [new RespuestaEntrada(item.Id, Guid.NewGuid())], FechaFija));
+        Assert.Contains("no tiene opciones", exSinOpciones.Message);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Tipo_de_correccion_vacio_lanza_excepcion(string tipo)
+    {
+        Assert.Throws<InvalidOperationException>(() => factory.Resolver(tipo));
+    }
+
     [Fact]
     public void Determinismo_mil_ejecuciones_producen_exactamente_el_mismo_resultado()
     {
