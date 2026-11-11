@@ -50,8 +50,8 @@ Dueño: Barrabino · Tareas: T3.2, T3.3 · Patrón: Strategy, Factory Method, Te
 > Puntajes por ítem, dimensión y escala total con las claves del profesional, sin servicios externos y operativa aunque la IA no esté disponible.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-06 — Contraste de perfil vs. puesto
 Dueño: Barrabino · Tareas: T3.6 · Patrón: — · BD: PuestoDimension, Puntaje (el contraste se calcula, no se guarda)
@@ -178,9 +178,9 @@ Dueño: Equipo · Tareas: T1.7
 - [x] Capas (presentación, aplicación, dominio, datos)
 - [ ] Repository
 - [ ] Unit of Work
-- [ ] Strategy
-- [ ] Factory Method
-- [ ] Template Method
+- [x] Strategy
+- [x] Factory Method
+- [x] Template Method
 - [x] Decorator (anonimización)
 - [x] Adapter
 - [x] Facade
