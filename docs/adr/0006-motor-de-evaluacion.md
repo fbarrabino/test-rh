@@ -145,7 +145,7 @@ Cobertura de `MotorCorreccion.cs` medida con `XPlat Code Coverage`: 97,6 % de l�
 - EVA-05: `ResultadoValidez` y detección de sesgo (Chain of Responsibility); `TieneMarcasValidez` sigue fijo en `false`.
 - EVA-06: contraste perfil vs. puesto y el contrato C-6 real, que hoy cubre un provisorio (`Infrastructure/IA/Provisorios.cs`).
 - Definición formal de los contratos C-8, C-10 y C-12 en `docs/arquitectura/`.
-- EVA-04: separar el envío de la corrección, si se decide; hasta entonces `Completada` no persiste.
+- EVA-04, decidido: el envío, la corrección y la auditoría son una sola operación atómica y no se separan, porque una evaluación `Completada` nunca debe persistir sin puntajes. El bloqueo por baremo con hueco, que motivaba separarlos, se resolvió devolviendo percentil nulo (EVA-02).
 
 ## Consecuencias
 - Un baremo incompleto ya no impide que el candidato envíe: el puntaje bruto se guarda y el percentil queda nulo.
