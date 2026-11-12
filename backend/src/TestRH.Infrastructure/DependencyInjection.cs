@@ -7,9 +7,11 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using TestRH.Application.Auth;
+using TestRH.Application.Persistencia;
 using TestRH.Application.Psicometria;
 using TestRH.Domain.Psicometria;
 using TestRH.Infrastructure.Auth;
+using TestRH.Infrastructure.IA;
 using TestRH.Infrastructure.Identity;
 using TestRH.Infrastructure.Persistence;
 
@@ -69,6 +71,18 @@ public static class DependencyInjection
         services.AddSingleton<ICorrectorStrategy, CorrectorPromedioDimensionStrategy>();
         services.AddSingleton<ICorrectorFactory, CorrectorFactory>();
         services.AddScoped<IPsicometriaRepositorio, PsicometriaRepositorio>();
+        services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+
+        // Cadena de detectores de validez (Chain of Responsibility, RF-07): el orden de registro es el orden de la cadena.
+        // Transitorios porque cada eslabón guarda su siguiente. Un detector nuevo es una clase y una línea más.
+        services.AddTransient<IDetectorValidez, DetectorDeseabilidadSocial>();
+        services.AddTransient<IDetectorValidez, DetectorLatencia>();
+        services.AddTransient<IDetectorValidez, DetectorPatronMecanico>();
+        services.AddTransient<IDetectorValidez, DetectorConsistenciaInterna>();
+        services.AddScoped<IResultadoValidezRepositorio, ResultadoValidezRepositorio>();
+
+        // Módulo de IA: proveedor por configuración, siempre detrás del decorador de anonimización (ADR 0007).
+        services.AgregarIA(config);
 
         return services;
     }

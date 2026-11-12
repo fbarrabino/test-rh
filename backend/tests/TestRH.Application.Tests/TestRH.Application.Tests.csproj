@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- EVA-03: instrumentos y casos FICTICIOS de validación del motor. -->
+    <None Update="ValidacionMotor\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\TestRH.Application\TestRH.Application.csproj" />
   </ItemGroup>
 

@@ -140,9 +140,8 @@ public abstract class CorrectorInstrumentoBase : ICorrectorStrategy
             .Where(b => valorBruto >= b.PuntajeDesde && valorBruto <= b.PuntajeHasta)
             .ToList();
 
-        if (coincidencias.Count == 0)
-            throw new InvalidOperationException(
-                $"El puntaje {valorBruto} de la dimensión '{dimension.Codigo}' no está cubierto por ningún tramo del baremo.");
+        // Sin tramo que cubra el puntaje: percentil y descriptor nulos, nunca uno inventado (ADR 0006).
+        if (coincidencias.Count == 0) return (null, null);
 
         if (coincidencias.Count > 1)
             throw new InvalidOperationException(

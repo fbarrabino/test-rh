@@ -50,8 +50,8 @@ Dueño: Barrabino · Tareas: T3.2, T3.3 · Patrón: Strategy, Factory Method, Te
 > Puntajes por ítem, dimensión y escala total con las claves del profesional, sin servicios externos y operativa aunque la IA no esté disponible.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-06 — Contraste de perfil vs. puesto
 Dueño: Barrabino · Tareas: T3.6 · Patrón: — · BD: PuestoDimension, Puntaje (el contraste se calcula, no se guarda)
@@ -73,8 +73,8 @@ Dueño: Barrabino · Tareas: T3.5 · Patrón: Chain of Responsibility · BD: Res
 Dueño: Oporto · Tareas: T4.1 · Patrón: Decorator · BD: no aplica (código)
 > Solo puntajes, percentiles y descriptores; nunca nombre, documento, correo ni datos identificatorios.
 
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-09 — Informe de perfil en lenguaje natural
 Dueño: Oporto · Tareas: T4.2, T4.3 · Patrón: Facade · BD: InformeIA
@@ -147,8 +147,8 @@ Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
 > Consentimiento informado explícito, finalidad determinada, retención limitada, política de supresión; aviso previo y explícito del uso de IA.
 
 - [x] Entidad ConsentimientoInformado en el diseño de BD
-- [ ] Consentimiento explícito registrado antes de evaluar
-- [ ] Aviso explícito de uso de IA previo a la evaluación
+- [x] Consentimiento explícito registrado antes de evaluar
+- [x] Aviso explícito de uso de IA previo a la evaluación
 - [ ] Política de retención y supresión definida (ADR 0004 pendiente de validación legal)
 - [ ] Previsiones de la Ley 23.592 contempladas
 
@@ -176,16 +176,16 @@ Dueño: Equipo · Tareas: T1.7
 > Arquitectura en capas y los patrones comprometidos.
 
 - [x] Capas (presentación, aplicación, dominio, datos)
-- [ ] Repository
-- [ ] Unit of Work
-- [ ] Strategy
-- [ ] Factory Method
-- [ ] Template Method
-- [ ] Decorator (anonimización)
-- [ ] Adapter
-- [ ] Facade
-- [ ] State
-- [ ] Chain of Responsibility
+- [x] Repository
+- [x] Unit of Work
+- [x] Strategy
+- [x] Factory Method
+- [x] Template Method
+- [x] Decorator (anonimización)
+- [x] Adapter
+- [x] Facade
+- [x] State
+- [x] Chain of Responsibility
 - [ ] Specification
 - [ ] Observer
 - [ ] DTO con capa de mapeo
@@ -195,7 +195,7 @@ Dueño: Equipo · Tareas: T1.7
 Dueño: Equipo · Tareas: T1.5, T1.6, T2.8, T3.3
 > Cobertura >= 70 % en la capa de servicios; 20 casos manuales sin discrepancias; API documentada con OpenAPI; control de versiones con repositorio remoto.
 
-- [ ] Cobertura >= 70 % en servicios
+- [x] Cobertura >= 70 % en servicios
 - [ ] 20 casos manuales sin discrepancias
 - [x] OpenAPI accesible desde el entorno
 - [x] Repositorio remoto en GitHub con ramas main y dev
@@ -208,7 +208,7 @@ Dueño: Equipo · Tareas: T1.6
 - [x] Frontend React con TypeScript
 - [x] PostgreSQL con EF Core
 - [x] ASP.NET Core Identity
-- [ ] LLM consumido por API, sin ejecución local
+- [x] LLM consumido por API, sin ejecución local
 
 ### RNF-09 — Extensibilidad
 Dueño: Equipo · Tareas: T3.1, T4.2
@@ -216,10 +216,10 @@ Dueño: Equipo · Tareas: T3.1, T4.2
 
 - [x] TipoCorreccion en el diseño de BD (ADR 0003)
 - [ ] Alta de empresa, puesto e instrumento sin modificar código, verificada
-- [ ] Cambio de proveedor de IA por configuración, verificado
+- [x] Cambio de proveedor de IA por configuración, verificado
 
 ### RNF-10 — Despliegue y configuración
 Dueño: Equipo · Tareas: T1.6
 > Cadena de conexión, credenciales de IA y límites operativos por configuración, sin modificar código.
 
-- [ ] Configuración por user-secrets y variables de entorno
+- [x] Configuración por user-secrets y variables de entorno
