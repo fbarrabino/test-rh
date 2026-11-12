@@ -96,7 +96,14 @@ public sealed class EvaluacionService(
             AResumenReclutador(evaluacion, postulacion, infoCandidato, bateria, mapaInst));
     }
 
-    public async Task<IReadOnlyList<EvaluacionResumenReclutadorDto>> ListarParaReclutadorAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Aislamiento provisorio hasta que Gestión tenga empresas: el Administrador ve todas; cualquier otro usuario,
+    /// solo las evaluaciones cuya postulación tiene <c>ReclutadorId</c> igual a su Id de usuario.
+    /// </summary>
+    public async Task<IReadOnlyList<EvaluacionResumenReclutadorDto>> ListarParaReclutadorAsync(
+        Guid usuarioId,
+        bool esAdministrador,
+        CancellationToken ct = default)
     {
         var evaluaciones = await repo.ListarEvaluacionesCompletasAsync(ct);
         if (evaluaciones.Count == 0) return [];
@@ -110,6 +117,7 @@ public sealed class EvaluacionService(
         {
             var postulacion = await repo.ObtenerPostulacionAsync(ev.PostulacionId, ct);
             if (postulacion is null) continue;
+            if (!esAdministrador && postulacion.ReclutadorId != usuarioId) continue;
 
             candidatos.TryGetValue(postulacion.CandidatoId, out var cand);
             baterias.TryGetValue(ev.BateriaId, out var bat);
