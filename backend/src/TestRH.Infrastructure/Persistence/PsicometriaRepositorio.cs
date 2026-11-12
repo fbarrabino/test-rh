@@ -50,6 +50,11 @@ public sealed class PsicometriaRepositorio(AppDbContext db, TimeProvider reloj) 
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Quita la estructura anterior y agrega la nueva, sin guardar: la confirma la unidad de trabajo (EVA-01).
+    /// La estructura nueva se registra como alta en forma explícita: sus claves ya vienen asignadas desde el dominio
+    /// y, si EF Core las descubriera por navegación, las trataría como filas existentes.
+    /// </summary>
     public async Task ReemplazarEstructuraInstrumentoAsync(
         Instrumento instrumento,
         Action poblarNuevaEstructura,
@@ -73,9 +78,14 @@ public sealed class PsicometriaRepositorio(AppDbContext db, TimeProvider reloj) 
         db.Dimensiones.RemoveRange(dims);
 
         instrumento.LimpiarEstructura();
-        await db.SaveChangesAsync(ct);
-
         poblarNuevaEstructura();
+
+        db.Dimensiones.AddRange(instrumento.Dimensiones);
+        db.Baremos.AddRange(instrumento.Dimensiones.SelectMany(d => d.Baremos));
+        db.Items.AddRange(instrumento.Items);
+        db.OpcionesRespuesta.AddRange(instrumento.Items.SelectMany(i => i.Opciones));
+        db.ClavesCorreccion.AddRange(instrumento.Items.SelectMany(i => i.Claves));
+        db.UmbralesValidez.AddRange(instrumento.Umbrales);
     }
 
     public async Task<IReadOnlyList<Bateria>> ListarBateriasAsync(CancellationToken ct = default) =>
