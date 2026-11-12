@@ -182,6 +182,47 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("UsuarioToken", "gestion");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Auditoria.BitacoraAuditoria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Detalle")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("EntidadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Entidad");
+
+                    b.HasIndex("FechaHora");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("BitacoraAuditoria", "auditoria");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Gestion.Candidato", b =>
                 {
                     b.Property<Guid>("Id")

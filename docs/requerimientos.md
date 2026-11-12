@@ -113,8 +113,8 @@ Dueño: Jáuregui · Tareas: T2.7 · Patrón: Unit of Work, Repository · BD: Bi
 > Registro de creación, modificación y consulta de datos sensibles: usuario, marca de tiempo y acción.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-14 — Tablero del reclutador
 Dueño: Jáuregui · Tareas: T2.6 · Patrón: Specification · BD: no aplica (consulta; índices a definir)

@@ -18,6 +18,7 @@ public sealed class UnidadDeTrabajo(AppDbContext db) : IUnidadDeTrabajo
         return estrategia.ExecuteAsync(async () =>
         {
             await using var transaccion = await db.Database.BeginTransactionAsync(ct);
+            db.EnUnidadDeTrabajo = true;
             try
             {
                 await operacion(ct);
@@ -29,6 +30,10 @@ public sealed class UnidadDeTrabajo(AppDbContext db) : IUnidadDeTrabajo
                 await transaccion.RollbackAsync(CancellationToken.None);
                 db.ChangeTracker.Clear();
                 throw;
+            }
+            finally
+            {
+                db.EnUnidadDeTrabajo = false;
             }
         });
     }

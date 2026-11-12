@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using AppRoles = TestRH.Domain.Roles;
+using TestRH.Domain.Auditoria;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.IA;
 using TestRH.Domain.Psicometria;
@@ -15,6 +16,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     private const string Gestion = "gestion";
     private const string Psicometria = "psicometria";
     private const string IA = "ia";
+    private const string Auditoria = "auditoria";
+
+    internal bool EnUnidadDeTrabajo { get; set; }
 
     // Esquema gestion
     public DbSet<Candidato> Candidatos => Set<Candidato>();
@@ -39,6 +43,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     // Esquema ia (solo datos anonimizados y metadatos - ADR 0007)
     public DbSet<InformeIA> InformesIA => Set<InformeIA>();
+
+    // Esquema auditoria (bitácora de solo inserción - RF-13)
+    public DbSet<BitacoraAuditoria> BitacorasAuditoria => Set<BitacoraAuditoria>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -101,6 +108,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(i => i.Id);
             e.Property(i => i.ModeloVersion).HasMaxLength(100);
             e.HasIndex(i => new { i.EvaluacionId, i.FechaGeneracion });
+        });
+
+        builder.Entity<BitacoraAuditoria>(e =>
+        {
+            e.ToTable("BitacoraAuditoria", Auditoria);
+            e.HasKey(b => b.Id);
+            e.Property(b => b.Accion).HasMaxLength(100);
+            e.Property(b => b.Entidad).HasMaxLength(100);
+            e.Property(b => b.Detalle).HasMaxLength(1000);
+            e.HasIndex(b => b.FechaHora);
+            e.HasIndex(b => b.UsuarioId);
+            e.HasIndex(b => b.Entidad);
         });
     }
 

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using TestRH.Application.Auditoria;
 using TestRH.Application.Auth;
 using TestRH.Application.Persistencia;
 using TestRH.Application.Psicometria;
@@ -76,6 +77,9 @@ public static class DependencyInjection
         services.AddSingleton<ICorrectorFactory, CorrectorFactory>();
         services.AddScoped<IPsicometriaRepositorio, PsicometriaRepositorio>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+        services.AddScoped<IAuditoriaRepositorio, AuditoriaRepositorio>();
+        services.AddScoped<AuditoriaService>();
+        services.AddScoped<IAuditoriaRegistro>(sp => sp.GetRequiredService<AuditoriaService>());
 
         // Cadena de detectores de validez (Chain of Responsibility, RF-07): el orden de registro es el orden de la cadena.
         // Transitorios porque cada eslabón guarda su siguiente. Un detector nuevo es una clase y una línea más.

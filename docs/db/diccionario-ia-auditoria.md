@@ -56,7 +56,7 @@ Bitácora de solo inserción. El campo Detalle no contiene datos personales.
 | Id | uuid | No | PK | Identificador del registro. | RF-13 |
 | UsuarioId | uuid | Sí | FK | Usuario que ejecutó la acción (esquema gestion). Nulo si fue el sistema. | RF-13 |
 | FechaHora | datetime | No | — | Momento de la acción. | RF-13 |
-| Accion | string | No | — | Acción realizada (provisorio). | RF-13 |
+| Accion | string | No | — | Acción realizada (`Creacion`, `Modificacion`, `Consulta`, `BajaLogica`, `Anonimizacion`, `ConsentimientoRegistrado`, `EvaluacionEnviadaYCorregida`, `EnvioIABloqueado`, `EnvioIA`). | RF-13 |
 | Entidad | string | No | — | Nombre de la entidad afectada. | RF-13 |
 | EntidadId | uuid | No | — | Identificador de la entidad afectada. | RF-13 |
 | Detalle | string | No | — | Detalle sin datos personales. | RF-13 |
