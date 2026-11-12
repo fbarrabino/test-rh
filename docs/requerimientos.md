@@ -148,7 +148,7 @@ Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
 
 - [x] Entidad ConsentimientoInformado en el diseño de BD
 - [x] Consentimiento explícito registrado antes de evaluar
-- [ ] Aviso explícito de uso de IA previo a la evaluación
+- [x] Aviso explícito de uso de IA previo a la evaluación
 - [ ] Política de retención y supresión definida (ADR 0004 pendiente de validación legal)
 - [ ] Previsiones de la Ley 23.592 contempladas
 
@@ -177,7 +177,7 @@ Dueño: Equipo · Tareas: T1.7
 
 - [x] Capas (presentación, aplicación, dominio, datos)
 - [x] Repository
-- [ ] Unit of Work
+- [x] Unit of Work
 - [x] Strategy
 - [x] Factory Method
 - [x] Template Method
