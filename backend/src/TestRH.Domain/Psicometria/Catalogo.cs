@@ -349,6 +349,44 @@ public class Bateria
     }
 
     public void CambiarEstado(bool activa) => Activa = activa;
+
+    public void Renombrar(string nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre)) throw new ArgumentException("El nombre de la batería es obligatorio.", nameof(nombre));
+        Nombre = nombre.Trim();
+    }
+
+    /// <summary>
+    /// Reemplaza los instrumentos y su orden (EVA-01). Valida todo antes de cambiar nada: solo instrumentos activos,
+    /// sin repetir instrumento ni orden. Conserva las filas de los instrumentos que siguen (solo cambia su orden).
+    /// Las evaluaciones ya asignadas no se ven afectadas: guardan su propia copia de instrumentos y versiones.
+    /// </summary>
+    public void ReemplazarInstrumentos(IReadOnlyCollection<(Instrumento Instrumento, int Orden)> nuevos)
+    {
+        if (nuevos is null || nuevos.Count == 0)
+            throw new ArgumentException("La batería debe incluir al menos un instrumento.", nameof(nuevos));
+
+        var ids = new HashSet<Guid>();
+        var ordenes = new HashSet<int>();
+        foreach (var (instrumento, orden) in nuevos)
+        {
+            ArgumentNullException.ThrowIfNull(instrumento);
+            if (!instrumento.Activo)
+                throw new InvalidOperationException($"El instrumento '{instrumento.Nombre}' está inactivo y no puede sumarse a una batería.");
+            if (orden < 1)
+                throw new ArgumentException("El orden debe ser mayor o igual a 1.", nameof(nuevos));
+            if (!ids.Add(instrumento.Id))
+                throw new InvalidOperationException("El instrumento ya forma parte de la batería.");
+            if (!ordenes.Add(orden))
+                throw new InvalidOperationException($"Ya hay un instrumento en el orden {orden} de la batería.");
+        }
+
+        var ordenPorInstrumento = nuevos.ToDictionary(n => n.Instrumento.Id, n => n.Orden);
+        instrumentos.RemoveAll(bi => !ordenPorInstrumento.ContainsKey(bi.InstrumentoId));
+        foreach (var bi in instrumentos) bi.CambiarOrden(ordenPorInstrumento[bi.InstrumentoId]);
+        foreach (var (instrumento, orden) in nuevos.Where(n => instrumentos.All(bi => bi.InstrumentoId != n.Instrumento.Id)))
+            instrumentos.Add(new BateriaInstrumento(Id, instrumento.Id, orden));
+    }
 }
 
 public class BateriaInstrumento
@@ -365,4 +403,6 @@ public class BateriaInstrumento
         InstrumentoId = instrumentoId;
         Orden = orden;
     }
+
+    internal void CambiarOrden(int orden) => Orden = orden;
 }

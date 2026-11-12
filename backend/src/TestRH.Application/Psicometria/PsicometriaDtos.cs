@@ -175,6 +175,13 @@ public sealed record CrearBateriaRequest(
     Guid? PuestoId,
     [Required] IReadOnlyList<BateriaInstrumentoEntradaDto> Instrumentos);
 
+// EVA-01: edición de nombre e instrumentos (con su orden). El puesto no se edita (no hay Puesto todavía).
+public sealed record EditarBateriaRequest(
+    [Required(ErrorMessage = "El nombre de la batería es obligatorio.")] string Nombre,
+    [Required] IReadOnlyList<BateriaInstrumentoEntradaDto> Instrumentos);
+
+public sealed record CambiarEstadoBateriaRequest(bool Activa);
+
 // ---------- Flujo de Rendición y Asignación (EVA-04, C-10) ----------
 
 public sealed record CandidatoAsignableDto(

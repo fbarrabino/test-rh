@@ -265,6 +265,66 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo, IUnidadDeTr
         }
     }
 
+    /// <summary>
+    /// Edita nombre e instrumentos de una batería (EVA-01). Solo instrumentos activos. Las evaluaciones ya asignadas
+    /// conservan sus instrumentos y versiones (copia en EvaluacionInstrumento). Null si la batería no existe (404).
+    /// </summary>
+    public async Task<ResultadoOperacion<BateriaDto>?> EditarBateriaAsync(Guid id, EditarBateriaRequest req, CancellationToken ct = default)
+    {
+        var bateria = await repo.ObtenerBateriaAsync(id, ct);
+        if (bateria is null) return null;
+
+        if (string.IsNullOrWhiteSpace(req.Nombre))
+            return ResultadoOperacion<BateriaDto>.Fallo("El nombre de la batería es obligatorio.");
+        if (req.Instrumentos is null || req.Instrumentos.Count == 0)
+            return ResultadoOperacion<BateriaDto>.Fallo("La batería debe incluir al menos un instrumento.");
+
+        var ids = req.Instrumentos.Select(i => i.InstrumentoId).Distinct().ToList();
+        var instrumentos = (await repo.ObtenerInstrumentosCompletosAsync(ids, ct)).ToDictionary(i => i.Id);
+        if (ids.Any(i => !instrumentos.ContainsKey(i)))
+            return ResultadoOperacion<BateriaDto>.Fallo("Uno de los instrumentos seleccionados no existe.");
+
+        try
+        {
+            bateria.Renombrar(req.Nombre);
+            bateria.ReemplazarInstrumentos(req.Instrumentos.Select(e => (instrumentos[e.InstrumentoId], e.Orden)).ToList());
+            await repo.GuardarCambiosAsync(ct);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return ResultadoOperacion<BateriaDto>.Fallo(ex.Message);
+        }
+
+        var todos = (await repo.ListarInstrumentosAsync(ct)).ToDictionary(i => i.Id);
+        return ResultadoOperacion<BateriaDto>.Ok(ADtoBateria(bateria, todos));
+    }
+
+    /// <summary>
+    /// Activa o desactiva una batería (EVA-01). No se activa si alguno de sus instrumentos está inactivo.
+    /// Una batería inactiva no se puede asignar ni desbloquear por código. Null si no existe (404).
+    /// </summary>
+    public async Task<ResultadoOperacion<BateriaDto>?> CambiarEstadoBateriaAsync(Guid id, bool activa, CancellationToken ct = default)
+    {
+        var bateria = await repo.ObtenerBateriaAsync(id, ct);
+        if (bateria is null) return null;
+
+        var todos = (await repo.ListarInstrumentosAsync(ct)).ToDictionary(i => i.Id);
+        if (activa)
+        {
+            var inactivos = bateria.Instrumentos
+                .Where(bi => !todos.TryGetValue(bi.InstrumentoId, out var inst) || !inst.Activo)
+                .Select(bi => todos.TryGetValue(bi.InstrumentoId, out var inst) ? inst.Nombre : "Instrumento inexistente")
+                .ToList();
+            if (inactivos.Count > 0)
+                return ResultadoOperacion<BateriaDto>.Fallo(
+                    $"No se puede activar la batería: tiene instrumentos inactivos ({string.Join(", ", inactivos)}).");
+        }
+
+        bateria.CambiarEstado(activa);
+        await repo.GuardarCambiosAsync(ct);
+        return ResultadoOperacion<BateriaDto>.Ok(ADtoBateria(bateria, todos));
+    }
+
     // ---------- Contrato C-8: ICatalogoInstrumentos ----------
 
     public async Task<IReadOnlyList<InstrumentoCatalogoDto>> ListarCatalogoVigenteAsync(CancellationToken ct = default)
