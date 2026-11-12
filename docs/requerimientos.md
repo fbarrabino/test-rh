@@ -147,7 +147,7 @@ Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
 > Consentimiento informado explícito, finalidad determinada, retención limitada, política de supresión; aviso previo y explícito del uso de IA.
 
 - [x] Entidad ConsentimientoInformado en el diseño de BD
-- [ ] Consentimiento explícito registrado antes de evaluar
+- [x] Consentimiento explícito registrado antes de evaluar
 - [ ] Aviso explícito de uso de IA previo a la evaluación
 - [ ] Política de retención y supresión definida (ADR 0004 pendiente de validación legal)
 - [ ] Previsiones de la Ley 23.592 contempladas
@@ -176,7 +176,7 @@ Dueño: Equipo · Tareas: T1.7
 > Arquitectura en capas y los patrones comprometidos.
 
 - [x] Capas (presentación, aplicación, dominio, datos)
-- [ ] Repository
+- [x] Repository
 - [ ] Unit of Work
 - [x] Strategy
 - [x] Factory Method
@@ -184,7 +184,7 @@ Dueño: Equipo · Tareas: T1.7
 - [x] Decorator (anonimización)
 - [x] Adapter
 - [x] Facade
-- [ ] State
+- [x] State
 - [ ] Chain of Responsibility
 - [ ] Specification
 - [ ] Observer
@@ -195,7 +195,7 @@ Dueño: Equipo · Tareas: T1.7
 Dueño: Equipo · Tareas: T1.5, T1.6, T2.8, T3.3
 > Cobertura >= 70 % en la capa de servicios; 20 casos manuales sin discrepancias; API documentada con OpenAPI; control de versiones con repositorio remoto.
 
-- [ ] Cobertura >= 70 % en servicios
+- [x] Cobertura >= 70 % en servicios
 - [ ] 20 casos manuales sin discrepancias
 - [x] OpenAPI accesible desde el entorno
 - [x] Repositorio remoto en GitHub con ramas main y dev
@@ -208,7 +208,7 @@ Dueño: Equipo · Tareas: T1.6
 - [x] Frontend React con TypeScript
 - [x] PostgreSQL con EF Core
 - [x] ASP.NET Core Identity
-- [ ] LLM consumido por API, sin ejecución local
+- [x] LLM consumido por API, sin ejecución local
 
 ### RNF-09 — Extensibilidad
 Dueño: Equipo · Tareas: T3.1, T4.2
