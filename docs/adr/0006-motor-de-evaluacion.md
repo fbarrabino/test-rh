@@ -199,7 +199,25 @@ Cobertura con `XPlat Code Coverage` (solo `TestRH.Application.Tests`): `Detector
 - Validación de las preguntas anteriores y, según las respuestas, el ajuste del motor y de sus tests.
 - EVA-03: validación con 20 casos corregidos a mano.
 - EVA-05, hecho salvo consistencia interna: la cadena, `ResultadoValidez`, la migración, `TieneMarcasValidez` y el endpoint de lectura. Pendientes: el índice de consistencia interna (pregunta 12) y la validación de las preguntas 8 a 14.
-- Las plantillas predeterminadas (`PlantillasPredeterminadasPsicometria.cs`) cargan el umbral con `Tipo` = `DeseabilidadSocialMax`, que no coincide con `DESEABILIDAD_SOCIAL`: con esas plantillas el detector informa «Sin umbral». Falta alinear el código del umbral en una tarea aparte.
+- Plantillas y código del umbral de deseabilidad: ver «Hallazgos de EVA-01» más abajo (corrige lo que se anotó en EVA-05: con las plantillas del backend el detector no informa «Sin umbral», sino «No evaluable»).
+- Alta de un usuario Administrador y restricción de las escrituras de instrumentos y baterías al Administrador (D-07): ver «Hallazgos de EVA-01».
+
+### Hallazgos de EVA-01 (pendientes)
+Relevados el 12/11/2026 sobre `dev` con EVA-05 mergeado. No se cambió código por estos hallazgos.
+
+**1. Umbral de deseabilidad social en las plantillas.** A resolver con Facundo, dueño de las plantillas.
+- El detector `DESEABILIDAD_SOCIAL` busca `UmbralValidez.Tipo` = `DESEABILIDAD_SOCIAL` (`TiposUmbralValidez`). Las plantillas cargan `DeseabilidadSocialMax`, que se guarda como `DESEABILIDADSOCIALMAX` y no coincide.
+- **Backend** (`backend/src/TestRH.Application/Psicometria/PlantillasPredeterminadasPsicometria.cs`): umbral `DeseabilidadSocialMax` = 0,80 en las líneas 177, 286, 369 y 452 (`IPV-VENTAS`, `LID-EQUIPOS`, `ATC-SERVICIO`, `ANA-GESTION`). Además, **ninguno de sus 22 ítems tiene `EsDeseabilidadSocial = true`**. Con un instrumento instalado desde estas plantillas el detector informa «No evaluable: el instrumento no tiene ítems de deseabilidad social»: corregir solo el código del umbral no alcanza para que marque.
+- **Frontend**, que instala sus propias plantillas con `POST /api/instrumentos` y no usa las del backend:
+  - `frontend/src/paginas/plantillasPredeterminadas.ts`: umbral `DeseabilidadSocialMax` = 0,8 en las líneas 273, 454, 587 y 720; ningún ítem con `esDeseabilidadSocial: true`. Mismo resultado: «No evaluable».
+  - `frontend/src/paginas/InstrumentosPage.tsx`: el ejemplo JSON `ADAP-FICT` tiene un ítem de deseabilidad (línea 58) y el umbral `DeseabilidadSocialMax` = 0,75 (línea 73). Es el único caso en que el detector informa «Sin umbral DESEABILIDAD_SOCIAL definido para el instrumento: no se marca.». El formulario vacío de instrumento también propone `DeseabilidadSocialMax` = 0,75 (línea 101).
+- Para resolver: usar `DESEABILIDAD_SOCIAL` en las plantillas de backend y frontend, y definir con la psicóloga qué ítems son de deseabilidad social (preguntas 9 y 14). Los instrumentos ya creados con el código viejo no se corrigen solos.
+
+**2. No existe ningún usuario Administrador ni forma de crearlo.**
+- La migración `Inicial` solo siembra los cuatro roles (`backend/src/TestRH.Infrastructure/Persistence/Migrations/20261005173209_Inicial.cs:211` para Administrador), sin usuarios.
+- El registro público solo admite Candidato o Reclutador (`backend/src/TestRH.Application/Auth/AuthService.cs:19`). `IdentidadService` solo tiene `RegistrarCandidatoAsync` (línea 17) y `RegistrarReclutadorAsync` (línea 36). El frontend solo ofrece «Soy candidato» y «Soy reclutador» (`frontend/src/paginas/RegistroPage.tsx:15`).
+- El frontend sí dejaría entrar al Administrador a `/instrumentos` y `/baterias` (`ROLES_GESTION` en `frontend/src/sesion/roles.ts:1`), pero hoy nadie puede iniciar sesión con ese rol. Los tests que lo usan emiten el token directamente con `ITokenService`.
+- Consecuencia: la decisión D-07 (las escrituras de instrumentos y baterías las hace el Administrador, que actúa por la psicóloga; el Reclutador solo lee para asignar) **quedó pospuesta**. Restringir hoy las escrituras dejaría el sistema sin nadie que pueda crear instrumentos ni baterías. Tarea aparte: un alta de Administrador (por ejemplo, desde configuración, sin datos en el repositorio) y, después, la restricción con su matriz de roles. Mientras tanto, Reclutador y Administrador siguen pudiendo escribir.
 - EVA-06: contraste perfil vs. puesto y el contrato C-6 real, que hoy cubre un provisorio (`Infrastructure/IA/Provisorios.cs`).
 - Definición formal de los contratos C-8, C-10 y C-12 en `docs/arquitectura/`.
 - EVA-04, decidido: el envío, la corrección y la auditoría son una sola operación atómica y no se separan, porque una evaluación `Completada` nunca debe persistir sin puntajes. El bloqueo por baremo con hueco, que motivaba separarlos, se resolvió devolviendo percentil nulo (EVA-02).
