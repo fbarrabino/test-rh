@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - dev
+  pull_request:
+    branches:
+      - dev
+      - main
+
+jobs:
+  backend:
+    name: Backend (.NET 10)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: testrh
+          POSTGRES_PASSWORD: testrh_ci_password
+          POSTGRES_DB: testrh_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Verificar existencia de solución backend
+        id: check_backend
+        run: |
+          if [ -n "$(ls backend/*.sln backend/*.slnx 2>/dev/null)" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configurar .NET 10
+        if: steps.check_backend.outputs.exists == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurar dependencias
+        if: steps.check_backend.outputs.exists == 'true'
+        working-directory: backend
+        run: dotnet restore
+
+      - name: Compilar solución
+        if: steps.check_backend.outputs.exists == 'true'
+        working-directory: backend
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Ejecutar pruebas y recolectar cobertura
+        if: steps.check_backend.outputs.exists == 'true'
+        working-directory: backend
+        env:
+          ConnectionStrings__TestRH: "Host=localhost;Port=5432;Database=testrh_test;Username=testrh;Password=testrh_ci_password"
+          Jwt__Key: "clave-secreta-de-prueba-para-integracion-continua-minimo-32-bytes"
+          Jwt__Issuer: "TestRH"
+          Jwt__Audience: "TestRH"
+        run: dotnet test --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+  frontend:
+    name: Frontend (React + TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js LTS
+        if: hashFiles('frontend/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        if: hashFiles('frontend/package.json') != ''
+        working-directory: frontend
+        run: npm ci
+
+      - name: Ejecutar linter
+        if: hashFiles('frontend/package.json') != ''
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Compilar aplicación
+        if: hashFiles('frontend/package.json') != ''
+        working-directory: frontend
+        run: npm run build
+
+      - name: Ejecutar pruebas
+        if: hashFiles('frontend/package.json') != ''
+        working-directory: frontend
+        run: npm test
