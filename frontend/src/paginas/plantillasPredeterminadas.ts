@@ -249,7 +249,7 @@ export const PLANTILLAS_PREDETERMINADAS_PUESTOS: PlantillaPuestoLocal[] = [
           orden: 8,
           enunciado:
             'Se envía a G... a abrir relaciones comerciales en una región nueva que aún no conoce. ¿Cuál será su actitud inicial?',
-          esDeseabilidadSocial: false,
+          esDeseabilidadSocial: true,
           opciones: [
             {
               orden: 1,
@@ -270,7 +270,7 @@ export const PLANTILLAS_PREDETERMINADAS_PUESTOS: PlantillaPuestoLocal[] = [
           claves: [{ dimensionCodigo: 'AUTON', peso: 1, invertido: false }],
         },
       ],
-      umbrales: [{ tipo: 'DeseabilidadSocialMax', valor: 0.8 }],
+      umbrales: [{ tipo: 'DESEABILIDAD_SOCIAL', valor: 0.8 }],
     },
   },
   {
@@ -430,7 +430,7 @@ export const PLANTILLAS_PREDETERMINADAS_PUESTOS: PlantillaPuestoLocal[] = [
           orden: 6,
           enunciado:
             'Cuando un integrante nuevo del equipo comete un error operativo durante su etapa de aprendizaje, ¿cuál es, a su modo de ver, la mejor reacción del coordinador?',
-          esDeseabilidadSocial: false,
+          esDeseabilidadSocial: true,
           opciones: [
             {
               orden: 1,
@@ -451,7 +451,7 @@ export const PLANTILLAS_PREDETERMINADAS_PUESTOS: PlantillaPuestoLocal[] = [
           claves: [{ dimensionCodigo: 'DELEG', peso: 1, invertido: false }],
         },
       ],
-      umbrales: [{ tipo: 'DeseabilidadSocialMax', valor: 0.8 }],
+      umbrales: [{ tipo: 'DESEABILIDAD_SOCIAL', valor: 0.8 }],
     },
   },
   {
@@ -563,7 +563,7 @@ export const PLANTILLAS_PREDETERMINADAS_PUESTOS: PlantillaPuestoLocal[] = [
           orden: 4,
           enunciado:
             'F... recibe un producto o expediente con un error de carga proveniente de otra sucursal y debe gestionarlo antes del cierre. ¿De qué forma se comportará?',
-          esDeseabilidadSocial: false,
+          esDeseabilidadSocial: true,
           opciones: [
             {
               orden: 1,
@@ -584,7 +584,7 @@ export const PLANTILLAS_PREDETERMINADAS_PUESTOS: PlantillaPuestoLocal[] = [
           claves: [{ dimensionCodigo: 'TEMPL', peso: 1, invertido: false }],
         },
       ],
-      umbrales: [{ tipo: 'DeseabilidadSocialMax', valor: 0.8 }],
+      umbrales: [{ tipo: 'DESEABILIDAD_SOCIAL', valor: 0.8 }],
     },
   },
   {
@@ -696,7 +696,7 @@ export const PLANTILLAS_PREDETERMINADAS_PUESTOS: PlantillaPuestoLocal[] = [
           orden: 4,
           enunciado:
             'El responsable de un área técnica dispone de recursos acotados para lanzar una mejora operativa. ¿En cuál de los siguientes aspectos priorizará el esfuerzo inicial?',
-          esDeseabilidadSocial: false,
+          esDeseabilidadSocial: true,
           opciones: [
             {
               orden: 1,
@@ -717,7 +717,7 @@ export const PLANTILLAS_PREDETERMINADAS_PUESTOS: PlantillaPuestoLocal[] = [
           claves: [{ dimensionCodigo: 'PLANIF', peso: 1, invertido: false }],
         },
       ],
-      umbrales: [{ tipo: 'DeseabilidadSocialMax', valor: 0.8 }],
+      umbrales: [{ tipo: 'DESEABILIDAD_SOCIAL', valor: 0.8 }],
     },
   },
 ]

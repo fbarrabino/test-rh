@@ -70,7 +70,7 @@ const PLANTILLA_JSON_FICTICIA: ImportarInstrumentoRequest = {
     { dimensionCodigo: 'COLAB', puntajeDesde: 2, puntajeHasta: 4, percentil: 30, descriptor: 'Bajo' },
     { dimensionCodigo: 'COLAB', puntajeDesde: 5, puntajeHasta: 8, percentil: 85, descriptor: 'Alto' },
   ],
-  umbrales: [{ tipo: 'DeseabilidadSocialMax', valor: 0.75 }],
+  umbrales: [{ tipo: 'DESEABILIDAD_SOCIAL', valor: 0.75 }],
 }
 
 function nuevoFormularioInstrumento(): GuardarInstrumentoRequest {
@@ -98,7 +98,7 @@ function nuevoFormularioInstrumento(): GuardarInstrumentoRequest {
         claves: [{ dimensionCodigo: 'DIM1', peso: 1, invertido: false }],
       },
     ],
-    umbrales: [{ tipo: 'DeseabilidadSocialMax', valor: 0.75 }],
+    umbrales: [{ tipo: 'DESEABILIDAD_SOCIAL', valor: 0.75 }],
   }
 }
 
