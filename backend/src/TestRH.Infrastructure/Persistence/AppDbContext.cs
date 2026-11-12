@@ -35,6 +35,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<EvaluacionInstrumento> EvaluacionesInstrumentos => Set<EvaluacionInstrumento>();
     public DbSet<Respuesta> Respuestas => Set<Respuesta>();
     public DbSet<Puntaje> Puntajes => Set<Puntaje>();
+    public DbSet<ResultadoValidez> ResultadosValidez => Set<ResultadoValidez>();
 
     // Esquema ia (solo datos anonimizados y metadatos - ADR 0007)
     public DbSet<InformeIA> InformesIA => Set<InformeIA>();
@@ -294,6 +295,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(p => p.ValorBruto).HasPrecision(10, 2);
             e.Property(p => p.Percentil).HasPrecision(10, 2);
             e.HasIndex(p => p.EvaluacionId);
+        });
+
+        // RF-07: un resultado por detector; solo marca para revisión, nunca invalida (ADR 0006).
+        builder.Entity<ResultadoValidez>(e =>
+        {
+            e.ToTable("ResultadoValidez", Psicometria);
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Detector).HasMaxLength(ResultadoValidez.LargoMaximoDetector);
+            e.Property(r => r.Valor).HasPrecision(10, 4);
+            e.Property(r => r.Umbral).HasPrecision(10, 4);
+            e.Property(r => r.Detalle).HasMaxLength(ResultadoValidez.LargoMaximoDetalle);
+            e.HasIndex(r => r.EvaluacionId);
+            e.HasOne<Evaluacion>()
+                .WithMany()
+                .HasForeignKey(r => r.EvaluacionId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 
