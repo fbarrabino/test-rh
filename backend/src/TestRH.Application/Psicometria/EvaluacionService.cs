@@ -6,17 +6,23 @@ using TestRH.Domain.Psicometria;
 namespace TestRH.Application.Psicometria;
 
 /// <summary>
-/// Flujo de asignación, rendición con retoma, consentimiento y corrección atómica (RF-04, RF-05, EVA-04, C-10).
+/// Flujo de asignación, rendición con retoma, consentimiento, corrección atómica y validez
+/// (RF-04, RF-05, RF-07, EVA-04, EVA-05, C-10).
 /// </summary>
 public sealed class EvaluacionService(
     IPsicometriaRepositorio repo,
     ICorrectorFactory correctorFactory,
     IUnidadDeTrabajo unidadDeTrabajo,
     IAuditoriaRegistro auditoria,
+    ServicioValidez validez,
     TimeProvider reloj) : IEstadoEvaluacionLectura
 {
     /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
     public const string AccionEnvioDefinitivo = "EvaluacionEnviadaYCorregida";
+
+    /// <summary>Acompaña los resultados de validez: el sistema señala, decide el profesional (RF-07).</summary>
+    public const string AvisoValidez =
+        "Las marcas señalan aspectos del protocolo para revisión profesional. No son un veredicto: la decisión es del reclutador.";
 
     public const string TextoConsentimientoVigente =
         "Autorizo el tratamiento confidencial de mis respuestas con fines de evaluación laboral y tomo conocimiento de que los puntajes numéricos serán procesados de forma estrictamente anonimizada (sin nombre, documento ni correo) por un asistente de inteligencia artificial como apoyo descriptivo para el profesional reclutador.";
@@ -376,9 +382,10 @@ public sealed class EvaluacionService(
     }
 
     /// <summary>
-    /// Envío definitivo idempotente: valida que no falten respuestas, ejecuta el motor determinístico (EVA-02)
-    /// y confirma cierre, puntajes, postulación y auditoría en una sola unidad de trabajo. Si algo falla,
-    /// no se confirma nada y la evaluación sigue EnCurso, así que el candidato puede reintentar.
+    /// Envío definitivo idempotente: valida que no falten respuestas, ejecuta el motor determinístico (EVA-02),
+    /// después la cadena de detectores de validez (EVA-05), y confirma cierre, puntajes, resultados de validez,
+    /// postulación y auditoría en una sola unidad de trabajo. Si algo falla, no se confirma nada y la evaluación
+    /// sigue EnCurso, así que el candidato puede reintentar. Una falla de la cadena de validez no impide el envío.
     /// </summary>
     public async Task<ResultadoOperacion<EvaluacionCandidatoResumenDto>?> EnviarYCorregirAsync(
         Guid usuarioId,
@@ -430,6 +437,13 @@ public sealed class EvaluacionService(
                 evaluacion.MarcarCompletada(ahora);
                 await repo.RegistrarCorreccionAsync(evaluacion, todosLosPuntajes, postulacion, ctUnidad);
 
+                // RF-07: solo marca para revisión profesional; nunca invalida ni cambia la corrección.
+                var instrumentosEnOrden = evaluacion.Instrumentos
+                    .OrderBy(i => i.Orden)
+                    .Select(i => mapaInst[i.InstrumentoId])
+                    .ToList();
+                await validez.EvaluarYRegistrarAsync(evaluacion, instrumentosEnOrden, ctUnidad);
+
                 // Sin datos personales: solo estado y cantidad de puntajes (C-5).
                 await auditoria.RegistrarAsync(
                     AccionEnvioDefinitivo,
@@ -448,11 +462,41 @@ public sealed class EvaluacionService(
         }
     }
 
+    /// <summary>
+    /// Resultados de validez de una evaluación (RF-07). Mismo aislamiento provisorio que <see cref="ListarParaReclutadorAsync"/>:
+    /// el Administrador ve todas; cualquier otro usuario, solo las de postulaciones con su <c>ReclutadorId</c>.
+    /// Devuelve null si no existe o es ajena (404). Antes del envío definitivo la lista está vacía.
+    /// </summary>
+    public async Task<ValidezEvaluacionDto?> ObtenerValidezAsync(
+        Guid usuarioId,
+        bool esAdministrador,
+        Guid evaluacionId,
+        CancellationToken ct = default)
+    {
+        var evaluacion = await repo.ObtenerEvaluacionCompletaAsync(evaluacionId, ct);
+        if (evaluacion is null) return null;
+
+        var postulacion = await repo.ObtenerPostulacionAsync(evaluacion.PostulacionId, ct);
+        if (postulacion is null) return null;
+        if (!esAdministrador && postulacion.ReclutadorId != usuarioId) return null;
+
+        var resultados = await validez.ListarAsync(evaluacion.Id, ct);
+        return new ValidezEvaluacionDto(
+            evaluacion.Id,
+            evaluacion.Estado,
+            resultados.Any(r => r.Marcado),
+            AvisoValidez,
+            resultados
+                .Select(r => new ResultadoValidezDto(r.Detector, r.Valor, r.Umbral, r.Marcado, r.Detalle))
+                .ToList());
+    }
+
     // ---------- Contrato C-10: IEstadoEvaluacionLectura ----------
 
     public async Task<IReadOnlyList<EstadoEvaluacionPostulacionDto>> ObtenerPorPostulacionAsync(Guid postulacionId, CancellationToken ct = default)
     {
         var evaluaciones = await repo.ListarEvaluacionesPorPostulacionesAsync([postulacionId], ct);
+        var conMarcas = await validez.EvaluacionesConMarcasAsync(evaluaciones.Select(e => e.Id).ToList(), ct);
         return evaluaciones
             .Select(e => new EstadoEvaluacionPostulacionDto(
                 e.Id,
@@ -462,7 +506,7 @@ public sealed class EvaluacionService(
                 e.FechaInicio,
                 e.FechaEnvio,
                 e.FechaCorreccion,
-                TieneMarcasValidez: false))
+                TieneMarcasValidez: conMarcas.Contains(e.Id)))
             .ToList();
     }
 

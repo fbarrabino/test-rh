@@ -185,7 +185,7 @@ Dueño: Equipo · Tareas: T1.7
 - [x] Adapter
 - [x] Facade
 - [x] State
-- [ ] Chain of Responsibility
+- [x] Chain of Responsibility
 - [ ] Specification
 - [ ] Observer
 - [ ] DTO con capa de mapeo

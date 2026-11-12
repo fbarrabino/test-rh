@@ -277,6 +277,22 @@ public sealed record ResultadoOperacion<T>(T? Valor, IReadOnlyList<string> Error
     public static ResultadoOperacion<T> Fallo(IReadOnlyList<string> errores) => new(default, errores);
 }
 
+// ---------- Validez (EVA-05, RF-07): solo Reclutador y Administrador. NUNCA se expone al candidato. ----------
+
+public sealed record ResultadoValidezDto(
+    string Detector,
+    decimal Valor,
+    decimal Umbral,
+    bool Marcado,
+    string Detalle);
+
+public sealed record ValidezEvaluacionDto(
+    Guid EvaluacionId,
+    string Estado,
+    bool TieneMarcasValidez,
+    string Aviso,
+    IReadOnlyList<ResultadoValidezDto> Resultados);
+
 // Contrato C-10: IEstadoEvaluacionLectura
 public sealed record EstadoEvaluacionPostulacionDto(
     Guid EvaluacionId,

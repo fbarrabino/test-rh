@@ -42,6 +42,19 @@ public sealed class EvaluacionesController(EvaluacionService servicio) : Control
         return Created("/api/evaluaciones", resultado.Valor);
     }
 
+    /// <summary>Resultados de validez (RF-07). Solo Reclutador (sus evaluaciones) y Administrador; nunca el candidato.</summary>
+    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
+    [HttpGet("evaluaciones/{id:guid}/validez")]
+    [ProducesResponseType<ValidezEvaluacionDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ObtenerValidez(Guid id, CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+
+        var dto = await servicio.ObtenerValidezAsync(usuarioId, User.IsInRole(Roles.Administrador), id, ct);
+        return dto is null ? NotFound() : Ok(dto);
+    }
+
     // ---------- Rendición por Candidato ----------
 
     [Authorize(Roles = Roles.Candidato)]
