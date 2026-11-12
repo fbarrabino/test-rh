@@ -185,21 +185,18 @@ public sealed class PsicometriaRepositorio(AppDbContext db, TimeProvider reloj) 
         return Task.CompletedTask;
     }
 
-    public async Task RegistrarCorreccionAtomicaAsync(
+    /// <summary>Deja la corrección pendiente de guardar; la confirma la unidad de trabajo (IUnidadDeTrabajo).</summary>
+    public Task RegistrarCorreccionAsync(
         Evaluacion evaluacion,
         IReadOnlyCollection<Puntaje> puntajes,
         Postulacion? postulacion,
         CancellationToken ct = default)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-
         var ahora = reloj.GetUtcNow().UtcDateTime;
         evaluacion.RegistrarCorreccion(puntajes, ahora);
         db.Puntajes.AddRange(puntajes);
         postulacion?.MarcarEvaluada();
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        return Task.CompletedTask;
     }
 
     public Task GuardarCambiosAsync(CancellationToken ct = default) =>

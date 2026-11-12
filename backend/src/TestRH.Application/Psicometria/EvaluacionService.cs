@@ -1,3 +1,5 @@
+using TestRH.Application.Auditoria;
+using TestRH.Application.Persistencia;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.Psicometria;
 
@@ -9,8 +11,13 @@ namespace TestRH.Application.Psicometria;
 public sealed class EvaluacionService(
     IPsicometriaRepositorio repo,
     ICorrectorFactory correctorFactory,
+    IUnidadDeTrabajo unidadDeTrabajo,
+    IAuditoriaRegistro auditoria,
     TimeProvider reloj) : IEstadoEvaluacionLectura
 {
+    /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
+    public const string AccionEnvioDefinitivo = "EvaluacionEnviadaYCorregida";
+
     public const string TextoConsentimientoVigente =
         "Autorizo el tratamiento confidencial de mis respuestas con fines de evaluación laboral y tomo conocimiento de que los puntajes numéricos serán procesados de forma estrictamente anonimizada (sin nombre, documento ni correo) por un asistente de inteligencia artificial como apoyo descriptivo para el profesional reclutador.";
 
@@ -362,7 +369,8 @@ public sealed class EvaluacionService(
 
     /// <summary>
     /// Envío definitivo idempotente: valida que no falten respuestas, ejecuta el motor determinístico (EVA-02)
-    /// y persiste los puntajes y el estado Corregida en un único Unit of Work.
+    /// y confirma cierre, puntajes, postulación y auditoría en una sola unidad de trabajo. Si algo falla,
+    /// no se confirma nada y la evaluación sigue EnCurso, así que el candidato puede reintentar.
     /// </summary>
     public async Task<ResultadoOperacion<EvaluacionCandidatoResumenDto>?> EnviarYCorregirAsync(
         Guid usuarioId,
@@ -384,32 +392,44 @@ public sealed class EvaluacionService(
                 AResumenCandidato(evaluacion, bateria, mapaInst));
         }
 
+        if (evaluacion.Instrumentos.Any(ei => !mapaInst.ContainsKey(ei.InstrumentoId)))
+            return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo("Uno de los instrumentos de la evaluación no está disponible.");
+
         try
         {
-            var ahora = reloj.GetUtcNow().UtcDateTime;
-            var respuestasEntrada = evaluacion.Respuestas
-                .Select(r => new RespuestaEntrada(r.ItemId, r.OpcionRespuestaId))
-                .ToList();
-
-            var todosLosPuntajes = new List<Puntaje>();
-            foreach (var evInst in evaluacion.Instrumentos.OrderBy(i => i.Orden))
+            await unidadDeTrabajo.EjecutarAsync(async ctUnidad =>
             {
-                if (!mapaInst.TryGetValue(evInst.InstrumentoId, out var inst))
-                    return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo("Uno de los instrumentos de la evaluación no está disponible.");
-
-                var respuestasDelInstrumento = inst.Items
-                    .Select(item => respuestasEntrada.FirstOrDefault(r => r.ItemId == item.Id))
-                    .Where(r => r is not null)
-                    .Cast<RespuestaEntrada>()
+                var ahora = reloj.GetUtcNow().UtcDateTime;
+                var respuestasEntrada = evaluacion.Respuestas
+                    .Select(r => new RespuestaEntrada(r.ItemId, r.OpcionRespuestaId))
                     .ToList();
 
-                var estrategia = correctorFactory.Resolver(inst.TipoCorreccion);
-                var resultado = estrategia.Corregir(evaluacion.Id, inst, respuestasDelInstrumento, ahora);
-                todosLosPuntajes.AddRange(resultado.Puntajes);
-            }
+                var todosLosPuntajes = new List<Puntaje>();
+                foreach (var evInst in evaluacion.Instrumentos.OrderBy(i => i.Orden))
+                {
+                    var inst = mapaInst[evInst.InstrumentoId];
+                    var respuestasDelInstrumento = inst.Items
+                        .Select(item => respuestasEntrada.FirstOrDefault(r => r.ItemId == item.Id))
+                        .Where(r => r is not null)
+                        .Cast<RespuestaEntrada>()
+                        .ToList();
 
-            evaluacion.MarcarCompletada(ahora);
-            await repo.RegistrarCorreccionAtomicaAsync(evaluacion, todosLosPuntajes, postulacion, ct);
+                    var estrategia = correctorFactory.Resolver(inst.TipoCorreccion);
+                    var resultado = estrategia.Corregir(evaluacion.Id, inst, respuestasDelInstrumento, ahora);
+                    todosLosPuntajes.AddRange(resultado.Puntajes);
+                }
+
+                evaluacion.MarcarCompletada(ahora);
+                await repo.RegistrarCorreccionAsync(evaluacion, todosLosPuntajes, postulacion, ctUnidad);
+
+                // Sin datos personales: solo estado y cantidad de puntajes (C-5).
+                await auditoria.RegistrarAsync(
+                    AccionEnvioDefinitivo,
+                    nameof(Evaluacion),
+                    evaluacion.Id,
+                    $"Estado={evaluacion.Estado}; Puntajes={todosLosPuntajes.Count}",
+                    ctUnidad);
+            }, ct);
 
             return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Ok(
                 AResumenCandidato(evaluacion, bateria, mapaInst));

@@ -17,7 +17,7 @@ public interface IEstadoEvaluacionLectura
     Task<Guid?> ObtenerPostulacionDeEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default);
 }
 
-/// <summary>Repositorio y Unit of Work para el módulo de Psicometría y vínculo con Gestión.</summary>
+/// <summary>Repositorio del módulo de Psicometría y vínculo con Gestión. La atomicidad la da IUnidadDeTrabajo.</summary>
 public interface IPsicometriaRepositorio
 {
     // Instrumentos
@@ -51,7 +51,8 @@ public interface IPsicometriaRepositorio
     Task<IReadOnlyList<Evaluacion>> ListarEvaluacionesPorPostulacionesAsync(IReadOnlyCollection<Guid> postulacionIds, CancellationToken ct = default);
     Task AgregarEvaluacionAsync(Evaluacion evaluacion, CancellationToken ct = default);
     Task GuardarRespuestaAsync(Evaluacion evaluacion, Respuesta respuesta, bool esNueva, CancellationToken ct = default);
-    Task RegistrarCorreccionAtomicaAsync(Evaluacion evaluacion, IReadOnlyCollection<Puntaje> puntajes, Postulacion? postulacion, CancellationToken ct = default);
+    /// <summary>Deja la corrección pendiente de guardar; debe llamarse dentro de IUnidadDeTrabajo.</summary>
+    Task RegistrarCorreccionAsync(Evaluacion evaluacion, IReadOnlyCollection<Puntaje> puntajes, Postulacion? postulacion, CancellationToken ct = default);
 
     Task GuardarCambiosAsync(CancellationToken ct = default);
 }
