@@ -1,3 +1,4 @@
+using TestRH.Application.Persistencia;
 using TestRH.Domain.Psicometria;
 
 namespace TestRH.Application.Psicometria;
@@ -5,7 +6,7 @@ namespace TestRH.Application.Psicometria;
 /// <summary>
 /// Gestión de instrumentos psicológicos, versionado inmutable, importación C-12 y baterías (RF-03, EVA-01).
 /// </summary>
-public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogoInstrumentos
+public sealed class InstrumentoService(IPsicometriaRepositorio repo, IUnidadDeTrabajo unidadDeTrabajo) : ICatalogoInstrumentos
 {
     public async Task<IReadOnlyList<InstrumentoResumenDto>> ListarAsync(CancellationToken ct = default)
     {
@@ -64,7 +65,8 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogo
 
     /// <summary>
     /// ADR 0002: si la versión ya fue usada en una evaluación, es inmutable y editarla crea una versión nueva.
-    /// Si aún no fue usada, se actualiza en el lugar.
+    /// Si aún no fue usada, se actualiza en el lugar. En los dos casos es una sola unidad de trabajo (EVA-01):
+    /// si algo falla a mitad, no se confirma nada y el instrumento queda como estaba.
     /// </summary>
     public async Task<ResultadoOperacion<InstrumentoDetalleDto>> EditarAsync(Guid id, GuardarInstrumentoRequest req, CancellationToken ct = default)
     {
@@ -81,22 +83,27 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogo
             if (fueUsado)
             {
                 var ultimaVersion = await repo.ObtenerUltimaVersionAsync(actual.Codigo, ct);
-                var nuevaVersion = Instrumento.Crear(
-                    actual.Codigo,
-                    req.Nombre,
-                    ultimaVersion + 1,
-                    req.TipoCorreccion,
-                    req.Activo);
-                PoblarEstructura(nuevaVersion, req);
+                Instrumento? nuevaVersion = null;
+                await unidadDeTrabajo.EjecutarAsync(async ctUnidad =>
+                {
+                    nuevaVersion = Instrumento.Crear(
+                        actual.Codigo,
+                        req.Nombre,
+                        ultimaVersion + 1,
+                        req.TipoCorreccion,
+                        req.Activo);
+                    PoblarEstructura(nuevaVersion, req);
+                    await repo.AgregarInstrumentoAsync(nuevaVersion, ctUnidad);
+                }, ct);
 
-                await repo.AgregarInstrumentoAsync(nuevaVersion, ct);
-                await repo.GuardarCambiosAsync(ct);
-                return ResultadoOperacion<InstrumentoDetalleDto>.Ok(ADtoDetalle(nuevaVersion, usado: false));
+                return ResultadoOperacion<InstrumentoDetalleDto>.Ok(ADtoDetalle(nuevaVersion!, usado: false));
             }
 
-            actual.ActualizarDatos(req.Nombre, req.TipoCorreccion, req.Activo);
-            await repo.ReemplazarEstructuraInstrumentoAsync(actual, () => PoblarEstructura(actual, req), ct);
-            await repo.GuardarCambiosAsync(ct);
+            await unidadDeTrabajo.EjecutarAsync(async ctUnidad =>
+            {
+                actual.ActualizarDatos(req.Nombre, req.TipoCorreccion, req.Activo);
+                await repo.ReemplazarEstructuraInstrumentoAsync(actual, () => PoblarEstructura(actual, req), ctUnidad);
+            }, ct);
 
             return ResultadoOperacion<InstrumentoDetalleDto>.Ok(ADtoDetalle(actual, usado: false));
         }

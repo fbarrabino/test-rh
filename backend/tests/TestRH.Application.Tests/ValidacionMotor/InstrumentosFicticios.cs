@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TestRH.Application.Persistencia;
 using TestRH.Application.Psicometria;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.Psicometria;
@@ -35,7 +36,7 @@ internal static class InstrumentosFicticios
             if (Cache.TryGetValue(codigo, out var enCache)) return enCache;
 
             var repo = new RepositorioCaptura();
-            var resultado = await new InstrumentoService(repo).ImportarJsonAsync(LeerPlantilla(codigo));
+            var resultado = await new InstrumentoService(repo, new UnidadDirecta()).ImportarJsonAsync(LeerPlantilla(codigo));
             if (!resultado.Exito || repo.Capturado is null)
                 throw new InvalidDataException(
                     $"La importación C-12 de '{codigo}' falló: {string.Join(" | ", resultado.Errores)}");
@@ -47,6 +48,12 @@ internal static class InstrumentosFicticios
         {
             Candado.Release();
         }
+    }
+
+    /// <summary>La importación no usa la unidad de trabajo; esta solo ejecuta la operación.</summary>
+    private sealed class UnidadDirecta : IUnidadDeTrabajo
+    {
+        public Task EjecutarAsync(Func<CancellationToken, Task> operacion, CancellationToken ct = default) => operacion(ct);
     }
 
     /// <summary>Solo lo que usa la importación: versión anterior, alta y guardado.</summary>
