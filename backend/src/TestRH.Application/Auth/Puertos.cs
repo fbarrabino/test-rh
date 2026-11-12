@@ -19,3 +19,16 @@ public interface ITokenService
 {
     TokenEmitido Emitir(UsuarioDto usuario);
 }
+
+/// <summary>
+/// Contrato C-1 (GES-01): expone la identidad y el alcance organizacional del usuario autenticado actual.
+/// </summary>
+public interface ICurrentUser
+{
+    Guid? UsuarioId { get; }
+    string? Rol { get; }
+    Guid? EmpresaId { get; }
+    Guid? ReclutadorId { get; }
+    Guid? CandidatoId { get; }
+    bool EstaAutenticado { get; }
+}

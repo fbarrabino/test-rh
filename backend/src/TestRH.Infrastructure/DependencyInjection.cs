@@ -62,8 +62,12 @@ public static class DependencyInjection
             });
 
         services.AddSingleton(TimeProvider.System);
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddScoped<IIdentidadService, IdentidadService>();
+        services.Configure<AdminInicialOptions>(config.GetSection(AdminInicialOptions.Seccion));
+        services.AddHostedService<AdminInicialSeeder>();
 
         // Motor de corrección determinístico (Strategy + Factory Method) y repositorio de psicometría.
         services.AddSingleton<ICorrectorStrategy, CorrectorSumaSimpleStrategy>();

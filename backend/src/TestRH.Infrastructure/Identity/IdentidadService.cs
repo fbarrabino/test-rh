@@ -26,11 +26,14 @@ public sealed class IdentidadService(
         if (!resultado.Succeeded)
             return new ResultadoCreacion(null, resultado.Errors.Select(e => e.Description).Distinct().ToList());
 
-        db.Candidatos.Add(Candidato.Registrar(usuario.Id, nombre, apellido));
+        var candidato = Candidato.Registrar(usuario.Id, nombre, apellido);
+        db.Candidatos.Add(candidato);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return new ResultadoCreacion(new UsuarioDto(usuario.Id, email, Roles.Candidato, nombre), []);
+        return new ResultadoCreacion(
+            new UsuarioDto(usuario.Id, email, Roles.Candidato, nombre, CandidatoId: candidato.Id),
+            []);
     }
 
     public async Task<ResultadoCreacion> RegistrarReclutadorAsync(
@@ -75,15 +78,32 @@ public sealed class IdentidadService(
     private async Task<UsuarioDto> ADto(Usuario usuario, CancellationToken ct)
     {
         var rol = (await usuarios.GetRolesAsync(usuario)).FirstOrDefault() ?? "";
-        var nombre = await db.Candidatos
+        var candidato = await db.Candidatos
+            .AsNoTracking()
             .Where(c => c.UsuarioId == usuario.Id)
-            .Select(c => c.Nombre)
+            .Select(c => new { c.Id, c.Nombre })
             .FirstOrDefaultAsync(ct);
+        var nombre = candidato?.Nombre;
+        var claims = await usuarios.GetClaimsAsync(usuario);
         if (nombre is null)
         {
-            var claims = await usuarios.GetClaimsAsync(usuario);
             nombre = claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.GivenName)?.Value;
         }
-        return new UsuarioDto(usuario.Id, usuario.Email!, rol, nombre);
+
+        Guid? empresaId = Guid.TryParse(claims.FirstOrDefault(c => c.Type == Auth.JwtTokenService.ClaimEmpresaId)?.Value, out var empClaim)
+            ? empClaim
+            : null;
+        Guid? reclutadorId = Guid.TryParse(claims.FirstOrDefault(c => c.Type == Auth.JwtTokenService.ClaimReclutadorId)?.Value, out var recClaim)
+            ? recClaim
+            : null;
+
+        return new UsuarioDto(
+            usuario.Id,
+            usuario.Email!,
+            rol,
+            nombre,
+            EmpresaId: empresaId,
+            ReclutadorId: reclutadorId,
+            CandidatoId: candidato?.Id);
     }
 }

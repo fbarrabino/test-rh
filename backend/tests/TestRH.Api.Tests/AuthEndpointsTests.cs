@@ -208,5 +208,77 @@ public class AuthEndpointsTests : IClassFixture<TestRHFactory>
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var usuario = await r.Content.ReadFromJsonAsync<UsuarioDto>();
         Assert.Equal(registro.Usuario, usuario);
+        Assert.NotNull(usuario!.CandidatoId);
+    }
+
+    [Fact]
+    public async Task CurrentUser_resuelve_claims_por_rol_y_anonimo()
+    {
+        var usuarioId = Guid.NewGuid();
+        var empresaId = Guid.NewGuid();
+        var reclutadorId = Guid.NewGuid();
+        var candidatoId = Guid.NewGuid();
+
+        using var scope = factory.Services.CreateScope();
+        var tokenService = scope.ServiceProvider.GetRequiredService<ITokenService>();
+        var tokenEmitido = tokenService.Emitir(new UsuarioDto(
+            usuarioId,
+            "reclutador-ficticio@example.com",
+            Roles.Reclutador,
+            "Ficticio",
+            EmpresaId: empresaId,
+            ReclutadorId: reclutadorId,
+            CandidatoId: candidatoId));
+
+        var validacion = await new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().ValidateTokenAsync(
+            tokenEmitido.Token,
+            new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+            {
+                ValidateIssuer = false,
+                ValidateAudience = false,
+                ValidateLifetime = false,
+                ValidateIssuerSigningKey = false,
+                SignatureValidator = (t, _) => new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(t),
+            });
+
+        var contexto = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(validacion.ClaimsIdentity),
+        };
+        var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = contexto };
+        var currentUser = new TestRH.Infrastructure.Auth.CurrentUser(accessor);
+
+        Assert.True(currentUser.EstaAutenticado);
+        Assert.Equal(usuarioId, currentUser.UsuarioId);
+        Assert.Equal(Roles.Reclutador, currentUser.Rol);
+        Assert.Equal(empresaId, currentUser.EmpresaId);
+        Assert.Equal(reclutadorId, currentUser.ReclutadorId);
+        Assert.Equal(candidatoId, currentUser.CandidatoId);
+
+        var anonimo = new TestRH.Infrastructure.Auth.CurrentUser(
+            new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() });
+        Assert.False(anonimo.EstaAutenticado);
+        Assert.Null(anonimo.UsuarioId);
+    }
+
+    [Fact]
+    public async Task AdminInicialSeeder_crea_administrador_desde_configuracion_y_permite_login()
+    {
+        var adminEmail = $"admin-{Guid.NewGuid():N}@example.com";
+        var seeder = new TestRH.Infrastructure.Auth.AdminInicialSeeder(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            Microsoft.Extensions.Options.Options.Create(new TestRH.Infrastructure.Auth.AdminInicialOptions
+            {
+                Email = adminEmail,
+                Password = Password,
+            }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<TestRH.Infrastructure.Auth.AdminInicialSeeder>.Instance);
+
+        await seeder.StartAsync(CancellationToken.None);
+
+        var loginResp = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(adminEmail, Password));
+        Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        var body = await loginResp.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.Equal(Roles.Administrador, body!.Usuario.Rol);
     }
 }
