@@ -77,6 +77,13 @@ El estado se guarda como texto en `Evaluacion.Estado`; `EstadoEvaluacion.DesdeNo
 
 Hoy `EnviarYCorregirAsync` hace Enviar y Corregir en el mismo pedido, así que `Completada` no queda persistido.
 
+### Unidad de trabajo y envío definitivo
+- **Unit of Work**: puerto `IUnidadDeTrabajo` (`Application/Persistencia/IUnidadDeTrabajo.cs`) con `EjecutarAsync(operacion)`. Su implementación, `UnidadDeTrabajo` (`Infrastructure/Persistence/UnidadDeTrabajo.cs`), corre dentro de la estrategia de ejecución de EF Core: abre la transacción, ejecuta la operación, guarda y confirma. Si algo lanza, deshace, limpia el seguimiento de cambios y relanza la misma excepción. Se registra como scoped.
+- **Envío definitivo**: `EvaluacionService.EnviarYCorregirAsync` ejecuta en una sola unidad de trabajo la corrección, el cierre (`Completada` → `Corregida`), los puntajes, el paso de la postulación a `Evaluada` y el registro en auditoría (`IAuditoriaRegistro`, acción `EvaluacionEnviadaYCorregida`, detalle sin datos personales). El repositorio ya no abre transacciones: `RegistrarCorreccionAsync` solo deja los cambios pendientes.
+- **Si falla** (motor, ítem sin responder, auditoría u otro error): no se confirma nada, la evaluación sigue `EnCurso` sin puntajes y el candidato puede modificar respuestas y reintentar. Los errores de negocio responden 400; los inesperados se propagan después del rollback.
+- **Reenvío** de una evaluación `Corregida`: devuelve el resumen sin abrir la unidad de trabajo, sin recalcular ni volver a auditar.
+- **Límites**: los tests usan EF Core InMemory, que ignora transacciones. La atomicidad se prueba con un doble de `IUnidadDeTrabajo` que registra commit y rollback (`EnvioDefinitivoTests`) y con la implementación real sobre InMemory (`UnidadDeTrabajoTests`, `EnvioDefinitivoEndpointsTests`). **La atomicidad real se verifica contra PostgreSQL en INT-01.** La auditoría provisoria (`AuditoriaProvisoria`) escribe en el log, que no se deshace: la bitácora real (GES-06) tiene que guardar en el mismo `AppDbContext` para quedar dentro de la transacción. No hay estrategia de reintentos configurada; si se activa (`EnableRetryOnFailure`), la operación debe poder repetirse desde cero.
+
 ### Contratos citados en el código
 Los identificadores C-8, C-10 y C-12 aparecen en el código, pero su definición no está en `docs/`. Estas son las firmas reales.
 
@@ -138,7 +145,7 @@ Cobertura de `MotorCorreccion.cs` medida con `XPlat Code Coverage`: 97,6 % de l�
 - EVA-05: `ResultadoValidez` y detección de sesgo (Chain of Responsibility); `TieneMarcasValidez` sigue fijo en `false`.
 - EVA-06: contraste perfil vs. puesto y el contrato C-6 real, que hoy cubre un provisorio (`Infrastructure/IA/Provisorios.cs`).
 - Definición formal de los contratos C-8, C-10 y C-12 en `docs/arquitectura/`.
-- EVA-04: separar el envío de la corrección, si se decide; hasta entonces `Completada` no persiste.
+- EVA-04, decidido: el envío, la corrección y la auditoría son una sola operación atómica y no se separan, porque una evaluación `Completada` nunca debe persistir sin puntajes. El bloqueo por baremo con hueco, que motivaba separarlos, se resolvió devolviendo percentil nulo (EVA-02).
 
 ## Consecuencias
 - Un baremo incompleto ya no impide que el candidato envíe: el puntaje bruto se guarda y el percentil queda nulo.

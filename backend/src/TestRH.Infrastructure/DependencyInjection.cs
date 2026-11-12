@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using TestRH.Application.Auth;
+using TestRH.Application.Persistencia;
 using TestRH.Application.Psicometria;
 using TestRH.Domain.Psicometria;
 using TestRH.Infrastructure.Auth;
@@ -70,6 +71,7 @@ public static class DependencyInjection
         services.AddSingleton<ICorrectorStrategy, CorrectorPromedioDimensionStrategy>();
         services.AddSingleton<ICorrectorFactory, CorrectorFactory>();
         services.AddScoped<IPsicometriaRepositorio, PsicometriaRepositorio>();
+        services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 
         // Módulo de IA: proveedor por configuración, siempre detrás del decorador de anonimización (ADR 0007).
         services.AgregarIA(config);
