@@ -22,14 +22,14 @@ internal static class EscenarioValidez
     public static GuardarInstrumentoRequest InstrumentoConUmbrales(string codigo) =>
         new(
             Codigo: codigo,
-            Nombre: "Cuestionario Ficticio de Validez",
+            Nombre: "Cuestionario Ficticio de Estilo",
             TipoCorreccion: TiposCorreccion.SumaSimple,
             Activo: true,
             Dimensiones: [new DimensionEntradaDto("ESTILO", "Estilo ficticio", [new BaremoDto(0m, 24m, 50m, "Medio")])],
             Items: Enumerable.Range(1, 6)
                 .Select(orden => new ItemEntradaDto(
                     orden,
-                    $"Enunciado ficticio de validez {orden}.",
+                    $"Enunciado ficticio de estilo {orden}.",
                     EsDeseabilidadSocial: orden == 1,
                     [
                         new OpcionEntradaDto(1, "Nunca", 1m),

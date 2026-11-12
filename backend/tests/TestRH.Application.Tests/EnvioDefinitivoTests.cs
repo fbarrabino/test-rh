@@ -276,6 +276,27 @@ public class EnvioDefinitivoTests
         }
     }
 
+    [Fact]
+    public async Task La_validez_la_ve_el_reclutador_de_la_postulacion_y_el_administrador_pero_no_otro_reclutador()
+    {
+        repo.PrepararEvaluacionEnCurso(responderTodo: true, umbralPatron: 1m);
+        var servicio = Servicio();
+        await servicio.EnviarYCorregirAsync(repo.UsuarioCandidatoId, repo.Evaluacion.Id);
+
+        var duenio = await servicio.ObtenerValidezAsync(repo.Postulacion.ReclutadorId, esAdministrador: false, repo.Evaluacion.Id);
+        var admin = await servicio.ObtenerValidezAsync(Guid.NewGuid(), esAdministrador: true, repo.Evaluacion.Id);
+        var ajeno = await servicio.ObtenerValidezAsync(Guid.NewGuid(), esAdministrador: false, repo.Evaluacion.Id);
+        var inexistente = await servicio.ObtenerValidezAsync(repo.Postulacion.ReclutadorId, esAdministrador: false, Guid.NewGuid());
+
+        Assert.NotNull(duenio);
+        Assert.True(duenio.TieneMarcasValidez);
+        Assert.Equal(4, duenio.Resultados.Count);
+        Assert.Equal(EvaluacionService.AvisoValidez, duenio.Aviso);
+        Assert.Equal(duenio.Resultados, admin!.Resultados);
+        Assert.Null(ajeno);
+        Assert.Null(inexistente);
+    }
+
     /// <summary>Eslabón que no hereda del esqueleto y lanza al procesar: rompe la cadena entera.</summary>
     private sealed class EslabonQueRompeLaCadena : IDetectorValidez
     {

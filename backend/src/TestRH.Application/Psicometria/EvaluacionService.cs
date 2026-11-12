@@ -20,6 +20,10 @@ public sealed class EvaluacionService(
     /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
     public const string AccionEnvioDefinitivo = "EvaluacionEnviadaYCorregida";
 
+    /// <summary>Acompaña los resultados de validez: el sistema señala, decide el profesional (RF-07).</summary>
+    public const string AvisoValidez =
+        "Las marcas señalan aspectos del protocolo para revisión profesional. No son un veredicto: la decisión es del reclutador.";
+
     public const string TextoConsentimientoVigente =
         "Autorizo el tratamiento confidencial de mis respuestas con fines de evaluación laboral y tomo conocimiento de que los puntajes numéricos serán procesados de forma estrictamente anonimizada (sin nombre, documento ni correo) por un asistente de inteligencia artificial como apoyo descriptivo para el profesional reclutador.";
 
@@ -456,6 +460,35 @@ public sealed class EvaluacionService(
         {
             return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo(ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Resultados de validez de una evaluación (RF-07). Mismo aislamiento provisorio que <see cref="ListarParaReclutadorAsync"/>:
+    /// el Administrador ve todas; cualquier otro usuario, solo las de postulaciones con su <c>ReclutadorId</c>.
+    /// Devuelve null si no existe o es ajena (404). Antes del envío definitivo la lista está vacía.
+    /// </summary>
+    public async Task<ValidezEvaluacionDto?> ObtenerValidezAsync(
+        Guid usuarioId,
+        bool esAdministrador,
+        Guid evaluacionId,
+        CancellationToken ct = default)
+    {
+        var evaluacion = await repo.ObtenerEvaluacionCompletaAsync(evaluacionId, ct);
+        if (evaluacion is null) return null;
+
+        var postulacion = await repo.ObtenerPostulacionAsync(evaluacion.PostulacionId, ct);
+        if (postulacion is null) return null;
+        if (!esAdministrador && postulacion.ReclutadorId != usuarioId) return null;
+
+        var resultados = await validez.ListarAsync(evaluacion.Id, ct);
+        return new ValidezEvaluacionDto(
+            evaluacion.Id,
+            evaluacion.Estado,
+            resultados.Any(r => r.Marcado),
+            AvisoValidez,
+            resultados
+                .Select(r => new ResultadoValidezDto(r.Detector, r.Valor, r.Umbral, r.Marcado, r.Detalle))
+                .ToList());
     }
 
     // ---------- Contrato C-10: IEstadoEvaluacionLectura ----------
