@@ -21,6 +21,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     internal bool EnUnidadDeTrabajo { get; set; }
 
     // Esquema gestion
+    public DbSet<Empresa> Empresas => Set<Empresa>();
+    public DbSet<Reclutador> Reclutadores => Set<Reclutador>();
     public DbSet<Candidato> Candidatos => Set<Candidato>();
     public DbSet<Postulacion> Postulaciones => Set<Postulacion>();
     public DbSet<ConsentimientoInformado> Consentimientos => Set<ConsentimientoInformado>();
@@ -66,6 +68,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             Rol("6c1d5f0e-2a4b-4c8e-9f10-000000000002", AppRoles.Empresa),
             Rol("6c1d5f0e-2a4b-4c8e-9f10-000000000003", AppRoles.Reclutador),
             Rol("6c1d5f0e-2a4b-4c8e-9f10-000000000004", AppRoles.Candidato));
+
+        builder.Entity<Empresa>(e =>
+        {
+            e.ToTable("Empresa", Gestion);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.RazonSocial).HasMaxLength(200);
+            e.Property(x => x.Cuit).HasMaxLength(15);
+            e.HasIndex(x => x.Cuit).IsUnique();
+            e.HasIndex(x => x.UsuarioId).IsUnique();
+            e.HasOne<Usuario>().WithOne().HasForeignKey<Empresa>(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Reclutador>(e =>
+        {
+            e.ToTable("Reclutador", Gestion);
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Nombre).HasMaxLength(100);
+            e.Property(r => r.Apellido).HasMaxLength(100);
+            e.HasIndex(r => r.UsuarioId).IsUnique();
+            e.HasIndex(r => r.EmpresaId);
+            e.HasOne<Usuario>().WithOne().HasForeignKey<Reclutador>(r => r.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Empresa>().WithMany().HasForeignKey(r => r.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         builder.Entity<Candidato>(e =>
         {

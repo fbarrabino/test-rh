@@ -32,4 +32,60 @@ public class Candidato
             Apellido = apellido.Trim(),
         };
     }
+
+    public static Candidato RegistrarCompleto(
+        Guid usuarioId,
+        string nombre,
+        string apellido,
+        string? tipoDocumento = null,
+        string? numeroDocumento = null,
+        string? telefono = null)
+    {
+        var candidato = Registrar(usuarioId, nombre, apellido);
+        candidato.AsignarDocumentoYTelefono(tipoDocumento, numeroDocumento, telefono);
+        return candidato;
+    }
+
+    public void ActualizarDatos(
+        string nombre,
+        string apellido,
+        string? tipoDocumento,
+        string? numeroDocumento,
+        string? telefono)
+    {
+        if (Anonimizado)
+            throw new InvalidOperationException("No se pueden modificar los datos de un candidato anonimizado.");
+        if (string.IsNullOrWhiteSpace(nombre))
+            throw new ArgumentException("El nombre es obligatorio.", nameof(nombre));
+        if (string.IsNullOrWhiteSpace(apellido))
+            throw new ArgumentException("El apellido es obligatorio.", nameof(apellido));
+
+        Nombre = nombre.Trim();
+        Apellido = apellido.Trim();
+        AsignarDocumentoYTelefono(tipoDocumento, numeroDocumento, telefono);
+    }
+
+    public void Anonimizar(DateTime fechaAnonimizacionUtc)
+    {
+        Nombre = null;
+        Apellido = null;
+        TipoDocumento = null;
+        NumeroDocumento = null;
+        Telefono = null;
+        Anonimizado = true;
+        FechaAnonimizacion = fechaAnonimizacionUtc;
+    }
+
+    private void AsignarDocumentoYTelefono(string? tipoDocumento, string? numeroDocumento, string? telefono)
+    {
+        var tipo = string.IsNullOrWhiteSpace(tipoDocumento) ? null : tipoDocumento.Trim().ToUpperInvariant();
+        var numero = string.IsNullOrWhiteSpace(numeroDocumento) ? null : numeroDocumento.Trim();
+
+        if ((tipo is null) != (numero is null))
+            throw new ArgumentException("El tipo y el número de documento deben informarse juntos.");
+
+        TipoDocumento = tipo;
+        NumeroDocumento = numero;
+        Telefono = string.IsNullOrWhiteSpace(telefono) ? null : telefono.Trim();
+    }
 }

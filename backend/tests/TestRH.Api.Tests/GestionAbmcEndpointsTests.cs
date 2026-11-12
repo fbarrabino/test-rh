@@ -1,0 +1,190 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TestRH.Application.Auth;
+using TestRH.Application.Gestion;
+using TestRH.Domain;
+using TestRH.Domain.Gestion;
+using TestRH.Infrastructure.Persistence;
+
+namespace TestRH.Api.Tests;
+
+public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFixture<TestRHFactory>
+{
+    private static string CuitUnico()
+    {
+        var ochoDigitos = Random.Shared.Next(10_000_000, 99_999_999).ToString();
+        return Empresa.FormatearConDigitoVerificador("30", ochoDigitos);
+    }
+
+    [Fact]
+    public async Task Empresas_crud_baja_logica_y_validacion_cuit_y_duplicados()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+
+        // 1. CUIT con digito verificador invalido -> 400
+        var respCuitInvalido = await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            RazonSocial: "Empresa Invalida S.A.",
+            Cuit: "30-71234567-0"));
+        Assert.Equal(HttpStatusCode.BadRequest, respCuitInvalido.StatusCode);
+
+        // 2. Crear empresa con CUIT valido -> 201
+        var cuitValido = CuitUnico();
+        var respCrear = await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            RazonSocial: "Acme Argentina S.A.",
+            Cuit: cuitValido,
+            EmailCuenta: $"rrhh-{Guid.NewGuid():N}@acme.com.ar",
+            PasswordCuenta: "ClaveEmpresa123"));
+        Assert.Equal(HttpStatusCode.Created, respCrear.StatusCode);
+        var creada = await respCrear.Content.ReadFromJsonAsync<EmpresaDto>();
+        Assert.NotNull(creada);
+        Assert.Equal(cuitValido, creada!.Cuit);
+        Assert.True(creada.Activa);
+
+        // 3. CUIT duplicado -> 400
+        var respDuplicada = await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            RazonSocial: "Otra Empresa S.A.",
+            Cuit: cuitValido));
+        Assert.Equal(HttpStatusCode.BadRequest, respDuplicada.StatusCode);
+
+        // 4. Actualizar empresa
+        var respActualizar = await admin.PutAsJsonAsync($"/api/empresas/{creada.Id}", new GuardarEmpresaRequest(
+            RazonSocial: "Acme Argentina S.A.U.",
+            Cuit: cuitValido));
+        Assert.Equal(HttpStatusCode.OK, respActualizar.StatusCode);
+        var actualizada = await respActualizar.Content.ReadFromJsonAsync<EmpresaDto>();
+        Assert.Equal("Acme Argentina S.A.U.", actualizada!.RazonSocial);
+
+        // 5. Baja logica -> no se elimina de la BD, no aparece en listado por defecto (incluirInactivas = false)
+        var respBaja = await admin.PatchAsJsonAsync($"/api/empresas/{creada.Id}/estado", new CambiarEstadoEmpresaRequest(false));
+        Assert.Equal(HttpStatusCode.OK, respBaja.StatusCode);
+        var inactiva = await respBaja.Content.ReadFromJsonAsync<EmpresaDto>();
+        Assert.False(inactiva!.Activa);
+
+        var activas = await admin.GetFromJsonAsync<PaginadoDto<EmpresaDto>>("/api/empresas?pageSize=100&incluirInactivas=false");
+        Assert.NotNull(activas);
+        Assert.DoesNotContain(activas!.Items, e => e.Id == creada.Id);
+
+        var todas = await admin.GetFromJsonAsync<PaginadoDto<EmpresaDto>>("/api/empresas?pageSize=100&incluirInactivas=true");
+        Assert.NotNull(todas);
+        Assert.Contains(todas!.Items, e => e.Id == creada.Id && !e.Activa);
+    }
+
+    [Fact]
+    public async Task Reclutadores_aislamiento_entre_empresas_404_y_baja_logica_bloquea_login()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+
+        var cuitA = CuitUnico();
+        var cuitB = CuitUnico();
+
+        var empA = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa A S.A.", cuitA))).Content.ReadFromJsonAsync<EmpresaDto>();
+        var empB = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa B S.A.", cuitB))).Content.ReadFromJsonAsync<EmpresaDto>();
+
+        var emailRecA = $"lucia-{Guid.NewGuid():N}@empa.com";
+        var emailRecB = $"marcos-{Guid.NewGuid():N}@empb.com";
+
+        var recA = await (await admin.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            empA!.Id, "Lucia", "Mendez", emailRecA, "ClaveSegura123"))).Content.ReadFromJsonAsync<ReclutadorDto>();
+        var recB = await (await admin.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            empB!.Id, "Marcos", "Paz", emailRecB, "ClaveSegura123"))).Content.ReadFromJsonAsync<ReclutadorDto>();
+
+        Assert.NotNull(recA);
+        Assert.NotNull(recB);
+
+        // Cliente rol Empresa A (con claim empresa_id de Empresa A)
+        using var clienteEmpresaA = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Empresa, empresaId: empA.Id);
+
+        // Empresa A lista reclutadores -> solo ve los de Empresa A
+        var listaVisiblesA = await clienteEmpresaA.GetFromJsonAsync<PaginadoDto<ReclutadorDto>>("/api/reclutadores");
+        Assert.Single(listaVisiblesA!.Items);
+        Assert.Equal(recA!.Id, listaVisiblesA.Items[0].Id);
+
+        // Empresa A intenta acceder o modificar Reclutador B -> 404 Not Found
+        var getRecB = await clienteEmpresaA.GetAsync($"/api/reclutadores/{recB!.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, getRecB.StatusCode);
+
+        var putRecB = await clienteEmpresaA.PutAsJsonAsync($"/api/reclutadores/{recB.Id}", new EditarReclutadorRequest(
+            "Intruso", "Intruso"));
+        Assert.Equal(HttpStatusCode.NotFound, putRecB.StatusCode);
+
+        // Baja logica del reclutador A impide iniciar sesion
+        var respBajaRecA = await admin.PatchAsJsonAsync($"/api/reclutadores/{recA.Id}/estado", new CambiarEstadoReclutadorRequest(false));
+        Assert.Equal(HttpStatusCode.OK, respBajaRecA.StatusCode);
+
+        using var anon = factory.CreateClient();
+        var respLogin = await anon.PostAsJsonAsync("/api/auth/login", new LoginRequest(emailRecA, "ClaveSegura123"));
+        Assert.Equal(HttpStatusCode.Unauthorized, respLogin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Candidatos_alta_paginado_auditoria_y_vinculacion_por_documento_sin_filtrar_otras_empresas()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+
+        var cuitA = CuitUnico();
+        var cuitB = CuitUnico();
+        var empA = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Consultora A S.A.", cuitA))).Content.ReadFromJsonAsync<EmpresaDto>();
+        var empB = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Consultora B S.A.", cuitB))).Content.ReadFromJsonAsync<EmpresaDto>();
+
+        var recA = await (await admin.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            empA!.Id, "Sofia", "Ruiz", $"sofia-{Guid.NewGuid():N}@consa.com", "ClaveSegura123"))).Content.ReadFromJsonAsync<ReclutadorDto>();
+        var recB = await (await admin.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            empB!.Id, "Diego", "Torres", $"diego-{Guid.NewGuid():N}@consb.com", "ClaveSegura123"))).Content.ReadFromJsonAsync<ReclutadorDto>();
+
+        using var clienteRecA = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Reclutador, empresaId: empA.Id, reclutadorId: recA!.Id);
+        using var clienteRecB = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Reclutador, empresaId: empB.Id, reclutadorId: recB!.Id);
+
+        var dniUnico = Random.Shared.Next(20_000_000, 49_999_999).ToString();
+
+        // Alta de candidato con documento en Empresa A
+        var respCrear = await clienteRecA.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest(
+            Nombre: "Valeria",
+            Apellido: "Sosa",
+            Email: $"valeria-{Guid.NewGuid():N}@correo.com",
+            Password: "ClaveCandidata123",
+            TipoDocumento: "DNI",
+            NumeroDocumento: dniUnico,
+            Telefono: "11-3333-4444"));
+        Assert.Equal(HttpStatusCode.Created, respCrear.StatusCode);
+        var creado = await respCrear.Content.ReadFromJsonAsync<CandidatoDto>();
+        Assert.NotNull(creado);
+        Assert.Equal(dniUnico, creado!.NumeroDocumento);
+
+        // Reclutador B antes de vincular al candidato NO puede verlo (404 Not Found)
+        var getAntesVincular = await clienteRecB.GetAsync($"/api/candidatos/{creado.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, getAntesVincular.StatusCode);
+
+        // Reclutador B da de alta con el mismo documento -> D-06 vincula al candidato existente a su proceso sin revelar procesos de Empresa A
+        var respVincular = await clienteRecB.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest(
+            Nombre: "Valeria",
+            Apellido: "Sosa",
+            Email: $"otro-{Guid.NewGuid():N}@correo.com",
+            Password: null,
+            TipoDocumento: "DNI",
+            NumeroDocumento: dniUnico,
+            Telefono: null));
+        Assert.Equal(HttpStatusCode.Created, respVincular.StatusCode);
+        var vinculado = await respVincular.Content.ReadFromJsonAsync<CandidatoDto>();
+        Assert.Equal(creado.Id, vinculado!.Id);
+
+        // Listado paginado para la vista de Gestion (/api/candidatos?page=1&pageSize=10)
+        var pagina = await clienteRecA.GetFromJsonAsync<PaginadoDto<CandidatoDto>>("/api/candidatos?page=1&pageSize=10");
+        Assert.NotNull(pagina);
+        Assert.Contains(pagina!.Items, c => c.Id == creado.Id);
+
+        // Verificar que la bitacora de auditoria registro la creacion y vinculacion del candidato sin PII
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var bitacora = await db.BitacorasAuditoria.ToListAsync();
+        Assert.Contains(bitacora, b => b.Entidad == "Candidato" && b.EntidadId == creado.Id);
+    }
+}

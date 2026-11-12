@@ -9,6 +9,9 @@ public interface IIdentidadService
     /// <summary>Crea el usuario con rol Reclutador y registra su nombre en la identidad.</summary>
     Task<ResultadoCreacion> RegistrarReclutadorAsync(string email, string password, string nombre, string apellido, CancellationToken ct);
 
+    /// <summary>Crea una cuenta de acceso con el rol indicado (usado en altas de Gestión: Empresa, Reclutador, Candidato).</summary>
+    Task<ResultadoCreacion> CrearCuentaConRolAsync(string email, string password, string rol, CancellationToken ct);
+
     /// <summary>Devuelve el usuario si las credenciales son válidas; null si no (o si la cuenta está bloqueada).</summary>
     Task<UsuarioDto?> ValidarCredencialesAsync(string email, string password, CancellationToken ct);
 

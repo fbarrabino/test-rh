@@ -1,0 +1,31 @@
+using TestRH.Domain.Gestion;
+
+namespace TestRH.Application.Gestion;
+
+public interface IGestionRepositorio
+{
+    // Empresas
+    Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, CancellationToken ct = default);
+    Task<Empresa?> ObtenerEmpresaAsync(Guid id, CancellationToken ct = default);
+    Task<bool> ExisteCuitEmpresaAsync(string cuitNormalizado, Guid? excluirId = null, CancellationToken ct = default);
+    Task AgregarEmpresaAsync(Empresa empresa, CancellationToken ct = default);
+
+    // Reclutadores
+    Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, CancellationToken ct = default);
+    Task<Reclutador?> ObtenerReclutadorAsync(Guid id, CancellationToken ct = default);
+    Task<Reclutador?> ObtenerReclutadorPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
+    Task<ReclutadorDto?> ObtenerReclutadorDtoAsync(Guid id, CancellationToken ct = default);
+    Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default);
+
+    // Candidatos
+    Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, CancellationToken ct = default);
+    Task<Candidato?> ObtenerCandidatoAsync(Guid id, CancellationToken ct = default);
+    Task<Candidato?> ObtenerCandidatoPorDocumentoAsync(string tipoDocumento, string numeroDocumento, CancellationToken ct = default);
+    Task<bool> ExisteDocumentoCandidatoAsync(string tipoDocumento, string numeroDocumento, Guid? excluirId = null, CancellationToken ct = default);
+    Task<CandidatoDto?> ObtenerCandidatoDtoAsync(Guid id, CancellationToken ct = default);
+    Task<bool> CandidatoTienePostulacionEnEmpresaAsync(Guid candidatoId, Guid empresaId, Guid? reclutadorIdActual, CancellationToken ct = default);
+    Task AgregarCandidatoAsync(Candidato candidato, CancellationToken ct = default);
+    Task AsegurarVinculoCandidatoEmpresaAsync(Guid candidatoId, Guid reclutadorId, Guid? puestoId, DateTime fechaUtc, CancellationToken ct = default);
+
+    Task GuardarCambiosAsync(CancellationToken ct = default);
+}

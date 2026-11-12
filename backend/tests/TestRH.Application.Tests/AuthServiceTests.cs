@@ -110,6 +110,9 @@ public class AuthServiceTests
         public Task<ResultadoCreacion> RegistrarReclutadorAsync(string email, string password, string nombre, string apellido, CancellationToken ct) =>
             Crear(email, nombre, apellido, Roles.Reclutador);
 
+        public Task<ResultadoCreacion> CrearCuentaConRolAsync(string email, string password, string rol, CancellationToken ct) =>
+            Crear(email, "", "", rol);
+
         private Task<ResultadoCreacion> Crear(string email, string nombre, string apellido, string rol)
         {
             Registros++;

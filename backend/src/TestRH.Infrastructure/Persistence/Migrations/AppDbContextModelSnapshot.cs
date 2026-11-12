@@ -299,6 +299,42 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("ConsentimientoInformado", "gestion");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Gestion.Empresa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Cuit")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<DateTime>("FechaAlta")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RazonSocial")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Cuit")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("Empresa", "gestion");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Gestion.Postulacion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -330,6 +366,41 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Postulacion", "gestion");
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.Reclutador", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Apellido")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("Reclutador", "gestion");
                 });
 
             modelBuilder.Entity("TestRH.Domain.IA.InformeIA", b =>
@@ -1202,6 +1273,29 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.HasOne("TestRH.Infrastructure.Identity.Usuario", null)
                         .WithOne()
                         .HasForeignKey("TestRH.Domain.Gestion.Candidato", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.Empresa", b =>
+                {
+                    b.HasOne("TestRH.Infrastructure.Identity.Usuario", null)
+                        .WithOne()
+                        .HasForeignKey("TestRH.Domain.Gestion.Empresa", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.Reclutador", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestRH.Infrastructure.Identity.Usuario", null)
+                        .WithOne()
+                        .HasForeignKey("TestRH.Domain.Gestion.Reclutador", "UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
