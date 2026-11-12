@@ -72,6 +72,32 @@ public sealed record EditarCandidatoRequest(
     string? NumeroDocumento = null,
     string? Telefono = null);
 
+public sealed record PuestoDto(
+    Guid Id,
+    Guid EmpresaId,
+    string EmpresaRazonSocial,
+    string Titulo,
+    string Descripcion,
+    bool Activo,
+    int DimensionesPerfil);
+
+public sealed record PuestoDimensionDto(
+    string InstrumentoCodigo,
+    string DimensionCodigo,
+    decimal ValorMin,
+    decimal ValorMax);
+
+public sealed record CrearPuestoRequest(
+    Guid? EmpresaId,
+    string Titulo,
+    string Descripcion);
+
+public sealed record EditarPuestoRequest(
+    string Titulo,
+    string Descripcion);
+
+public sealed record CambiarEstadoPuestoRequest(bool Activo);
+
 public sealed record ResultadoGestion<T>(
     T? Valor,
     IReadOnlyDictionary<string, string[]> Errores,

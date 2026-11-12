@@ -23,6 +23,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     // Esquema gestion
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<Reclutador> Reclutadores => Set<Reclutador>();
+    public DbSet<Puesto> Puestos => Set<Puesto>();
+    public DbSet<PuestoDimension> PuestosDimensiones => Set<PuestoDimension>();
     public DbSet<Candidato> Candidatos => Set<Candidato>();
     public DbSet<Postulacion> Postulaciones => Set<Postulacion>();
     public DbSet<ConsentimientoInformado> Consentimientos => Set<ConsentimientoInformado>();
@@ -90,6 +92,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(r => r.EmpresaId);
             e.HasOne<Usuario>().WithOne().HasForeignKey<Reclutador>(r => r.UsuarioId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Empresa>().WithMany().HasForeignKey(r => r.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Puesto>(e =>
+        {
+            e.ToTable("Puesto", Gestion);
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Titulo).HasMaxLength(200);
+            e.Property(p => p.Descripcion).HasMaxLength(2000);
+            e.HasIndex(p => p.EmpresaId);
+            e.HasOne<Empresa>().WithMany().HasForeignKey(p => p.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasMany(p => p.Dimensiones)
+                .WithOne()
+                .HasForeignKey(d => d.PuestoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(p => p.Dimensiones).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<PuestoDimension>(e =>
+        {
+            // ADR 0002: se vincula por código (sin FK a psicometria.Dimension) para sobrevivir a nuevas versiones del instrumento.
+            e.ToTable("PuestoDimension", Gestion);
+            e.HasKey(d => new { d.PuestoId, d.InstrumentoCodigo, d.DimensionCodigo });
+            e.Property(d => d.InstrumentoCodigo).HasMaxLength(40);
+            e.Property(d => d.DimensionCodigo).HasMaxLength(40);
+            e.Property(d => d.ValorMin).HasPrecision(10, 2);
+            e.Property(d => d.ValorMax).HasPrecision(10, 2);
         });
 
         builder.Entity<Candidato>(e =>

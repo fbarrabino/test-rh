@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using TestRH.Application.Auditoria;
 using TestRH.Application.Auth;
 using TestRH.Application.Gestion;
+using TestRH.Application.IA;
 using TestRH.Application.Persistencia;
 using TestRH.Application.Psicometria;
 using TestRH.Domain.Psicometria;
@@ -83,6 +84,8 @@ public static class DependencyInjection
         services.AddScoped<IAuditoriaRegistro>(sp => sp.GetRequiredService<AuditoriaService>());
         services.AddScoped<IGestionRepositorio, GestionRepositorio>();
         services.AddScoped<GestionService>();
+        services.AddScoped<IPerfilRequeridoLectura>(sp => sp.GetRequiredService<GestionService>());
+        services.AddScoped<IPostulacionLectura>(sp => sp.GetRequiredService<GestionService>());
 
         // Cadena de detectores de validez (Chain of Responsibility, RF-07): el orden de registro es el orden de la cadena.
         // Transitorios porque cada eslabón guarda su siguiente. Un detector nuevo es una clase y una línea más.

@@ -1,3 +1,4 @@
+using TestRH.Application.IA;
 using TestRH.Domain.Gestion;
 
 namespace TestRH.Application.Gestion;
@@ -16,6 +17,18 @@ public interface IGestionRepositorio
     Task<Reclutador?> ObtenerReclutadorPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
     Task<ReclutadorDto?> ObtenerReclutadorDtoAsync(Guid id, CancellationToken ct = default);
     Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default);
+
+    // Puestos y Perfil Requerido (GES-03)
+    Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, CancellationToken ct = default);
+    Task<Puesto?> ObtenerPuestoConPerfilAsync(Guid id, CancellationToken ct = default);
+    Task<PuestoDto?> ObtenerPuestoDtoAsync(Guid id, CancellationToken ct = default);
+    Task<bool> PuestoTienePostulacionesAsync(Guid puestoId, CancellationToken ct = default);
+    Task AgregarPuestoAsync(Puesto puesto, CancellationToken ct = default);
+    Task EliminarPuestoAsync(Puesto puesto, CancellationToken ct = default);
+    Task ReemplazarPerfilPuestoAsync(Puesto puesto, IReadOnlyList<(string InstrumentoCodigo, string DimensionCodigo, decimal ValorMin, decimal ValorMax)> nuevasDimensiones, CancellationToken ct = default);
+    Task<IReadOnlyList<PuestoDimensionDto>> ObtenerPerfilPuestoAsync(Guid puestoId, CancellationToken ct = default);
+    Task<PostulacionLecturaDto?> ObtenerPostulacionLecturaAsync(Guid postulacionId, CancellationToken ct = default);
+    Task<PuestoLecturaDto?> ObtenerPuestoLecturaAsync(Guid puestoId, CancellationToken ct = default);
 
     // Candidatos
     Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, CancellationToken ct = default);

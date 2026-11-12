@@ -368,6 +368,61 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("Postulacion", "gestion");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Gestion.Puesto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId");
+
+                    b.ToTable("Puesto", "gestion");
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.PuestoDimension", b =>
+                {
+                    b.Property<Guid>("PuestoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InstrumentoCodigo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("DimensionCodigo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<decimal>("ValorMax")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal>("ValorMin")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.HasKey("PuestoId", "InstrumentoCodigo", "DimensionCodigo");
+
+                    b.ToTable("PuestoDimension", "gestion");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Gestion.Reclutador", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1285,6 +1340,24 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Gestion.Puesto", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.PuestoDimension", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Puesto", null)
+                        .WithMany("Dimensiones")
+                        .HasForeignKey("PuestoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TestRH.Domain.Gestion.Reclutador", b =>
                 {
                     b.HasOne("TestRH.Domain.Gestion.Empresa", null)
@@ -1435,6 +1508,11 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .HasForeignKey("InstrumentoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.Puesto", b =>
+                {
+                    b.Navigation("Dimensiones");
                 });
 
             modelBuilder.Entity("TestRH.Domain.Psicometria.Bateria", b =>

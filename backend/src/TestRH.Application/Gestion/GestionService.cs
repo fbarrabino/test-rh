@@ -1,6 +1,8 @@
 using TestRH.Application.Auditoria;
 using TestRH.Application.Auth;
+using TestRH.Application.IA;
 using TestRH.Application.Persistencia;
+using TestRH.Application.Psicometria;
 using TestRH.Domain;
 using TestRH.Domain.Auditoria;
 using TestRH.Domain.Gestion;
@@ -8,15 +10,17 @@ using TestRH.Domain.Gestion;
 namespace TestRH.Application.Gestion;
 
 /// <summary>
-/// Servicios de aplicación para ABMC de empresas, reclutadores y candidatos con aislamiento entre empresas (GES-02, RF-02, RNF-01).
+/// Servicios de aplicación para ABMC de empresas, reclutadores, puestos, perfiles requeridos y candidatos
+/// con aislamiento entre empresas (GES-02, GES-03, RF-02, RF-06, RNF-01, C-2, C-3).
 /// </summary>
 public sealed class GestionService(
     IGestionRepositorio repo,
     IIdentidadService identidad,
     ICurrentUser currentUser,
     IAuditoriaRegistro auditoria,
+    ICatalogoInstrumentos catalogoInstrumentos,
     IUnidadDeTrabajo uow,
-    TimeProvider reloj)
+    TimeProvider reloj) : IPerfilRequeridoLectura, IPostulacionLectura
 {
     // ---------- Empresas (solo Administrador) ----------
 
@@ -182,6 +186,202 @@ public sealed class GestionService(
         return ResultadoGestion<ReclutadorDto>.Ok(dto!);
     }
 
+    // ---------- Puestos y Perfil Requerido (GES-03, C-2, C-3) ----------
+
+    public async Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(int page = 1, int pageSize = 10, bool incluirInactivos = false, CancellationToken ct = default)
+    {
+        var (p, ps) = NormalizarPaginacion(page, pageSize);
+        Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
+        if (currentUser.Rol != Roles.Administrador && filtroEmpresa is null)
+            return new PaginadoDto<PuestoDto>([], 0, p, ps);
+
+        return await repo.ListarPuestosAsync(filtroEmpresa, p, ps, incluirInactivos, ct);
+    }
+
+    public async Task<ResultadoGestion<PuestoDto>> ObtenerPuestoAsync(Guid id, CancellationToken ct = default)
+    {
+        var puesto = await repo.ObtenerPuestoConPerfilAsync(id, ct);
+        if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
+            return ResultadoGestion<PuestoDto>.RecursoNoEncontrado();
+
+        var dto = await repo.ObtenerPuestoDtoAsync(id, ct);
+        return dto is null
+            ? ResultadoGestion<PuestoDto>.RecursoNoEncontrado()
+            : ResultadoGestion<PuestoDto>.Ok(dto);
+    }
+
+    public async Task<ResultadoGestion<PuestoDto>> CrearPuestoAsync(CrearPuestoRequest req, CancellationToken ct = default)
+    {
+        var errores = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(req.Titulo)) errores["titulo"] = ["El título del puesto es obligatorio."];
+        if (string.IsNullOrWhiteSpace(req.Descripcion)) errores["descripcion"] = ["La descripción del puesto es obligatoria."];
+        if (errores.Count > 0) return ResultadoGestion<PuestoDto>.FalloMultiple(errores);
+
+        var empresaId = currentUser.Rol == Roles.Administrador ? req.EmpresaId : currentUser.EmpresaId;
+        if (empresaId is null || empresaId == Guid.Empty)
+            return ResultadoGestion<PuestoDto>.Fallo("empresaId", "La empresa es obligatoria.");
+
+        var empresa = await repo.ObtenerEmpresaAsync(empresaId.Value, ct);
+        if (empresa is null || !PuedeAccederAEmpresa(empresa.Id))
+            return ResultadoGestion<PuestoDto>.RecursoNoEncontrado();
+        if (!empresa.Activa)
+            return ResultadoGestion<PuestoDto>.Fallo("empresaId", "No se pueden publicar puestos en una empresa inactiva.");
+
+        var puesto = Puesto.Crear(empresa.Id, req.Titulo, req.Descripcion);
+        await repo.AgregarPuestoAsync(puesto, ct);
+        await repo.GuardarCambiosAsync(ct);
+
+        return ResultadoGestion<PuestoDto>.Ok(new PuestoDto(
+            puesto.Id,
+            empresa.Id,
+            empresa.RazonSocial,
+            puesto.Titulo,
+            puesto.Descripcion,
+            puesto.Activo,
+            0));
+    }
+
+    public async Task<ResultadoGestion<PuestoDto>> EditarPuestoAsync(Guid id, EditarPuestoRequest req, CancellationToken ct = default)
+    {
+        var puesto = await repo.ObtenerPuestoConPerfilAsync(id, ct);
+        if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
+            return ResultadoGestion<PuestoDto>.RecursoNoEncontrado();
+
+        var errores = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(req.Titulo)) errores["titulo"] = ["El título del puesto es obligatorio."];
+        if (string.IsNullOrWhiteSpace(req.Descripcion)) errores["descripcion"] = ["La descripción del puesto es obligatoria."];
+        if (errores.Count > 0) return ResultadoGestion<PuestoDto>.FalloMultiple(errores);
+
+        puesto.Actualizar(req.Titulo, req.Descripcion);
+        await repo.GuardarCambiosAsync(ct);
+
+        var dto = await repo.ObtenerPuestoDtoAsync(id, ct);
+        return ResultadoGestion<PuestoDto>.Ok(dto!);
+    }
+
+    public async Task<ResultadoGestion<PuestoDto>> CambiarEstadoPuestoAsync(Guid id, bool activo, CancellationToken ct = default)
+    {
+        var puesto = await repo.ObtenerPuestoConPerfilAsync(id, ct);
+        if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
+            return ResultadoGestion<PuestoDto>.RecursoNoEncontrado();
+
+        puesto.CambiarEstado(activo);
+        await repo.GuardarCambiosAsync(ct);
+
+        var dto = await repo.ObtenerPuestoDtoAsync(id, ct);
+        return ResultadoGestion<PuestoDto>.Ok(dto!);
+    }
+
+    public async Task<ResultadoGestion<bool>> EliminarPuestoAsync(Guid id, CancellationToken ct = default)
+    {
+        var puesto = await repo.ObtenerPuestoConPerfilAsync(id, ct);
+        if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
+            return ResultadoGestion<bool>.RecursoNoEncontrado();
+
+        if (await repo.PuestoTienePostulacionesAsync(id, ct))
+            return ResultadoGestion<bool>.Fallo(
+                "puestoId",
+                "El puesto tiene postulaciones asociadas; solo se permite su baja lógica (Activo = false).");
+
+        await repo.EliminarPuestoAsync(puesto, ct);
+        await repo.GuardarCambiosAsync(ct);
+
+        return ResultadoGestion<bool>.Ok(true);
+    }
+
+    public async Task<ResultadoGestion<IReadOnlyList<PuestoDimensionDto>>> ObtenerPerfilPuestoAsync(Guid puestoId, CancellationToken ct = default)
+    {
+        var puesto = await repo.ObtenerPuestoConPerfilAsync(puestoId, ct);
+        if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
+            return ResultadoGestion<IReadOnlyList<PuestoDimensionDto>>.RecursoNoEncontrado();
+
+        var perfil = await repo.ObtenerPerfilPuestoAsync(puestoId, ct);
+        return ResultadoGestion<IReadOnlyList<PuestoDimensionDto>>.Ok(perfil);
+    }
+
+    public async Task<ResultadoGestion<IReadOnlyList<PuestoDimensionDto>>> GuardarPerfilPuestoAsync(
+        Guid puestoId,
+        IReadOnlyList<PuestoDimensionDto>? dimensiones,
+        CancellationToken ct = default)
+    {
+        var puesto = await repo.ObtenerPuestoConPerfilAsync(puestoId, ct);
+        if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
+            return ResultadoGestion<IReadOnlyList<PuestoDimensionDto>>.RecursoNoEncontrado();
+
+        var lista = dimensiones ?? [];
+        var errores = new List<string>();
+        var claves = new HashSet<(string, string)>();
+        var tuplas = new List<(string InstrumentoCodigo, string DimensionCodigo, decimal ValorMin, decimal ValorMax)>();
+
+        foreach (var d in lista)
+        {
+            var instCod = d.InstrumentoCodigo?.Trim().ToUpperInvariant() ?? "";
+            var dimCod = d.DimensionCodigo?.Trim().ToUpperInvariant() ?? "";
+
+            if (string.IsNullOrWhiteSpace(instCod) || string.IsNullOrWhiteSpace(dimCod))
+            {
+                errores.Add("El código de instrumento y el código de dimensión son obligatorios.");
+                continue;
+            }
+
+            if (d.ValorMin > d.ValorMax)
+            {
+                errores.Add($"En la dimensión '{dimCod}' ({instCod}), el valor mínimo ({d.ValorMin}) supera al máximo ({d.ValorMax}).");
+                continue;
+            }
+
+            if (!claves.Add((instCod, dimCod)))
+            {
+                errores.Add($"La dimensión '{dimCod}' del instrumento '{instCod}' está repetida en el perfil.");
+                continue;
+            }
+
+            if (!await catalogoInstrumentos.ExisteDimensionVigenteAsync(instCod, dimCod, ct))
+            {
+                errores.Add($"La dimensión '{dimCod}' del instrumento '{instCod}' no existe en ningún instrumento activo del catálogo.");
+                continue;
+            }
+
+            tuplas.Add((instCod, dimCod, d.ValorMin, d.ValorMax));
+        }
+
+        if (errores.Count > 0)
+            return ResultadoGestion<IReadOnlyList<PuestoDimensionDto>>.FalloMultiple(
+                new Dictionary<string, string[]> { ["perfil"] = errores.ToArray() });
+
+        await uow.EjecutarAsync(async ctUow =>
+        {
+            await repo.ReemplazarPerfilPuestoAsync(puesto, tuplas, ctUow);
+            await auditoria.RegistrarAsync(
+                AccionesAuditoria.Modificacion,
+                nameof(Puesto),
+                puesto.Id,
+                $"Operacion=ActualizacionPerfilRequerido;Dimensiones={tuplas.Count}",
+                ctUow);
+        }, ct);
+
+        var actualizado = await repo.ObtenerPerfilPuestoAsync(puestoId, ct);
+        return ResultadoGestion<IReadOnlyList<PuestoDimensionDto>>.Ok(actualizado);
+    }
+
+    // ---------- Contrato C-3: IPerfilRequeridoLectura ----------
+
+    public async Task<IReadOnlyList<RangoDimensionRequeridoDto>> ObtenerPorPuestoAsync(Guid puestoId, CancellationToken ct = default)
+    {
+        var perfil = await repo.ObtenerPerfilPuestoAsync(puestoId, ct);
+        return perfil
+            .Select(d => new RangoDimensionRequeridoDto(d.InstrumentoCodigo, d.DimensionCodigo, d.ValorMin, d.ValorMax))
+            .ToList();
+    }
+
+    // ---------- Contrato C-2: IPostulacionLectura ----------
+
+    Task<PostulacionLecturaDto?> IPostulacionLectura.ObtenerAsync(Guid postulacionId, CancellationToken ct) =>
+        repo.ObtenerPostulacionLecturaAsync(postulacionId, ct);
+
+    Task<PuestoLecturaDto?> IPostulacionLectura.ObtenerPuestoAsync(Guid puestoId, CancellationToken ct) =>
+        repo.ObtenerPuestoLecturaAsync(puestoId, ct);
+
     // ---------- Candidatos (Administrador y Reclutador) ----------
 
     public async Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(int page = 1, int pageSize = 10, CancellationToken ct = default)
@@ -199,7 +399,7 @@ public sealed class GestionService(
         var cand = await repo.ObtenerCandidatoAsync(id, ct);
         if (cand is null) return ResultadoGestion<CandidatoDto>.RecursoNoEncontrado();
 
-        if (! await PuedeAccederACandidatoAsync(cand.Id, ct))
+        if (!await PuedeAccederACandidatoAsync(cand.Id, ct))
             return ResultadoGestion<CandidatoDto>.RecursoNoEncontrado();
 
         await auditoria.RegistrarAsync(
@@ -234,6 +434,15 @@ public sealed class GestionService(
             var emp = await repo.ObtenerEmpresaAsync(empId, ct);
             if (emp is not null && !emp.Activa)
                 return ResultadoGestion<CandidatoDto>.Fallo("empresaId", "No se pueden realizar operaciones en una empresa inactiva.");
+        }
+
+        if (req.PuestoId is { } pid && pid != Guid.Empty)
+        {
+            var puesto = await repo.ObtenerPuestoConPerfilAsync(pid, ct);
+            if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
+                return ResultadoGestion<CandidatoDto>.RecursoNoEncontrado();
+            if (!puesto.Activo)
+                return ResultadoGestion<CandidatoDto>.Fallo("puestoId", "No se pueden registrar postulaciones en un puesto inactivo.");
         }
 
         var ahora = reloj.GetUtcNow().UtcDateTime;

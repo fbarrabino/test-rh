@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TestRH.Application.Auth;
 using TestRH.Application.Gestion;
+using TestRH.Application.IA;
+using TestRH.Application.Psicometria;
 using TestRH.Domain;
 using TestRH.Domain.Gestion;
 using TestRH.Infrastructure.Persistence;
@@ -186,5 +188,114 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var bitacora = await db.BitacorasAuditoria.ToListAsync();
         Assert.Contains(bitacora, b => b.Entidad == "Candidato" && b.EntidadId == creado.Id);
+    }
+
+    [Fact]
+    public async Task Puestos_y_perfil_requerido_validacion_catalogo_versionado_auditoria_y_baja_logica()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+
+        var empA = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa Puestos A S.A.", CuitUnico()))).Content.ReadFromJsonAsync<EmpresaDto>();
+        var empB = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa Puestos B S.A.", CuitUnico()))).Content.ReadFromJsonAsync<EmpresaDto>();
+
+        using var clienteEmpA = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Empresa, empresaId: empA!.Id);
+        using var clienteEmpB = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Empresa, empresaId: empB!.Id);
+        using var clienteRecA = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Reclutador, empresaId: empA.Id);
+
+        // 1. Crear puesto en Empresa A
+        var respPuesto = await clienteEmpA.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(
+            null, "Analista de Selección", "Gestión integral de procesos de selección"));
+        Assert.Equal(HttpStatusCode.Created, respPuesto.StatusCode);
+        var puesto = await respPuesto.Content.ReadFromJsonAsync<PuestoDto>();
+        Assert.NotNull(puesto);
+        Assert.Equal(empA.Id, puesto!.EmpresaId);
+
+        // 2. Validación de perfil: ValorMin > ValorMax -> 400
+        var respMinMayorMax = await clienteEmpA.PutAsJsonAsync($"/api/puestos/{puesto.Id}/perfil", new[]
+        {
+            new PuestoDimensionDto("CPS-FICT", "TRAB_EQUIPO", 9m, 4m),
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, respMinMayorMax.StatusCode);
+
+        // 3. Validación de perfil: instrumento o dimensión inexistente en catálogo (C-8) -> 400
+        var respInexistente = await clienteEmpA.PutAsJsonAsync($"/api/puestos/{puesto.Id}/perfil", new[]
+        {
+            new PuestoDimensionDto("CPS-FICT", "DIM_INEXISTENTE", 2m, 6m),
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, respInexistente.StatusCode);
+
+        // 4. Guardar perfil válido contra el instrumento semilla CPS-FICT -> 200
+        var respPerfilOk = await clienteEmpA.PutAsJsonAsync($"/api/puestos/{puesto.Id}/perfil", new[]
+        {
+            new PuestoDimensionDto("CPS-FICT", "TRAB_EQUIPO", 5m, 8m),
+            new PuestoDimensionDto("CPS-FICT", "ORIENT_RES", 4m, 7m),
+        });
+        Assert.Equal(HttpStatusCode.OK, respPerfilOk.StatusCode);
+        var perfilGuardado = await respPerfilOk.Content.ReadFromJsonAsync<IReadOnlyList<PuestoDimensionDto>>();
+        Assert.Equal(2, perfilGuardado!.Count);
+
+        // 5. Verificar contratos C-3 (IPerfilRequeridoLectura) y C-2 (IPostulacionLectura.ObtenerPuestoAsync)
+        using (var scope = factory.Services.CreateScope())
+        {
+            var perfilLectura = scope.ServiceProvider.GetRequiredService<IPerfilRequeridoLectura>();
+            var rangos = await perfilLectura.ObtenerPorPuestoAsync(puesto.Id);
+            Assert.Equal(2, rangos.Count);
+            Assert.Contains(rangos, r => r.InstrumentoCodigo == "CPS-FICT" && r.DimensionCodigo == "TRAB_EQUIPO" && r.ValorMin == 5m && r.ValorMax == 8m);
+
+            var postulacionLectura = scope.ServiceProvider.GetRequiredService<IPostulacionLectura>();
+            var puestoLectura = await postulacionLectura.ObtenerPuestoAsync(puesto.Id);
+            Assert.NotNull(puestoLectura);
+            Assert.Equal(empA.Id, puestoLectura!.EmpresaId);
+            Assert.True(puestoLectura.Activo);
+        }
+
+        // 6. ADR 0002: al crear una nueva versión de un instrumento, el perfil vinculado por código sigue vigente sin romperse
+        var codigoInst = $"INST-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+        var v1 = await (await clienteRecA.PostAsJsonAsync("/api/instrumentos", EscenarioEvaluaciones.InstrumentoFicticio(codigoInst)))
+            .Content.ReadFromJsonAsync<InstrumentoDetalleDto>();
+        Assert.Equal(1, v1!.Version);
+
+        var respPerfilV1 = await clienteEmpA.PutAsJsonAsync($"/api/puestos/{puesto.Id}/perfil", new[]
+        {
+            new PuestoDimensionDto(codigoInst, "ORDEN", 2m, 4m),
+        });
+        Assert.Equal(HttpStatusCode.OK, respPerfilV1.StatusCode);
+
+        // Crear versión 2 del mismo código de instrumento
+        var v2 = await (await clienteRecA.PostAsJsonAsync("/api/instrumentos", EscenarioEvaluaciones.InstrumentoFicticio(codigoInst)))
+            .Content.ReadFromJsonAsync<InstrumentoDetalleDto>();
+        Assert.Equal(2, v2!.Version);
+
+        var perfilTrasV2 = await clienteEmpA.GetFromJsonAsync<IReadOnlyList<PuestoDimensionDto>>($"/api/puestos/{puesto.Id}/perfil");
+        Assert.Single(perfilTrasV2!);
+        Assert.Equal(codigoInst, perfilTrasV2![0].InstrumentoCodigo);
+
+        // 7. Aislamiento entre empresas: Empresa B recibe 404 Not Found sobre el puesto y perfil de Empresa A
+        Assert.Equal(HttpStatusCode.NotFound, (await clienteEmpB.GetAsync($"/api/puestos/{puesto.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await clienteEmpB.GetAsync($"/api/puestos/{puesto.Id}/perfil")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await clienteEmpB.PutAsJsonAsync($"/api/puestos/{puesto.Id}", new EditarPuestoRequest("Intruso", "Intruso"))).StatusCode);
+
+        // 8. Si el puesto tiene postulaciones asociadas, no permite eliminación física (400), pero sí baja lógica (Activo = false)
+        var respCand = await clienteRecA.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest(
+            "Lucia", "Gomez", $"lucia-puesto-{Guid.NewGuid():N}@correo.com", "Clave1234", "DNI",
+            Random.Shared.Next(20_000_000, 49_999_999).ToString(), null, puesto.Id));
+        Assert.Equal(HttpStatusCode.Created, respCand.StatusCode);
+
+        var respDeleteConPostulacion = await clienteEmpA.DeleteAsync($"/api/puestos/{puesto.Id}");
+        Assert.Equal(HttpStatusCode.BadRequest, respDeleteConPostulacion.StatusCode);
+
+        var respBajaLogica = await clienteEmpA.PatchAsJsonAsync($"/api/puestos/{puesto.Id}/estado", new CambiarEstadoPuestoRequest(false));
+        Assert.Equal(HttpStatusCode.OK, respBajaLogica.StatusCode);
+        var puestoInactivo = await respBajaLogica.Content.ReadFromJsonAsync<PuestoDto>();
+        Assert.False(puestoInactivo!.Activo);
+
+        // 9. Verificar auditoría de modificación de perfil requerido
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.True(await db.BitacorasAuditoria.AnyAsync(b => b.Entidad == "Puesto" && b.EntidadId == puesto.Id));
+        }
     }
 }
