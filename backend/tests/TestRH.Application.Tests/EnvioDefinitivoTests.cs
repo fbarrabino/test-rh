@@ -24,8 +24,9 @@ public class EnvioDefinitivoTests
         unidad = new UnidadDeTrabajoEspia(pasos, repo);
     }
 
-    private EvaluacionService Servicio(ICorrectorFactory? factory = null) =>
-        new(repo, factory ?? CorrectorFactory.PorDefecto(), unidad, auditoria, new RelojFijo(Ahora));
+    private EvaluacionService Servicio(ICorrectorFactory? factory = null, IEnumerable<IDetectorValidez>? detectores = null) =>
+        new(repo, factory ?? CorrectorFactory.PorDefecto(), unidad, auditoria,
+            new ServicioValidez(detectores ?? CadenaDetectoresValidez.PorDefecto(), repo), new RelojFijo(Ahora));
 
     [Fact]
     public async Task Envio_exitoso_confirma_cierre_puntajes_y_auditoria_en_una_sola_unidad()
@@ -36,7 +37,7 @@ public class EnvioDefinitivoTests
 
         Assert.True(r!.Exito);
         Assert.Equal(EstadosEvaluacion.Corregida, r.Valor!.Estado);
-        Assert.Equal(["unidad:inicio", "repo:correccion", $"auditoria:{EvaluacionService.AccionEnvioDefinitivo}", "unidad:commit"], pasos);
+        Assert.Equal(["unidad:inicio", "repo:correccion", "repo:validez", $"auditoria:{EvaluacionService.AccionEnvioDefinitivo}", "unidad:commit"], pasos);
         Assert.Equal(EstadosEvaluacion.Corregida, repo.EstadoPersistido);
         Assert.Equal(Postulacion.Evaluada, repo.EstadoPostulacionPersistido);
         Assert.Equal(4, repo.PuntajesPersistidos.Count); // 2 ítems + 1 dimensión + 1 total
@@ -84,11 +85,12 @@ public class EnvioDefinitivoTests
         var r = await Servicio().EnviarYCorregirAsync(repo.UsuarioCandidatoId, repo.Evaluacion.Id);
 
         Assert.False(r!.Exito);
-        Assert.Equal(["unidad:inicio", "repo:correccion", "auditoria:falla", "unidad:rollback"], pasos);
+        Assert.Equal(["unidad:inicio", "repo:correccion", "repo:validez", "auditoria:falla", "unidad:rollback"], pasos);
         Assert.Equal(0, unidad.Commits);
         Assert.Equal(EstadosEvaluacion.EnCurso, repo.EstadoPersistido);
         Assert.Equal(Postulacion.EnEvaluacion, repo.EstadoPostulacionPersistido);
         Assert.Empty(repo.PuntajesPersistidos);
+        Assert.Empty(repo.ValidezPersistida);
     }
 
     [Fact]
@@ -120,6 +122,63 @@ public class EnvioDefinitivoTests
         Assert.Equal(1, unidad.Commits);
         Assert.Single(auditoria.Registros);
         Assert.Equal(4, repo.PuntajesPersistidos.Count);
+        Assert.Equal(4, repo.ValidezPersistida.Count); // un resultado por detector, sin duplicar
+    }
+
+    // ---------- Validez (EVA-05, RF-07) ----------
+
+    [Fact]
+    public async Task El_envio_ejecuta_la_cadena_despues_de_corregir_y_persiste_un_resultado_por_detector()
+    {
+        repo.PrepararEvaluacionEnCurso(responderTodo: true);
+
+        var r = await Servicio().EnviarYCorregirAsync(repo.UsuarioCandidatoId, repo.Evaluacion.Id);
+
+        Assert.True(r!.Exito);
+        Assert.Equal(
+            [CodigosDetectorValidez.ConsistenciaInterna, CodigosDetectorValidez.DeseabilidadSocial, CodigosDetectorValidez.Latencia, CodigosDetectorValidez.PatronMecanico],
+            repo.ValidezPersistida.Select(v => v.Detector).Order(StringComparer.Ordinal));
+        Assert.All(repo.ValidezPersistida, v => Assert.Equal(repo.Evaluacion.Id, v.EvaluacionId));
+        Assert.All(repo.ValidezPersistida, v => Assert.False(v.Marcado)); // el instrumento no define umbrales
+        var estado = Assert.Single(await Servicio().ObtenerPorPostulacionAsync(repo.Postulacion.Id));
+        Assert.False(estado.TieneMarcasValidez);
+    }
+
+    [Fact]
+    public async Task Con_un_detector_marcado_TieneMarcasValidez_pasa_a_true_y_la_evaluacion_igual_se_corrige()
+    {
+        // Respuestas: opción 2 y luego opción 1 → alternancia de 2 ítems, mayor que el umbral ficticio 1.
+        repo.PrepararEvaluacionEnCurso(responderTodo: true, umbralPatron: 1m);
+        var servicio = Servicio();
+        var antes = Assert.Single(await servicio.ObtenerPorPostulacionAsync(repo.Postulacion.Id));
+        Assert.False(antes.TieneMarcasValidez);
+
+        var r = await servicio.EnviarYCorregirAsync(repo.UsuarioCandidatoId, repo.Evaluacion.Id);
+
+        Assert.True(r!.Exito);
+        Assert.Equal(EstadosEvaluacion.Corregida, repo.EstadoPersistido);
+        Assert.Equal(4, repo.PuntajesPersistidos.Count);
+        var patron = Assert.Single(repo.ValidezPersistida, v => v.Marcado);
+        Assert.Equal(CodigosDetectorValidez.PatronMecanico, patron.Detector);
+        Assert.Equal((2m, 1m), (patron.Valor, patron.Umbral));
+        var despues = Assert.Single(await servicio.ObtenerPorPostulacionAsync(repo.Postulacion.Id));
+        Assert.True(despues.TieneMarcasValidez);
+    }
+
+    [Fact]
+    public async Task Si_la_cadena_entera_falla_la_evaluacion_igual_se_corrige_y_se_envia()
+    {
+        repo.PrepararEvaluacionEnCurso(responderTodo: true);
+
+        var r = await Servicio(detectores: [new EslabonQueRompeLaCadena()])
+            .EnviarYCorregirAsync(repo.UsuarioCandidatoId, repo.Evaluacion.Id);
+
+        Assert.True(r!.Exito);
+        Assert.Equal(1, unidad.Commits);
+        Assert.Equal(EstadosEvaluacion.Corregida, repo.EstadoPersistido);
+        Assert.Equal(4, repo.PuntajesPersistidos.Count);
+        Assert.Empty(repo.ValidezPersistida);
+        Assert.Single(auditoria.Registros);
     }
 
     [Fact]
@@ -217,6 +276,16 @@ public class EnvioDefinitivoTests
         }
     }
 
+    /// <summary>Eslabón que no hereda del esqueleto y lanza al procesar: rompe la cadena entera.</summary>
+    private sealed class EslabonQueRompeLaCadena : IDetectorValidez
+    {
+        public string Codigo => "ROMPE_FICTICIO";
+        public IDetectorValidez? Siguiente { get; private set; }
+        public void EnlazarSiguiente(IDetectorValidez? siguiente) => Siguiente = siguiente;
+        public void Procesar(ContextoValidez contexto, ICollection<ResultadoDeteccion> resultados) =>
+            throw new InvalidOperationException("Falla ficticia de la cadena.");
+    }
+
     private sealed class FactoryQueFalla : ICorrectorFactory
     {
         public ICorrectorStrategy Resolver(string tipoCorreccion) => new EstrategiaQueFalla();
@@ -239,9 +308,10 @@ public class EnvioDefinitivoTests
     /// Repositorio en memoria. Lo que hace la operación queda pendiente; solo pasa a "persistido"
     /// cuando la unidad de trabajo confirma, igual que con la base real.
     /// </summary>
-    private sealed class RepositorioFalso(List<string> pasos) : IPsicometriaRepositorio
+    private sealed class RepositorioFalso(List<string> pasos) : IPsicometriaRepositorio, IResultadoValidezRepositorio
     {
         private readonly List<Puntaje> pendientes = [];
+        private (Guid EvaluacionId, List<ResultadoValidez> Resultados)? validezPendiente;
 
         public Guid UsuarioCandidatoId { get; } = Guid.NewGuid();
         public Candidato Candidato { get; private set; } = null!;
@@ -253,9 +323,10 @@ public class EnvioDefinitivoTests
         public string EstadoPersistido { get; private set; } = "";
         public string EstadoPostulacionPersistido { get; private set; } = "";
         public List<Puntaje> PuntajesPersistidos { get; } = [];
+        public List<ResultadoValidez> ValidezPersistida { get; } = [];
         public int Guardados { get; private set; }
 
-        public void PrepararEvaluacionEnCurso(bool responderTodo)
+        public void PrepararEvaluacionEnCurso(bool responderTodo, decimal? umbralPatron = null)
         {
             Candidato = Candidato.Registrar(UsuarioCandidatoId, "Ficticia", "Prueba");
             Postulacion = Postulacion.Crear(Bateria.PuestoGeneralId, Candidato.Id, Guid.NewGuid(), Ahora);
@@ -271,6 +342,7 @@ public class EnvioDefinitivoTests
             item2.AgregarOpcion(1, "Nunca", 1m);
             item2.AgregarOpcion(2, "Siempre", 4m);
             item2.AgregarClave(dim.Id);
+            if (umbralPatron is { } u) Instrumento.AgregarUmbral(TiposUmbralValidez.PatronLongitudMax, u);
 
             Evaluacion = Evaluacion.Asignar(Postulacion.Id, Guid.NewGuid(), [(Instrumento.Id, 1)], Ahora);
             Evaluacion.Iniciar(Ahora);
@@ -287,9 +359,38 @@ public class EnvioDefinitivoTests
             EstadoPostulacionPersistido = Postulacion.Estado;
             PuntajesPersistidos.AddRange(pendientes);
             pendientes.Clear();
+            if (validezPendiente is { } v)
+            {
+                ValidezPersistida.RemoveAll(r => r.EvaluacionId == v.EvaluacionId);
+                ValidezPersistida.AddRange(v.Resultados);
+                validezPendiente = null;
+            }
         }
 
-        public void Descartar() => pendientes.Clear();
+        public void Descartar()
+        {
+            pendientes.Clear();
+            validezPendiente = null;
+        }
+
+        public Task ReemplazarAsync(Guid evaluacionId, IReadOnlyCollection<ResultadoValidez> resultados, CancellationToken ct = default)
+        {
+            pasos.Add("repo:validez");
+            validezPendiente = (evaluacionId, resultados.ToList());
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<ResultadoValidez>> ListarPorEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<ResultadoValidez>>(ValidezPersistida.Where(r => r.EvaluacionId == evaluacionId).ToList());
+
+        public Task<IReadOnlySet<Guid>> EvaluacionesConMarcasAsync(IReadOnlyCollection<Guid> evaluacionIds, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlySet<Guid>>(ValidezPersistida
+                .Where(r => r.Marcado && evaluacionIds.Contains(r.EvaluacionId))
+                .Select(r => r.EvaluacionId)
+                .ToHashSet());
+
+        public Task<IReadOnlyList<Evaluacion>> ListarEvaluacionesPorPostulacionesAsync(IReadOnlyCollection<Guid> postulacionIds, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Evaluacion>>(postulacionIds.Contains(Evaluacion.PostulacionId) ? [Evaluacion] : []);
 
         public Task<Candidato?> ObtenerCandidatoPorUsuarioIdAsync(Guid usuarioId, CancellationToken ct = default) =>
             Task.FromResult(usuarioId == UsuarioCandidatoId ? Candidato : null);
@@ -339,7 +440,6 @@ public class EnvioDefinitivoTests
         public Task<bool> TieneConsentimientoVigenteAsync(Guid candidatoId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task RegistrarConsentimientoAsync(ConsentimientoInformado consentimiento, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<Evaluacion>> ListarEvaluacionesCompletasAsync(CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<Evaluacion>> ListarEvaluacionesPorPostulacionesAsync(IReadOnlyCollection<Guid> postulacionIds, CancellationToken ct = default) => throw new NotSupportedException();
         public Task AgregarEvaluacionAsync(Evaluacion evaluacion, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

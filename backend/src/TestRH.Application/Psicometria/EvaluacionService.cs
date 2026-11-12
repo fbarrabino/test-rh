@@ -6,13 +6,15 @@ using TestRH.Domain.Psicometria;
 namespace TestRH.Application.Psicometria;
 
 /// <summary>
-/// Flujo de asignación, rendición con retoma, consentimiento y corrección atómica (RF-04, RF-05, EVA-04, C-10).
+/// Flujo de asignación, rendición con retoma, consentimiento, corrección atómica y validez
+/// (RF-04, RF-05, RF-07, EVA-04, EVA-05, C-10).
 /// </summary>
 public sealed class EvaluacionService(
     IPsicometriaRepositorio repo,
     ICorrectorFactory correctorFactory,
     IUnidadDeTrabajo unidadDeTrabajo,
     IAuditoriaRegistro auditoria,
+    ServicioValidez validez,
     TimeProvider reloj) : IEstadoEvaluacionLectura
 {
     /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
@@ -376,9 +378,10 @@ public sealed class EvaluacionService(
     }
 
     /// <summary>
-    /// Envío definitivo idempotente: valida que no falten respuestas, ejecuta el motor determinístico (EVA-02)
-    /// y confirma cierre, puntajes, postulación y auditoría en una sola unidad de trabajo. Si algo falla,
-    /// no se confirma nada y la evaluación sigue EnCurso, así que el candidato puede reintentar.
+    /// Envío definitivo idempotente: valida que no falten respuestas, ejecuta el motor determinístico (EVA-02),
+    /// después la cadena de detectores de validez (EVA-05), y confirma cierre, puntajes, resultados de validez,
+    /// postulación y auditoría en una sola unidad de trabajo. Si algo falla, no se confirma nada y la evaluación
+    /// sigue EnCurso, así que el candidato puede reintentar. Una falla de la cadena de validez no impide el envío.
     /// </summary>
     public async Task<ResultadoOperacion<EvaluacionCandidatoResumenDto>?> EnviarYCorregirAsync(
         Guid usuarioId,
@@ -430,6 +433,13 @@ public sealed class EvaluacionService(
                 evaluacion.MarcarCompletada(ahora);
                 await repo.RegistrarCorreccionAsync(evaluacion, todosLosPuntajes, postulacion, ctUnidad);
 
+                // RF-07: solo marca para revisión profesional; nunca invalida ni cambia la corrección.
+                var instrumentosEnOrden = evaluacion.Instrumentos
+                    .OrderBy(i => i.Orden)
+                    .Select(i => mapaInst[i.InstrumentoId])
+                    .ToList();
+                await validez.EvaluarYRegistrarAsync(evaluacion, instrumentosEnOrden, ctUnidad);
+
                 // Sin datos personales: solo estado y cantidad de puntajes (C-5).
                 await auditoria.RegistrarAsync(
                     AccionEnvioDefinitivo,
@@ -453,6 +463,7 @@ public sealed class EvaluacionService(
     public async Task<IReadOnlyList<EstadoEvaluacionPostulacionDto>> ObtenerPorPostulacionAsync(Guid postulacionId, CancellationToken ct = default)
     {
         var evaluaciones = await repo.ListarEvaluacionesPorPostulacionesAsync([postulacionId], ct);
+        var conMarcas = await validez.EvaluacionesConMarcasAsync(evaluaciones.Select(e => e.Id).ToList(), ct);
         return evaluaciones
             .Select(e => new EstadoEvaluacionPostulacionDto(
                 e.Id,
@@ -462,7 +473,7 @@ public sealed class EvaluacionService(
                 e.FechaInicio,
                 e.FechaEnvio,
                 e.FechaCorreccion,
-                TieneMarcasValidez: false))
+                TieneMarcasValidez: conMarcas.Contains(e.Id)))
             .ToList();
     }
 

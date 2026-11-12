@@ -56,3 +56,18 @@ public interface IPsicometriaRepositorio
 
     Task GuardarCambiosAsync(CancellationToken ct = default);
 }
+
+/// <summary>Repositorio de resultados de validez (RF-07). La atomicidad la da IUnidadDeTrabajo.</summary>
+public interface IResultadoValidezRepositorio
+{
+    /// <summary>
+    /// Deja pendientes los resultados de la evaluación y quita los que hubiera antes, así nunca se duplican.
+    /// Debe llamarse dentro de IUnidadDeTrabajo.
+    /// </summary>
+    Task ReemplazarAsync(Guid evaluacionId, IReadOnlyCollection<ResultadoValidez> resultados, CancellationToken ct = default);
+
+    Task<IReadOnlyList<ResultadoValidez>> ListarPorEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default);
+
+    /// <summary>Ids de las evaluaciones indicadas que tienen al menos un resultado marcado.</summary>
+    Task<IReadOnlySet<Guid>> EvaluacionesConMarcasAsync(IReadOnlyCollection<Guid> evaluacionIds, CancellationToken ct = default);
+}
