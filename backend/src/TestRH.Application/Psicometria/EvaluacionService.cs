@@ -21,7 +21,8 @@ public sealed class EvaluacionService(
     TimeProvider reloj,
     IConsentimientoVerificador? consentimientoVerificador = null,
     ICurrentUser? currentUser = null,
-    IPostulacionLectura? postulacionLectura = null) : IEstadoEvaluacionLectura
+    IPostulacionLectura? postulacionLectura = null,
+    ServicioPerfil? servicioPerfil = null) : IEstadoEvaluacionLectura
 {
     /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
     public const string AccionEnvioDefinitivo = "EvaluacionEnviadaYCorregida";
@@ -596,6 +597,21 @@ public sealed class EvaluacionService(
             resultados
                 .Select(r => new ResultadoValidezDto(r.Detector, r.Valor, r.Umbral, r.Marcado, r.Detalle))
                 .ToList());
+    }
+
+    /// <summary>
+    /// Contraste perfil vs. requerido (RF-06, C-6 REST). Null si no existe o es ajena (404); Conflicto si aún no está corregida.
+    /// </summary>
+    public async Task<(PerfilEvaluacionDto? Perfil, bool NoCorregida)> ObtenerPerfilAsync(
+        Guid usuarioId, bool esAdministrador, Guid evaluacionId, CancellationToken ct = default)
+    {
+        var evaluacion = await repo.ObtenerEvaluacionCompletaAsync(evaluacionId, ct);
+        if (evaluacion is null || servicioPerfil is null) return (null, false);
+        var postulacion = await repo.ObtenerPostulacionAsync(evaluacion.PostulacionId, ct);
+        if (postulacion is null) return (null, false);
+        if (!await PuedeAccederReclutadorAsync(evaluacion, postulacion, usuarioId, esAdministrador, ct)) return (null, false);
+        if (evaluacion.Estado != EstadosEvaluacion.Corregida) return (null, true);
+        return (await servicioPerfil.CalcularAsync(evaluacionId, ct), false);
     }
 
     // ---------- Contrato C-10: IEstadoEvaluacionLectura ----------
