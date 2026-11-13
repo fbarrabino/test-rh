@@ -27,7 +27,7 @@ Tiempo por integrante: Facundo ≈ 5:00 + demo M1 · Franco ≈ 4:30 + demo M2 �
 | 20 casos manuales del motor | 0 / 20 discrepancias | [motor.md](../validacion/motor.md) |
 | Informe con IA (meta < 30 s) | 20/20 corridas; prom. 210 ms, p95 287 ms, máx. 375 ms con Fake y latencia simulada 50–300 ms | [rendimiento-ia.md](../calidad/rendimiento-ia.md) |
 | Consultas habituales (meta < 2 s) | 7 listados × 20 corridas; **máx. 49,5 ms**, p95 ≤ 26,7 ms | `RendimientoConsultasTests` (abajo) |
-| Suite automatizada | 264 Application + 155 API + 117 frontend, en verde | [acta de cierre](../validacion/acta-cierre-escenario-ficticio.md) |
+| Suite automatizada | 276 Application + 181 API (1 omitida: Gemini real) en verde, 0 errores de build (13/11/2026); frontend 117 según el [acta de cierre](../validacion/acta-cierre-escenario-ficticio.md) |
 
 Tiempo de consultas (EF Core InMemory, máquina de desarrollo, 20 corridas tras un calentamiento descartado), reproducible con
 `dotnet test tests/TestRH.Api.Tests --filter "FullyQualifiedName~RendimientoConsultasTests" --logger "console;verbosity=detailed"`:
