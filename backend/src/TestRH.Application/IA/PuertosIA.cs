@@ -12,6 +12,26 @@ public sealed record PerfilCalculadoIA(
     IReadOnlyList<DimensionAnonimaIA> Dimensiones,
     IReadOnlyList<MarcaValidezIA> MarcasValidez);
 
+/// <summary>
+/// Variante de C-6 para el reporte devolutivo (RF-11): solo lo que describe a la persona. Por construcción no tiene
+/// rango requerido, estado de contraste, marcas de validez ni ningún dato del puesto o de la empresa.
+/// </summary>
+public sealed record EntradaReporteIA(IReadOnlyList<DimensionReporteIA> Dimensiones)
+{
+    /// <summary>Lista blanca: copia de cada dimensión solo código, nombre, valor bruto, percentil y descriptor.</summary>
+    public static EntradaReporteIA DesdePerfil(PerfilCalculadoIA perfil) =>
+        new(perfil.Dimensiones.Select(d => new DimensionReporteIA(d.Codigo, d.Nombre, d.ValorBruto, d.Percentil, d.Descriptor)).ToList());
+
+    /// <summary>Solicitud para el decorador de anonimización: la misma lista blanca, sin rango, estado ni marcas.</summary>
+    public SolicitudAnonimaIA ASolicitud(string instrucciones) => new(
+        TipoSalidaIA.ReporteDevolutivo,
+        instrucciones,
+        Dimensiones.Select(d => new DimensionAnonimaIA(d.Codigo, d.Nombre, d.ValorBruto, d.Percentil, d.Descriptor)).ToList(),
+        []);
+}
+
+public sealed record DimensionReporteIA(string Codigo, string Nombre, decimal ValorBruto, decimal? Percentil, string? Descriptor);
+
 /// <summary>Contrato C-2 (proveedor: GES-03 y GES-04). Solo ids y estado, sin datos de identidad.</summary>
 public interface IPostulacionLectura
 {
@@ -36,6 +56,30 @@ public sealed record InformeIAGuardado(
     int DuracionMs,
     DateTime FechaGeneracion);
 
+/// <summary>Contrato C-1 (proveedor: GES-01): candidato que corresponde al usuario autenticado; null si no es candidato.</summary>
+public interface ICandidatoDelUsuarioLectura
+{
+    Task<Guid?> ObtenerCandidatoIdAsync(Guid usuarioId, CancellationToken ct = default);
+}
+
+/// <summary>Persistencia del reporte devolutivo (ReporteDevolutivo): guarda cada generación; vale la más reciente.</summary>
+public interface IReporteDevolutivoRepositorio
+{
+    Task<ReporteDevolutivoGuardado?> ObtenerAsync(Guid evaluacionId, CancellationToken ct = default);
+    Task GuardarAsync(ReporteDevolutivoGuardado reporte, CancellationToken ct = default);
+
+    /// <summary>Marca como revisado el reporte más reciente y devuelve su id; null si no hay ninguno.</summary>
+    Task<Guid?> MarcarRevisadoAsync(Guid evaluacionId, CancellationToken ct = default);
+}
+
+/// <summary>Id: el de la fila, el que queda en la auditoría de la revisión y de cada consulta del candidato.</summary>
+public sealed record ReporteDevolutivoGuardado(
+    Guid Id,
+    Guid EvaluacionId,
+    ContenidoReporteIA Contenido,
+    DateTime FechaGeneracion,
+    bool RevisadoPorProfesional);
+
 /// <summary>Registro de cada llamada al proveedor (SolicitudIA): solo metadatos, nunca el contenido.</summary>
 public interface IRegistroSolicitudesIA
 {
@@ -45,11 +89,12 @@ public interface IRegistroSolicitudesIA
     /// </summary>
     Task RegistrarAsync(SolicitudIARegistro solicitud, CancellationToken ct = default);
 
-    /// <summary>Resultado de la solicitud más reciente de la evaluación, o null si nunca se pidió.</summary>
-    Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, CancellationToken ct = default);
+    /// <summary>Resultado de la solicitud más reciente de ese tipo para la evaluación, o null si nunca se pidió.</summary>
+    Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, TipoSalidaIA tipo, CancellationToken ct = default);
 }
 
-public sealed record SolicitudIARegistro(Guid Id, Guid EvaluacionId, DateTime FechaHora, string Resultado, string ModeloVersion, int DuracionMs);
+public sealed record SolicitudIARegistro(
+    Guid Id, Guid EvaluacionId, TipoSalidaIA Tipo, DateTime FechaHora, string Resultado, string ModeloVersion, int DuracionMs);
 
 /// <summary>Lectura de SolicitudIA para el Administrador (IA-05): una página filtrada y los totales del mismo filtro.</summary>
 public interface ISolicitudesIALectura

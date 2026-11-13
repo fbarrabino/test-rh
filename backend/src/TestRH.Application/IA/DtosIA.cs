@@ -2,6 +2,7 @@ namespace TestRH.Application.IA;
 
 // ---------- Contrato C-7: REST de IA hacia el frontend (docs/arquitectura/contratos-ia.md) ----------
 
+/// <summary>Estados del informe y del reporte devolutivo para el Administrador. El candidato no ve estados: sin reporte revisado recibe 404.</summary>
 public static class EstadosInformeIA
 {
     public const string Generado = "Generado";
@@ -26,9 +27,39 @@ public sealed record ContenidoInformeIA(
 
 public sealed record DimensionInformeIA(string Codigo, string Nombre, string Descripcion);
 
-public enum ResultadoPedidoIA { Ok, NoEncontrada, NoCorregida, NoDisponible }
+/// <summary>Reporte devolutivo (RF-11): autoconocimiento, sin datos del puesto ni del resultado del proceso.</summary>
+public sealed record ContenidoReporteIA(
+    IReadOnlyList<string> Fortalezas,
+    string EstiloDeTrabajo,
+    IReadOnlyList<string> RolesAfines);
+
+/// <summary>Lo que ve el Administrador para revisar el reporte antes de entregarlo (D-07, D-16).</summary>
+public sealed record ReporteRevisionDto(
+    Guid EvaluacionId,
+    string Estado,
+    ContenidoReporteIA? Contenido,
+    bool RevisadoPorProfesional,
+    DateTime? FechaGeneracion);
+
+/// <summary>
+/// Lo que ve el candidato: solo existe si el reporte más reciente ya fue revisado (si no, 404).
+/// AvisoIA es un texto fijo que el frontend muestra junto al reporte (aviso de uso de IA, RF-11).
+/// </summary>
+public sealed record ReporteCandidatoDto(
+    Guid EvaluacionId,
+    ContenidoReporteIA Contenido,
+    DateTime FechaGeneracion,
+    string AvisoIA);
+
+/// <summary>Reporte revisado listo para descargar como texto plano (UTF-8).</summary>
+public sealed record ArchivoReporteDto(string NombreArchivo, string Contenido);
+
+/// <summary>SinReporte: se pidió revisar un reporte que todavía no se generó (409).</summary>
+public enum ResultadoPedidoIA { Ok, NoEncontrada, NoCorregida, NoDisponible, SinReporte }
 
 public sealed record ResultadoInformeIA(ResultadoPedidoIA Resultado, InformeIADto? Informe = null);
+
+public sealed record ResultadoReporteIA(ResultadoPedidoIA Resultado, ReporteRevisionDto? Reporte = null);
 
 // ---------- Consulta de SolicitudIA para el Administrador (IA-05, RF-10) ----------
 
@@ -40,7 +71,9 @@ public sealed record SolicitudesIAPaginaDto(
     int Total,
     ResumenSolicitudesIADto Resumen);
 
-public sealed record SolicitudIADto(Guid Id, Guid EvaluacionId, DateTime FechaHora, string Resultado, string ModeloVersion, int DuracionMs);
+/// <summary>Tipo: InformePerfil o ReporteDevolutivo (columna agregada en IA-04).</summary>
+public sealed record SolicitudIADto(
+    Guid Id, Guid EvaluacionId, string Tipo, DateTime FechaHora, string Resultado, string ModeloVersion, int DuracionMs);
 
 /// <summary>
 /// Sobre el mismo filtro que la página. TasaError: proporción (0 a 1, cuatro decimales) de solicitudes cuyo resultado

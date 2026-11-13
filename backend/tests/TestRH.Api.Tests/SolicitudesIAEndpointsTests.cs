@@ -173,7 +173,7 @@ public class SolicitudesIAEndpointsTests(TestRHFactory factory) : IClassFixture<
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         foreach (var (resultado, fecha, duracion) in filas)
-            db.SolicitudesIA.Add(SolicitudIA.Registrar(Guid.NewGuid(), Guid.NewGuid(), fecha, resultado, "modelo-ficticio", duracion));
+            db.SolicitudesIA.Add(SolicitudIA.Registrar(Guid.NewGuid(), Guid.NewGuid(), "InformePerfil", fecha, resultado, "modelo-ficticio", duracion));
         await db.SaveChangesAsync();
     }
 

@@ -18,7 +18,8 @@ public sealed class SolicitudIARepositorio(AppDbContext db, ILogger<SolicitudIAR
         SolicitudIA? fila = null;
         try
         {
-            fila = SolicitudIA.Registrar(s.Id, s.EvaluacionId, s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs);
+            fila = SolicitudIA.Registrar(
+                s.Id, s.EvaluacionId, s.Tipo.ToString(), s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs);
             db.SolicitudesIA.Add(fila);
             await db.SaveChangesAsync(ct);
         }
@@ -30,12 +31,15 @@ public sealed class SolicitudIARepositorio(AppDbContext db, ILogger<SolicitudIAR
         }
     }
 
-    public Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, CancellationToken ct = default) =>
-        db.SolicitudesIA
-            .Where(s => s.EvaluacionId == evaluacionId)
+    public Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, TipoSalidaIA tipo, CancellationToken ct = default)
+    {
+        var t = tipo.ToString();
+        return db.SolicitudesIA
+            .Where(s => s.EvaluacionId == evaluacionId && s.Tipo == t)
             .OrderByDescending(s => s.FechaHora)
             .Select(s => s.Resultado)
             .FirstOrDefaultAsync(ct);
+    }
 
     public async Task<PaginaSolicitudesIA> ConsultarAsync(FiltroSolicitudesIA filtro, int pagina, int tamanioPagina, CancellationToken ct = default)
     {
@@ -53,9 +57,12 @@ public sealed class SolicitudIARepositorio(AppDbContext db, ILogger<SolicitudIAR
             .OrderByDescending(s => s.FechaHora).ThenBy(s => s.Id)
             .Skip((pagina - 1) * tamanioPagina)
             .Take(tamanioPagina)
-            .Select(s => new SolicitudIARegistro(s.Id, s.EvaluacionId, s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs))
+            .Select(s => new { s.Id, s.EvaluacionId, s.Tipo, s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs })
             .ToListAsync(ct);
 
-        return new(items, totales);
+        return new(
+            items.Select(s => new SolicitudIARegistro(
+                s.Id, s.EvaluacionId, Enum.Parse<TipoSalidaIA>(s.Tipo), s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs)).ToList(),
+            totales);
     }
 }

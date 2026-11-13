@@ -45,7 +45,7 @@ public sealed class ServicioConsultaSolicitudesIA(ISolicitudesIALectura lectura)
 
         var resumen = Resumen(pagina.Totales);
         var items = pagina.Items
-            .Select(s => new SolicitudIADto(s.Id, s.EvaluacionId, s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs))
+            .Select(s => new SolicitudIADto(s.Id, s.EvaluacionId, s.Tipo.ToString(), s.FechaHora, s.Resultado, s.ModeloVersion, s.DuracionMs))
             .ToList();
         return new(new SolicitudesIAPaginaDto(items, consulta.Page, consulta.PageSize, resumen.Cantidad, resumen), []);
     }

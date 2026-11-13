@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using TestRH.Application.Auditoria;
 using TestRH.Application.IA;
 using TestRH.Infrastructure.Persistence;
@@ -20,6 +21,13 @@ public static class RegistroClienteIA
         services.AddOptions<OpcionesIA>().Bind(seccion);
         services.AddHttpClient(ClienteIAGemini.NombreHttpClient);
 
+        // Guardarraíl: base fija del código más los términos y patrones de "IA:Guardarrail" (solo agregan).
+        services.AddOptions<OpcionesGuardarrailIA>()
+            .Bind(config.GetSection(OpcionesGuardarrailIA.Seccion))
+            .Validate(GuardarrailContenidoIA.PatronesValidos, "IA:Guardarrail tiene un patrón que no es una expresión regular válida.")
+            .ValidateOnStart();
+        services.AddSingleton(sp => new GuardarrailContenidoIA(sp.GetRequiredService<IOptions<OpcionesGuardarrailIA>>().Value));
+
         switch (opciones.Proveedor)
         {
             case OpcionesIA.ProveedorGemini when !string.IsNullOrWhiteSpace(opciones.Gemini.ApiKey):
@@ -36,11 +44,13 @@ public static class RegistroClienteIA
 
         services.TryAddScoped<IPerfilCalculadoLectura, PerfilCalculadoProvisorio>();
         services.TryAddScoped<IPostulacionLectura, PostulacionLecturaProvisoria>();
+        services.TryAddScoped<ICandidatoDelUsuarioLectura, CandidatoDelUsuarioProvisorio>();
         services.TryAddScoped<IAuditoriaRegistro, AuditoriaProvisoria>();
         services.AddScoped<IInformeIARepositorio, InformeIARepositorio>();
         services.AddScoped<SolicitudIARepositorio>();
         services.AddScoped<IRegistroSolicitudesIA>(sp => sp.GetRequiredService<SolicitudIARepositorio>());
         services.AddScoped<ISolicitudesIALectura>(sp => sp.GetRequiredService<SolicitudIARepositorio>());
+        services.AddScoped<IReporteDevolutivoRepositorio, ReporteDevolutivoRepositorio>();
         return services;
     }
 

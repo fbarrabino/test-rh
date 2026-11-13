@@ -36,7 +36,7 @@ public class ServicioConsultaSolicitudesIATests
     [Fact]
     public async Task Arma_el_resumen_con_cantidad_duracion_promedio_y_tasa_de_error_sobre_todo_el_filtro()
     {
-        lectura.Items = [new(Guid.NewGuid(), Guid.NewGuid(), Base, ResultadosSolicitudIA.Exitosa, "modelo-ficticio", 1000)];
+        lectura.Items = [new(Guid.NewGuid(), Guid.NewGuid(), TipoSalidaIA.ReporteDevolutivo, Base, ResultadosSolicitudIA.Exitosa, "modelo-ficticio", 1000)];
         lectura.Totales =
         [
             new(ResultadosSolicitudIA.Exitosa, 3, 3000),
@@ -47,7 +47,7 @@ public class ServicioConsultaSolicitudesIATests
         var pagina = (await Servicio.ConsultarAsync(new ConsultaSolicitudesIA(null, null, null, 1, 1))).Pagina!;
 
         var item = Assert.Single(pagina.Items);
-        Assert.Equal((ResultadosSolicitudIA.Exitosa, "modelo-ficticio", 1000), (item.Resultado, item.ModeloVersion, item.DuracionMs));
+        Assert.Equal(("ReporteDevolutivo", ResultadosSolicitudIA.Exitosa, "modelo-ficticio", 1000), (item.Tipo, item.Resultado, item.ModeloVersion, item.DuracionMs));
         Assert.Equal(6, pagina.Total);
         Assert.Equal(6, pagina.Resumen.Cantidad);
         Assert.Equal(5667, pagina.Resumen.DuracionPromedioMs); // 34001 / 6 = 5666,8
@@ -105,7 +105,7 @@ public class ServicioConsultaSolicitudesIATests
     {
         var propiedades = typeof(SolicitudIADto).GetProperties().Select(p => p.Name).Order();
 
-        Assert.Equal(["DuracionMs", "EvaluacionId", "FechaHora", "Id", "ModeloVersion", "Resultado"], propiedades);
+        Assert.Equal(["DuracionMs", "EvaluacionId", "FechaHora", "Id", "ModeloVersion", "Resultado", "Tipo"], propiedades);
     }
 
     private sealed class LecturaFalsa : ISolicitudesIALectura

@@ -97,8 +97,8 @@ Dueño: Oporto · Tareas: T4.4 · Patrón: — · BD: ReporteDevolutivo
 > Autoconocimiento (fortalezas, estilo de trabajo, roles afines) sin revelar el resultado del proceso ni la comparación con el puesto; el candidato lo consulta y descarga.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-12 — Reuniones y notificaciones
 Dueño: Jáuregui · Tareas: T2.5 · Patrón: Observer · BD: Reunion, ReunionParticipante

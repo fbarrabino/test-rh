@@ -16,8 +16,9 @@ public class SolicitudIARepositorioTests
     private readonly DbContextOptions<AppDbContext> opciones =
         new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase($"solicitudes-{Guid.NewGuid()}").Options;
 
-    private static SolicitudIARegistro Solicitud(string resultado, DateTime fecha, int duracionMs = 850) =>
-        new(Guid.NewGuid(), EvaluacionId, fecha, resultado, "modelo-ficticio", duracionMs);
+    private static SolicitudIARegistro Solicitud(
+        string resultado, DateTime fecha, int duracionMs = 850, TipoSalidaIA tipo = TipoSalidaIA.InformePerfil) =>
+        new(Guid.NewGuid(), EvaluacionId, tipo, fecha, resultado, "modelo-ficticio", duracionMs);
 
     private static SolicitudIARepositorio Repositorio(AppDbContext db, ILogger<SolicitudIARepositorio>? log = null) =>
         new(db, log ?? NullLogger<SolicitudIARepositorio>.Instance);
@@ -32,8 +33,8 @@ public class SolicitudIARepositorioTests
         var fila = await otro.SolicitudesIA.SingleAsync();
 
         Assert.Equal(
-            (registrada.Id, registrada.EvaluacionId, registrada.FechaHora, registrada.Resultado, registrada.ModeloVersion, registrada.DuracionMs),
-            (fila.Id, fila.EvaluacionId, fila.FechaHora, fila.Resultado, fila.ModeloVersion, fila.DuracionMs));
+            (registrada.Id, registrada.EvaluacionId, "InformePerfil", registrada.FechaHora, registrada.Resultado, registrada.ModeloVersion, registrada.DuracionMs),
+            (fila.Id, fila.EvaluacionId, fila.Tipo, fila.FechaHora, fila.Resultado, fila.ModeloVersion, fila.DuracionMs));
     }
 
     [Theory]
@@ -50,15 +51,17 @@ public class SolicitudIARepositorioTests
     }
 
     [Fact]
-    public async Task Devuelve_el_resultado_de_la_solicitud_mas_reciente_de_la_evaluacion()
+    public async Task Devuelve_el_resultado_de_la_solicitud_mas_reciente_de_la_evaluacion_y_del_tipo()
     {
         await using var db = new AppDbContext(opciones);
         var repo = Repositorio(db);
         await repo.RegistrarAsync(Solicitud(ResultadosSolicitudIA.Timeout, Base.AddHours(1)));
         await repo.RegistrarAsync(Solicitud(ResultadosSolicitudIA.Exitosa, Base));
+        await repo.RegistrarAsync(Solicitud(ResultadosSolicitudIA.Error, Base.AddHours(2), tipo: TipoSalidaIA.ReporteDevolutivo));
 
-        Assert.Equal(ResultadosSolicitudIA.Timeout, await repo.ObtenerUltimoResultadoAsync(EvaluacionId));
-        Assert.Null(await repo.ObtenerUltimoResultadoAsync(Guid.NewGuid()));
+        Assert.Equal(ResultadosSolicitudIA.Timeout, await repo.ObtenerUltimoResultadoAsync(EvaluacionId, TipoSalidaIA.InformePerfil));
+        Assert.Equal(ResultadosSolicitudIA.Error, await repo.ObtenerUltimoResultadoAsync(EvaluacionId, TipoSalidaIA.ReporteDevolutivo));
+        Assert.Null(await repo.ObtenerUltimoResultadoAsync(Guid.NewGuid(), TipoSalidaIA.InformePerfil));
     }
 
     [Fact]
@@ -66,7 +69,7 @@ public class SolicitudIARepositorioTests
     {
         var propiedades = typeof(SolicitudIA).GetProperties().Select(p => p.Name).Order();
 
-        Assert.Equal(["DuracionMs", "EvaluacionId", "FechaHora", "Id", "ModeloVersion", "Resultado"], propiedades);
+        Assert.Equal(["DuracionMs", "EvaluacionId", "FechaHora", "Id", "ModeloVersion", "Resultado", "Tipo"], propiedades);
     }
 
     [Fact]
@@ -125,6 +128,19 @@ public class SolicitudIARepositorioTests
         Assert.Equal([300, 200], segunda.Items.Select(s => s.DuracionMs));
         var total = Assert.Single(segunda.Totales);
         Assert.Equal((5, 1500L), (total.Cantidad, total.DuracionTotalMs));
+    }
+
+    [Fact]
+    public async Task Consultar_devuelve_el_tipo_de_cada_solicitud()
+    {
+        await using var db = new AppDbContext(opciones);
+        var repo = Repositorio(db);
+        await repo.RegistrarAsync(Solicitud(ResultadosSolicitudIA.Exitosa, Base));
+        await repo.RegistrarAsync(Solicitud(ResultadosSolicitudIA.Exitosa, Base.AddMinutes(1), tipo: TipoSalidaIA.ReporteDevolutivo));
+
+        var pagina = await repo.ConsultarAsync(new FiltroSolicitudesIA(null, null, null), 1, 10);
+
+        Assert.Equal([TipoSalidaIA.ReporteDevolutivo, TipoSalidaIA.InformePerfil], pagina.Items.Select(s => s.Tipo));
     }
 
     private sealed class FallaAlGuardarSolicitudIA : SaveChangesInterceptor
