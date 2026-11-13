@@ -45,9 +45,11 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
     titulo: 'Empresas y puestos',
     descripcion:
       'Definición de puestos de trabajo y rangos requeridos por dimensión psicológica.',
-    estado: 'Próxima etapa',
+    estado: 'Activo',
     acento: 'indigo',
     etiquetaCategoria: 'Organización',
+    ruta: '/gestion',
+    accion: 'Abrir gestión',
   },
   {
     titulo: 'Perfil e informes asistidos por IA',

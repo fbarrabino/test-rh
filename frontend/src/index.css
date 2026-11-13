@@ -1457,6 +1457,21 @@ a:hover {
   }
 }
 
+/* ---------- Gestión: ABMC (GES-11) ---------- */
+
+.gestion-secciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.gestion-pestana {
+  padding: 8px 14px;
+  font-weight: 600;
+  color: var(--petroleo);
+  text-decoration: none;
+  background: #fff;
 /* ---------- Perfil vs. requerido (EVA-08) ---------- */
 
 .perfil-resumen {
@@ -1657,6 +1672,171 @@ a:hover {
   border-radius: 999px;
 }
 
+.gestion-pestana:hover {
+  border-color: var(--petroleo-claro);
+}
+
+.gestion-pestana:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.gestion-pestana.activa {
+  color: var(--sobre-petroleo);
+  background: var(--petroleo);
+  border-color: var(--petroleo);
+}
+
+.abm-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.abm-botones,
+.abm-acciones,
+.abm-paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.abm-paginacion {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.perfil-puesto-fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 12px;
+  margin: 0;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.perfil-puesto-fila legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.perfil-puesto-fila > .campo-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.abm-busqueda {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.abm-busqueda input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--tinta);
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.abm-busqueda input:focus-visible {
+  outline: none;
+  border-color: var(--petroleo);
+  box-shadow: var(--foco);
+}
+
+.abm-confirmacion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: var(--error-fondo);
+  border-left: 3px solid var(--error);
+  border-radius: 0 var(--radio) var(--radio) 0;
+}
+
+.abm-confirmacion p {
+  margin: 0;
+}
+
+.abm-confirmacion-titulo {
+  font-weight: 700;
+}
+
+.campo-select[aria-invalid='true'],
+.campo-textarea[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+/* Móvil: cada fila de la tabla del ABMC pasa a ser una tarjeta con la etiqueta de cada dato. */
+@media (max-width: 640px) {
+  .tabla-abm thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .tabla-abm,
+  .tabla-abm tbody,
+  .tabla-abm tr,
+  .tabla-abm td {
+    display: block;
+    width: 100%;
+  }
+
+  .tabla-abm tr {
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    background: #fff;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+  }
+
+  .tabla-abm td {
+    display: grid;
+    grid-template-columns: minmax(96px, 35%) 1fr;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+
+  .tabla-abm td::before {
+    content: attr(data-etiqueta);
+    font-weight: 600;
+    color: var(--tinta-suave);
+  }
+
+  .tabla-abm td.abm-acciones {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .tabla-abm td.abm-acciones::before {
+    flex-basis: 100%;
 .perfil-rango {
   position: absolute;
   top: 0;

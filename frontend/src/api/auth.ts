@@ -20,11 +20,14 @@ export const ERROR_INESPERADO = 'Ocurrió un error inesperado. Intentá de nuevo
 export class ApiError extends Error {
   readonly status: number
   readonly mensajes: string[]
+  /** `errors` de ValidationProblemDetails por campo, para mostrarlos junto a cada control. */
+  readonly errores: Record<string, string[]>
 
-  constructor(status: number, mensajes: string[]) {
+  constructor(status: number, mensajes: string[], errores: Record<string, string[]> = {}) {
     super(mensajes.join(' '))
     this.status = status
     this.mensajes = mensajes
+    this.errores = errores
   }
 }
 

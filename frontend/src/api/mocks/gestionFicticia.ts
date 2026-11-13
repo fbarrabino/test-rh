@@ -1,0 +1,232 @@
+import type {
+  CandidatoDto,
+  EmpresaDto,
+  InstrumentoCatalogoDto,
+  Paginado,
+  PuestoDimensionDto,
+  PuestoDto,
+  ReclutadorDto,
+} from '../gestion'
+import type { PedidoFalso, RespuestaFalsa, RutasFalsas } from './servidorFalso'
+
+// Datos FICTICIOS en memoria para GES-11 contra docs/arquitectura/contratos-gestion.md (hasta GES-01 a GES-04).
+// ponytail: un solo store para todos los roles; el filtrado por empresa lo hace el servidor real con C-1.
+
+const empresas: EmpresaDto[] = [
+  { id: 'e0000000-0000-0000-0000-000000000001', razonSocial: 'Empresa Ficticia Uno S.A.', cuit: '30-00000001-0', activa: true, fechaAlta: '2026-10-01T12:00:00Z' },
+  { id: 'e0000000-0000-0000-0000-000000000002', razonSocial: 'Empresa Ficticia Dos S.R.L.', cuit: '30-00000002-0', activa: true, fechaAlta: '2026-10-05T12:00:00Z' },
+]
+
+const reclutadores: ReclutadorDto[] = [
+  { id: 'r0000000-0000-0000-0000-000000000001', empresaId: empresas[0].id, empresaRazonSocial: empresas[0].razonSocial, nombre: 'Reclutadora', apellido: 'Ficticia', email: 'reclutadora@example.com', activo: true },
+]
+
+const puestos: PuestoDto[] = [
+  { id: 'p0000000-0000-0000-0000-000000000001', empresaId: empresas[0].id, empresaRazonSocial: empresas[0].razonSocial, titulo: 'Analista administrativo (ficticio)', descripcion: 'Puesto FICTICIO para pruebas.', activo: true, dimensionesPerfil: 2 },
+  { id: 'p0000000-0000-0000-0000-000000000002', empresaId: empresas[1].id, empresaRazonSocial: empresas[1].razonSocial, titulo: 'Coordinador de equipo (ficticio)', descripcion: 'Puesto FICTICIO para pruebas.', activo: true, dimensionesPerfil: 0 },
+]
+
+const perfiles: Record<string, PuestoDimensionDto[]> = {
+  [puestos[0].id]: [
+    { instrumentoCodigo: 'CPS-FICT', dimensionCodigo: 'TRAB_EQUIPO', valorMin: 50, valorMax: 85 },
+    { instrumentoCodigo: 'CPS-FICT', dimensionCodigo: 'ORIENT_RES', valorMin: 60, valorMax: 90 },
+  ],
+}
+
+const candidatos: CandidatoDto[] = [
+  { id: 'c0000000-0000-0000-0000-000000000001', usuarioId: 'u0000000-0000-0000-0000-000000000001', email: 'candidata@example.com', nombre: 'Candidata', apellido: 'Ficticia', tipoDocumento: 'DNI', numeroDocumento: '00000001', telefono: '000-0000', anonimizado: false },
+  { id: 'c0000000-0000-0000-0000-000000000002', usuarioId: 'u0000000-0000-0000-0000-000000000002', email: 'candidato@example.com', nombre: 'Candidato', apellido: 'Ficticio', tipoDocumento: null, numeroDocumento: null, telefono: null, anonimizado: false },
+]
+
+/** Catálogo C-8 FICTICIO: los códigos coinciden con los perfiles de arriba. */
+const catalogo: InstrumentoCatalogoDto[] = [
+  {
+    id: 'i0000000-0000-0000-0000-000000000001',
+    codigo: 'CPS-FICT',
+    nombre: 'Cuestionario de Personalidad Ficticio',
+    version: 1,
+    dimensiones: [
+      { codigo: 'TRAB_EQUIPO', nombre: 'Trabajo en equipo' },
+      { codigo: 'ORIENT_RES', nombre: 'Orientación a resultados' },
+      { codigo: 'ORG', nombre: 'Organización' },
+    ],
+  },
+  {
+    id: 'i0000000-0000-0000-0000-000000000002',
+    codigo: 'APT-FICT',
+    nombre: 'Prueba de Aptitudes Ficticia',
+    version: 2,
+    dimensiones: [
+      { codigo: 'RAZ_VERBAL', nombre: 'Razonamiento verbal' },
+      { codigo: 'RAZ_NUMERICO', nombre: 'Razonamiento numérico' },
+    ],
+  },
+]
+
+const vacio = (v: unknown) => typeof v !== 'string' || v.trim() === ''
+const nuevoId = () => crypto.randomUUID()
+
+/** Pagina y, con `q`, filtra por cualquier campo de texto sin distinguir mayúsculas. */
+function paginar<T extends object>(todos: T[], { url }: PedidoFalso): RespuestaFalsa {
+  const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
+  const pageSize = Math.max(1, Number(url.searchParams.get('pageSize') ?? 10))
+  const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+  const items = q
+    ? todos.filter((x) => Object.values(x).some((v) => typeof v === 'string' && v.toLowerCase().includes(q)))
+    : todos
+  const cuerpo: Paginado<T> = { items: items.slice((page - 1) * pageSize, page * pageSize), total: items.length, page, pageSize }
+  return { cuerpo }
+}
+
+/** ProblemDetails de validación (C-9): null si no hay errores. */
+function validar(reglas: [boolean, string, string][]): RespuestaFalsa | null {
+  const errors: Record<string, string[]> = {}
+  for (const [falla, campo, mensaje] of reglas) if (falla) (errors[campo] ??= []).push(mensaje)
+  return Object.keys(errors).length ? { status: 400, cuerpo: { title: 'Datos inválidos', status: 400, errors } } : null
+}
+
+const noEncontrado: RespuestaFalsa = { status: 404, cuerpo: { title: 'No encontrado', status: 404 } }
+
+function buscar<T extends { id: string }>(lista: T[], id: string, cambiar: (fila: T) => RespuestaFalsa | void): RespuestaFalsa {
+  const fila = lista.find((x) => x.id === id)
+  if (!fila) return noEncontrado
+  return cambiar(fila) ?? { cuerpo: fila }
+}
+
+type Cuerpo = Record<string, unknown>
+
+function validarEmpresa(c: Cuerpo, id?: string) {
+  return validar([
+    [vacio(c.razonSocial), 'razonSocial', 'La razón social es obligatoria.'],
+    [!/^\d{2}-\d{8}-\d$/.test(String(c.cuit ?? '')), 'cuit', 'El CUIT debe tener el formato 00-00000000-0.'],
+    [empresas.some((e) => e.cuit === c.cuit && e.id !== id), 'cuit', 'Ya existe una empresa con ese CUIT.'],
+  ])
+}
+
+function validarPersona(c: Cuerpo) {
+  return [
+    [vacio(c.nombre), 'nombre', 'El nombre es obligatorio.'],
+    [vacio(c.apellido), 'apellido', 'El apellido es obligatorio.'],
+  ] as [boolean, string, string][]
+}
+
+function validarPuesto(c: Cuerpo) {
+  return validar([
+    [vacio(c.titulo), 'titulo', 'El título es obligatorio.'],
+    [vacio(c.descripcion), 'descripcion', 'La descripción es obligatoria.'],
+  ])
+}
+
+const empresaDe = (c: Cuerpo) => empresas.find((e) => e.id === c.empresaId) ?? empresas[0] // sin empresaId: la de C-1
+
+export const rutasGestion: RutasFalsas = {
+  'GET /api/empresas': (p) => paginar(empresas, p),
+  'POST /api/empresas': ({ cuerpo }) => {
+    const c = cuerpo as Cuerpo
+    const error = validarEmpresa(c)
+    if (error) return error
+    const nueva: EmpresaDto = { id: nuevoId(), razonSocial: String(c.razonSocial).trim(), cuit: String(c.cuit), activa: true, fechaAlta: new Date().toISOString() }
+    empresas.push(nueva)
+    return { status: 201, cuerpo: nueva }
+  },
+  'PUT /api/empresas/:id': ({ params, cuerpo }) =>
+    buscar(empresas, params.id, (e) => {
+      const c = cuerpo as Cuerpo
+      const error = validarEmpresa(c, e.id)
+      if (error) return error
+      Object.assign(e, { razonSocial: String(c.razonSocial).trim(), cuit: String(c.cuit) })
+    }),
+  'PATCH /api/empresas/:id/estado': ({ params, cuerpo }) =>
+    buscar(empresas, params.id, (e) => void (e.activa = Boolean((cuerpo as Cuerpo).activa))),
+
+  'GET /api/reclutadores': (p) => paginar(reclutadores, p),
+  'POST /api/reclutadores': ({ cuerpo }) => {
+    const c = cuerpo as Cuerpo
+    const error = validar([
+      ...validarPersona(c),
+      [!String(c.email ?? '').includes('@'), 'email', 'El correo no es válido.'],
+      [!/^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}$/.test(String(c.password ?? '')), 'password',
+        'La contraseña inicial necesita al menos 8 caracteres, una mayúscula, una minúscula y un número.'],
+    ])
+    if (error) return error
+    const empresa = empresaDe(c)
+    const nuevo: ReclutadorDto = { id: nuevoId(), empresaId: empresa.id, empresaRazonSocial: empresa.razonSocial, nombre: String(c.nombre).trim(), apellido: String(c.apellido).trim(), email: String(c.email).trim(), activo: true }
+    reclutadores.push(nuevo)
+    return { status: 201, cuerpo: nuevo }
+  },
+  'PUT /api/reclutadores/:id': ({ params, cuerpo }) =>
+    buscar(reclutadores, params.id, (r) => {
+      const c = cuerpo as Cuerpo
+      const error = validar(validarPersona(c))
+      if (error) return error
+      Object.assign(r, { nombre: String(c.nombre).trim(), apellido: String(c.apellido).trim() })
+    }),
+  'PATCH /api/reclutadores/:id/estado': ({ params, cuerpo }) =>
+    buscar(reclutadores, params.id, (r) => void (r.activo = Boolean((cuerpo as Cuerpo).activo))),
+
+  'GET /api/puestos': (p) => paginar(puestos, p),
+  'POST /api/puestos': ({ cuerpo }) => {
+    const c = cuerpo as Cuerpo
+    const error = validarPuesto(c)
+    if (error) return error
+    const empresa = empresaDe(c)
+    const nuevo: PuestoDto = { id: nuevoId(), empresaId: empresa.id, empresaRazonSocial: empresa.razonSocial, titulo: String(c.titulo).trim(), descripcion: String(c.descripcion).trim(), activo: true, dimensionesPerfil: 0 }
+    puestos.push(nuevo)
+    return { status: 201, cuerpo: nuevo }
+  },
+  'PUT /api/puestos/:id': ({ params, cuerpo }) =>
+    buscar(puestos, params.id, (p) => {
+      const c = cuerpo as Cuerpo
+      const error = validarPuesto(c)
+      if (error) return error
+      Object.assign(p, { titulo: String(c.titulo).trim(), descripcion: String(c.descripcion).trim() })
+    }),
+  'PATCH /api/puestos/:id/estado': ({ params, cuerpo }) =>
+    buscar(puestos, params.id, (p) => void (p.activo = Boolean((cuerpo as Cuerpo).activo))),
+  'GET /api/puestos/:id/perfil': ({ params }) =>
+    puestos.some((p) => p.id === params.id) ? { cuerpo: perfiles[params.id] ?? [] } : noEncontrado,
+  'PUT /api/puestos/:id/perfil': ({ params, cuerpo }) =>
+    buscar(puestos, params.id, (p) => {
+      const filas = cuerpo as PuestoDimensionDto[]
+      const error = validar(
+        filas.flatMap((f, i) => [
+          [vacio(f.instrumentoCodigo) || vacio(f.dimensionCodigo), `perfil[${i}]`, `Fila ${i + 1}: elegí cuestionario y dimensión.`],
+          [!(f.valorMin >= 0 && f.valorMax <= 100 && f.valorMin <= f.valorMax), `perfil[${i}]`,
+            `Fila ${i + 1}: el rango tiene que estar entre 0 y 100 y el mínimo no puede superar al máximo.`],
+        ] as [boolean, string, string][]),
+      )
+      if (error) return error
+      perfiles[p.id] = filas
+      p.dimensionesPerfil = filas.length
+      return { cuerpo: filas }
+    }),
+
+  'GET /api/instrumentos/catalogo': () => ({ cuerpo: catalogo }),
+
+  // Compatibilidad: sin `page` responde como el GET /api/candidatos actual de asignación (contratos-gestion.md, punto 1).
+  'GET /api/candidatos': (p) =>
+    p.url.searchParams.has('page')
+      ? paginar(candidatos, p)
+      : { cuerpo: candidatos.map(({ id, usuarioId, nombre, apellido, email }) => ({ id, usuarioId, nombre, apellido, email })) },
+  'PUT /api/candidatos/:id': ({ params, cuerpo }) =>
+    buscar(candidatos, params.id, (cand) => {
+      const c = cuerpo as Cuerpo
+      const texto = (v: unknown) => (vacio(v) ? null : String(v).trim())
+      const tipo = texto(c.tipoDocumento)
+      const numero = texto(c.numeroDocumento)
+      const error = validar([
+        ...validarPersona(c),
+        [(tipo === null) !== (numero === null), 'numeroDocumento', 'Completá el tipo y el número de documento, o dejá los dos vacíos.'],
+        [numero !== null && candidatos.some((x) => x.id !== cand.id && x.tipoDocumento === tipo && x.numeroDocumento === numero),
+          'numeroDocumento', 'Ya existe un candidato con ese documento.'],
+      ])
+      if (error) return error
+      Object.assign(cand, {
+        nombre: texto(c.nombre),
+        apellido: texto(c.apellido),
+        tipoDocumento: texto(c.tipoDocumento),
+        numeroDocumento: texto(c.numeroDocumento),
+        telefono: texto(c.telefono),
+      })
+    }),
+}

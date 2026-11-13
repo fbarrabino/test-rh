@@ -48,6 +48,12 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
               >
                 Evaluaciones y asignaciones
               </Link>
+              <Link
+                to="/gestion"
+                className={pathname.startsWith('/gestion') ? 'barra-enlace activo' : 'barra-enlace'}
+              >
+                Gestión
+              </Link>
             </>
           ) : (
             <Link
