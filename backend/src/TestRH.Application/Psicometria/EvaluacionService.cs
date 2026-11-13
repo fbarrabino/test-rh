@@ -1,5 +1,7 @@
 using TestRH.Application.Auditoria;
+using TestRH.Application.Auth;
 using TestRH.Application.Gestion;
+using TestRH.Application.IA;
 using TestRH.Application.Persistencia;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.Psicometria;
@@ -17,7 +19,9 @@ public sealed class EvaluacionService(
     IAuditoriaRegistro auditoria,
     ServicioValidez validez,
     TimeProvider reloj,
-    IConsentimientoVerificador? consentimientoVerificador = null) : IEstadoEvaluacionLectura
+    IConsentimientoVerificador? consentimientoVerificador = null,
+    ICurrentUser? currentUser = null,
+    IPostulacionLectura? postulacionLectura = null) : IEstadoEvaluacionLectura
 {
     /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
     public const string AccionEnvioDefinitivo = "EvaluacionEnviadaYCorregida";
@@ -116,8 +120,8 @@ public sealed class EvaluacionService(
     }
 
     /// <summary>
-    /// Aislamiento provisorio hasta que Gestión tenga empresas: el Administrador ve todas; cualquier otro usuario,
-    /// solo las evaluaciones cuya postulación tiene <c>ReclutadorId</c> igual a su Id de usuario.
+    /// El Administrador ve todas; los reclutadores ven las propias (por UsuarioId o ReclutadorId),
+    /// las de su misma empresa (C-2) y las autodesbloqueadas por código sin reclutador asignado.
     /// </summary>
     public async Task<IReadOnlyList<EvaluacionResumenReclutadorDto>> ListarParaReclutadorAsync(
         Guid usuarioId,
@@ -136,9 +140,11 @@ public sealed class EvaluacionService(
         {
             var postulacion = await repo.ObtenerPostulacionAsync(ev.PostulacionId, ct);
             if (postulacion is null) continue;
-            if (!esAdministrador && postulacion.ReclutadorId != usuarioId) continue;
 
             candidatos.TryGetValue(postulacion.CandidatoId, out var cand);
+            if (!await PuedeAccederReclutadorAsync(postulacion, cand?.UsuarioId, usuarioId, esAdministrador, ct))
+                continue;
+
             baterias.TryGetValue(ev.BateriaId, out var bat);
             resultado.Add(AResumenReclutador(ev, postulacion, cand, bat, instrumentos));
         }
@@ -495,7 +501,10 @@ public sealed class EvaluacionService(
 
         var postulacion = await repo.ObtenerPostulacionAsync(evaluacion.PostulacionId, ct);
         if (postulacion is null) return null;
-        if (!esAdministrador && postulacion.ReclutadorId != usuarioId) return null;
+
+        var candidato = await repo.ObtenerCandidatoPorIdAsync(postulacion.CandidatoId, ct);
+        if (!await PuedeAccederReclutadorAsync(postulacion, candidato?.UsuarioId, usuarioId, esAdministrador, ct))
+            return null;
 
         var resultados = await validez.ListarAsync(evaluacion.Id, ct);
         return new ValidezEvaluacionDto(
@@ -534,6 +543,32 @@ public sealed class EvaluacionService(
     }
 
     // ---------- Auxiliares privados ----------
+
+    private async Task<bool> PuedeAccederReclutadorAsync(
+        Postulacion postulacion,
+        Guid? candidatoUsuarioId,
+        Guid usuarioId,
+        bool esAdministrador,
+        CancellationToken ct)
+    {
+        if (esAdministrador) return true;
+        if (postulacion.ReclutadorId == usuarioId) return true;
+        if (currentUser?.ReclutadorId is { } recId && recId != Guid.Empty && postulacion.ReclutadorId == recId)
+            return true;
+
+        if (currentUser?.EmpresaId is { } empUsuario && empUsuario != Guid.Empty && postulacionLectura is not null)
+        {
+            var lectura = await postulacionLectura.ObtenerAsync(postulacion.Id, ct);
+            if (lectura?.EmpresaId == empUsuario)
+                return true;
+        }
+
+        // Autodesbloqueo por código sin reclutador asignado (postulación creada con el UsuarioId del candidato).
+        if (candidatoUsuarioId is { } candUserId && postulacion.ReclutadorId == candUserId)
+            return true;
+
+        return false;
+    }
 
     private async Task<(Evaluacion? Evaluacion, Candidato? Candidato, Postulacion? Postulacion)> ObtenerEvaluacionPropiaAsync(
         Guid usuarioId,

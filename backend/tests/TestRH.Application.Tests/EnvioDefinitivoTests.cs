@@ -455,7 +455,7 @@ public class EnvioDefinitivoTests
         public Task<IReadOnlyList<Bateria>> ListarBateriasAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task AgregarBateriaAsync(Bateria bateria, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<CandidatoAsignableDto>> ListarCandidatosAsignablesAsync(CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<Candidato?> ObtenerCandidatoPorIdAsync(Guid candidatoId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<Candidato?> ObtenerCandidatoPorIdAsync(Guid candidatoId, CancellationToken ct = default) => Task.FromResult(candidatoId == Candidato.Id ? Candidato : null);
         public Task<Postulacion> ObtenerOCrearPostulacionAsync(Guid puestoId, Guid candidatoId, Guid reclutadorUsuarioId, DateTime fechaAlta, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<Postulacion>> ListarPostulacionesDeCandidatoAsync(Guid candidatoId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> TieneConsentimientoVigenteAsync(Guid candidatoId, CancellationToken ct = default) => throw new NotSupportedException();

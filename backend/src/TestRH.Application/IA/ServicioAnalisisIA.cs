@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TestRH.Application.Auth;
 using TestRH.Application.Psicometria;
 using TestRH.Domain;
 
@@ -25,7 +26,8 @@ public sealed class ServicioAnalisisIA(
     IInformeIARepositorio informes,
     IRegistroSolicitudesIA registro,
     TimeProvider reloj,
-    int maxRegeneraciones = 1) : IAnalisisIA
+    int maxRegeneraciones = 1,
+    ICurrentUser? currentUser = null) : IAnalisisIA
 {
     /// <summary>
     /// Prompt del informe de perfil (RF-09). Texto fijo: pasa por el escáner del decorador como cualquier otro campo,
@@ -127,18 +129,28 @@ public sealed class ServicioAnalisisIA(
     }
 
     /// <summary>
-    /// Administrador: todas. Reclutador: solo las de sus postulaciones (C-10 → C-2).
-    /// Empresa: necesita EmpresaId de C-1 y C-2 (GES-01, GES-03); mientras tanto no accede. El resto, nunca.
+    /// Administrador: todas. Reclutador: propias (UsuarioId o ReclutadorId) o de su empresa. Empresa: de su empresa. El resto, nunca.
     /// </summary>
     private async Task<bool> PuedeAccederAsync(Guid evaluacionId, Guid usuarioId, string rol, CancellationToken ct)
     {
         if (rol == Roles.Administrador) return true;
-        if (rol != Roles.Reclutador) return false;
+        if (rol != Roles.Reclutador && rol != Roles.Empresa) return false;
 
         var postulacionId = await evaluaciones.ObtenerPostulacionDeEvaluacionAsync(evaluacionId, ct);
         if (postulacionId is null) return false;
         var postulacion = await postulaciones.ObtenerAsync(postulacionId.Value, ct);
-        return postulacion?.ReclutadorId == usuarioId;
+        if (postulacion is null) return false;
+
+        if (rol == Roles.Reclutador)
+        {
+            if (postulacion.ReclutadorId == usuarioId) return true;
+            if (currentUser?.ReclutadorId is { } recId && recId != Guid.Empty && postulacion.ReclutadorId == recId)
+                return true;
+        }
+
+        return currentUser?.EmpresaId is { } empUsuario
+            && empUsuario != Guid.Empty
+            && postulacion.EmpresaId == empUsuario;
     }
 
     private async Task<ResultadoInformeIA> NoDisponibleAsync(

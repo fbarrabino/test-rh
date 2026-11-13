@@ -9,6 +9,7 @@ using TestRH.Application.IA;
 using TestRH.Application.Psicometria;
 using TestRH.Domain;
 using TestRH.Domain.Gestion;
+using TestRH.Domain.Psicometria;
 
 namespace TestRH.Api.Tests;
 
@@ -158,7 +159,14 @@ public sealed class IntegracionGestionEvaluacionTests(TestRHFactory factory) : I
             new CambiarEstadoPostulacionRequest(Postulacion.EnEntrevista));
         Assert.Equal(HttpStatusCode.OK, estPostResp.StatusCode);
 
-        // 7. Tablero del reclutador A refleja etapa + evaluacion corregida (C-10)
+        // 7. Tablero del reclutador A refleja etapa + evaluacion corregida (C-10),
+        // y el reclutador de Gestion (ReclutadorId != UsuarioId) ve la evaluacion, validez e informe IA
+        var evalsA = await recA.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        Assert.Contains(evalsA!, e => e.Id == evAsignada.Id && e.Estado == EstadosEvaluacion.Corregida);
+
+        var valRespA = await recA.GetAsync($"/api/evaluaciones/{evAsignada.Id}/validez");
+        Assert.Equal(HttpStatusCode.OK, valRespA.StatusCode);
+
         var tableroA = await recA.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>($"/api/tablero?puestoId={puestoA.Id}");
         var filaTablero = Assert.Single(tableroA!.Items);
         Assert.Equal(postA.Id, filaTablero.PostulacionId);
@@ -176,6 +184,10 @@ public sealed class IntegracionGestionEvaluacionTests(TestRHFactory factory) : I
         Assert.Contains(reuCand!, r => r.Id == reunion.Id);
 
         // 9. Aislamiento entre empresas: Empresa B y Reclutador B NO ven nada de Empresa A
+        var evalsB = await recB.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        Assert.DoesNotContain(evalsB!, e => e.Id == evAsignada.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await recB.GetAsync($"/api/evaluaciones/{evAsignada.Id}/validez")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await recB.GetAsync($"/api/evaluaciones/{evAsignada.Id}/informe")).StatusCode);
         var tableroB = await recB.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>("/api/tablero");
         Assert.DoesNotContain(tableroB!.Items, f => f.EmpresaId == empA.Id);
 

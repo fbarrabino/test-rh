@@ -235,6 +235,10 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
         Assert.Equal(HttpStatusCode.Created, rDesbloqueo2.StatusCode);
         var ev2 = (await rDesbloqueo2.Content.ReadFromJsonAsync<EvaluacionCandidatoResumenDto>())!;
         Assert.Equal(ev1.Id, ev2.Id);
+
+        // El reclutador debe ver la evaluación desbloqueada por código en su listado de seguimiento
+        var listaReclutador = await reclutador.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        Assert.Contains(listaReclutador!, e => e.Id == ev1.Id);
     }
 
     [Fact]
