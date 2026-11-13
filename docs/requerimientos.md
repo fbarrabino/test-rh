@@ -42,8 +42,8 @@ Dueño: Barrabino · Tareas: T3.4, T2.4 · Patrón: State, Unit of Work · BD: E
 > El reclutador asigna una batería a un candidato; el candidato responde desde su dispositivo, retoma sesiones y modifica respuestas hasta el envío definitivo; el reclutador ve el estado de avance de su empresa.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-05 — Corrección automática determinística
 Dueño: Barrabino · Tareas: T3.2, T3.3 · Patrón: Strategy, Factory Method, Template Method, Unit of Work · BD: Puntaje, Instrumento.TipoCorreccion

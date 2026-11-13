@@ -334,7 +334,7 @@ export const listarEvaluacionesReclutador = (token: string) =>
 
 export const asignarEvaluacion = (
   token: string,
-  datos: { candidatoId: string; bateriaId?: string; instrumentoId?: string },
+  datos: { candidatoId: string; bateriaId?: string; instrumentoId?: string; postulacionId?: string },
 ) =>
   pedirAuth<EvaluacionResumenReclutadorDto>(token, '/api/evaluaciones', {
     method: 'POST',

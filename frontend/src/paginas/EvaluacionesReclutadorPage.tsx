@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../api/auth'
+import { listarPostulaciones, type PostulacionDto } from '../api/gestion'
 import {
   asignarEvaluacion,
   listarBaterias,
@@ -26,6 +27,9 @@ export function EvaluacionesReclutadorPage() {
   const [mensajeExito, setMensajeExito] = useState<string | null>(null)
 
   const [candidatoId, setCandidatoId] = useState('')
+  // Postulaciones del candidato visibles para quien asigna (EVA-04). '' = sin postulación (puesto general).
+  const [postulaciones, setPostulaciones] = useState<PostulacionDto[]>([])
+  const [postulacionId, setPostulacionId] = useState('')
   const [modoAsignacion, setModoAsignacion] = useState<'instrumento' | 'bateria'>('instrumento')
   const [instrumentoId, setInstrumentoId] = useState('')
   const [bateriaId, setBateriaId] = useState('')
@@ -91,6 +95,38 @@ export function EvaluacionesReclutadorPage() {
     }
   }, [sesion, aplicarDatos])
 
+  useEffect(() => {
+    if (!sesion || !candidatoId) return
+    let vigente = true
+    listarPostulaciones(sesion.token, 1, { candidatoId })
+      .then((p) => {
+        if (!vigente) return
+        setPostulaciones(p.items)
+        setPostulacionId(p.items[0]?.id ?? '')
+      })
+      .catch(() => {
+        if (!vigente) return
+        setPostulaciones([])
+        setPostulacionId('')
+      })
+    return () => {
+      vigente = false
+    }
+  }, [sesion, candidatoId])
+
+  // Con postulación, solo las baterías de su puesto (la API rechaza las de otro puesto).
+  const postulacionElegida = postulaciones.find((p) => p.id === postulacionId)
+  const bateriasDisponibles = useMemo(
+    () =>
+      postulacionElegida
+        ? baterias.filter((b) => b.puestoId === postulacionElegida.puestoId)
+        : baterias,
+    [baterias, postulacionElegida],
+  )
+  const bateriaElegida = bateriasDisponibles.some((b) => b.id === bateriaId)
+    ? bateriaId
+    : (bateriasDisponibles[0]?.id ?? '')
+
   if (!sesion) return null
 
   async function manejarAsignacion(evento: FormEvent) {
@@ -107,8 +143,8 @@ export function EvaluacionesReclutadorPage() {
       setErrores(['Seleccioná un cuestionario activo.'])
       return
     }
-    if (modoAsignacion === 'bateria' && !bateriaId) {
-      setErrores(['Seleccioná una batería activa.'])
+    if (modoAsignacion === 'bateria' && !bateriaElegida) {
+      setErrores(['Seleccioná una batería activa del puesto de la postulación.'])
       return
     }
 
@@ -117,7 +153,8 @@ export function EvaluacionesReclutadorPage() {
       const creada = await asignarEvaluacion(sesion.token, {
         candidatoId,
         instrumentoId: modoAsignacion === 'instrumento' ? instrumentoId : undefined,
-        bateriaId: modoAsignacion === 'bateria' ? bateriaId : undefined,
+        bateriaId: modoAsignacion === 'bateria' ? bateriaElegida : undefined,
+        postulacionId: postulacionId || undefined,
       })
       setMensajeExito(
         `Evaluación "${creada.bateriaNombre}" asignada a ${creada.candidatoNombreCompleto}.`,
@@ -138,8 +175,8 @@ export function EvaluacionesReclutadorPage() {
         <div className="inicio-bienvenida">
           <h1>Evaluaciones y asignaciones</h1>
           <p>
-            Asigná cuestionarios o baterías a los candidatos registrados y consultá el estado de
-            avance y los puntajes corregidos por dimensión.
+            Asigná cuestionarios o baterías a los candidatos de tus postulaciones y consultá el
+            estado de avance y los puntajes corregidos por dimensión.
           </p>
         </div>
 
@@ -170,8 +207,10 @@ export function EvaluacionesReclutadorPage() {
 
           {candidatos.length === 0 && !cargando ? (
             <p className="texto-secundario">
-              Todavía no hay candidatos registrados. Cuando un candidato cree su cuenta aparecerá en
-              este selector para que puedas asignarle cuestionarios.
+              Todavía no tenés candidatos para asignar. Aparecen acá los que tienen una postulación
+              tuya o de tu empresa: dalos de alta desde{' '}
+              <Link to="/postulaciones">Postulaciones</Link>, o compartiles el código de acceso de
+              una batería de tu puesto para que la desbloqueen.
             </p>
           ) : (
             <form className="formulario" onSubmit={manejarAsignacion}>
@@ -190,6 +229,25 @@ export function EvaluacionesReclutadorPage() {
                           {c.nombre} {c.apellido} ({c.email})
                         </option>
                       ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="campo">
+                  <label htmlFor="select-postulacion">Postulación</label>
+                  <div className="campo-control">
+                    <select
+                      id="select-postulacion"
+                      className="campo-select"
+                      value={postulacionId}
+                      onChange={(e) => setPostulacionId(e.target.value)}
+                    >
+                      {postulaciones.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.puestoTitulo} ({p.empresaRazonSocial})
+                        </option>
+                      ))}
+                      <option value="">Sin postulación (puesto general)</option>
                     </select>
                   </div>
                 </div>
@@ -236,10 +294,13 @@ export function EvaluacionesReclutadorPage() {
                       <select
                         id="select-bateria"
                         className="campo-select"
-                        value={bateriaId}
+                        value={bateriaElegida}
                         onChange={(e) => setBateriaId(e.target.value)}
                       >
-                        {baterias.map((b) => (
+                        {bateriasDisponibles.length === 0 && (
+                          <option value="">No hay baterías activas de este puesto</option>
+                        )}
+                        {bateriasDisponibles.map((b) => (
                           <option key={b.id} value={b.id}>
                             {b.nombre}
                           </option>
