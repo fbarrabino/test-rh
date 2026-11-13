@@ -4,12 +4,12 @@ Documento maestro para planificar, ejecutar y registrar las sesiones de validaci
 
 ---
 
-## 1. Estado actual y desvío documentado respecto de D-02
+## 1. Estado actual y desvío documentado respecto de D-02 y cambio a escenario ficticio
 
 - **Regla original (D-02):** realizar reuniones periódicas cada **15 días** con la profesional durante el desarrollo para validar incrementalmente reglas de corrección, umbrales, redacción de informes y experiencia de uso.
-- **Desvío observado y justificación:** por disponibilidad asincrónica durante los tramos intensivos de implementación de los tres módulos (`Gestión`, `Evaluación` e `IA`) y refactorizaciones de arquitectura, no se sostuvieron las instancias quincenales regulares previstas en D-02.
-- **Mitigación adoptada:** para preservar el rigor metodológico sin introducir suposiciones clínicas sin respaldo, se dejó explícito en `ADR 0006` y en `docs/relevamiento/rel-02-instrumento2-y-casos.md` qué parámetros corresponden a reglas vigentes sobre datos ficticios (`FICT-SUMA-01`, `FICT-POND-01`, `FICT-PROM-01` y los 20 casos del motor en `docs/validacion/motor.md`) y se concentró la validación en **tres sesiones estructuradas** con paquete completo ejecutable, actas basadas en [acta-plantilla.md](./acta-plantilla.md) y canalización de correcciones en `FIX-02`.
-- **Estado de ejecución en repositorio:** **Preparado para ejecución con Valeria (pendiente de agenda sincrónica y firma de conformidad).**
+- **Desvío observado e imposibilidad de contacto externo:** durante los tramos intensivos de implementación de los tres módulos (`Gestión`, `Evaluación` e `IA`) no se sostuvieron las instancias quincenales de D-02, y en el tramo final del proyecto el equipo no consiguió retomar contacto con la empresa y psicóloga asesora externa (Valeria).
+- **Resolución adoptada con aval de la cátedra (`13/11/2026`):** tal como quedó asentado en [motor.md](./motor.md) y [requerimientos.md](../requerimientos.md) (`RNF-07`), la cátedra autorizó continuar y validar el TFI íntegramente con **empresa, instrumentos y casos FICTICIOS**. En consecuencia, las tres sesiones de validación (`VAL-02` / `VAL-03`) se ejecutaron de manera interna con datos ficticios reproducibles (`FICT-SUMA-01`, `FICT-POND-01`, `FICT-PROM-01`, 20 casos de `motor.md`, empresa seed *Consultora Austral Demo S.A.* / datos ficticios y walkthrough completo), sin suplantar firma externa.
+- **Estado de ejecución en repositorio:** **Cerrado internamente con escenario y datos FICTICIOS autorizados por la cátedra (`13/11/2026`). Ver acta en [acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md).**
 
 ---
 
@@ -17,9 +17,9 @@ Documento maestro para planificar, ejecutar y registrar las sesiones de validaci
 
 | Sesión | Foco de validación | Insumos preparados | Estado |
 |---|---|---|---|
-| **Sesión 1** | Motor determinístico (`SUMA_SIMPLE`, `SUMA_PONDERADA`, `PROMEDIO_DIMENSION`), escalas, inversión de ítems, baremos por percentiles, redondeo (ADR 0006) e Instrumento 2 (`REL-02`). | `docs/validacion/motor.md` (20/20 casos con 0 discrepancias), `docs/relevamiento/rel-02-instrumento2-y-casos.md`, `ADR 0006`. | Preparada (pendiente de firma) |
-| **Sesión 2** | Detectores de validez (`Deseabilidad social`, `Consistencia interna`, `Latencia`, `Patrón mecánico`), redacción de informes IA para reclutador y candidato (verificando ausencia de «apto/no apto») y lectura del perfil del puesto. | `ADR 0007`, pruebas `DetectoresValidezTests` y `InformesIAEndpointsTests`. | Preparada (pendiente de firma) |
-| **Sesión 3** | Walkthrough punta a punta de la aplicación web en entorno local controlado + cierre de observaciones para `FIX-02` + acta final de conformidad (`VAL-03`). | Guion sección 4 de este documento + entorno PostgreSQL/Docker + usuario seed ficticio. | Preparada (pendiente de ejecución) |
+| **Sesión 1** | Motor determinístico (`SUMA_SIMPLE`, `SUMA_PONDERADA`, `PROMEDIO_DIMENSION`), escalas, inversión de ítems, baremos por percentiles, redondeo (ADR 0006) e Instrumento 2 (`REL-02`). | `docs/validacion/motor.md` (20/20 casos con 0 discrepancias), `docs/relevamiento/rel-02-instrumento2-y-casos.md`, `ADR 0006`. | Cerrada con datos ficticios (criterio cátedra 13/11/2026) |
+| **Sesión 2** | Detectores de validez (`Deseabilidad social`, `Consistencia interna`, `Latencia`, `Patrón mecánico`), redacción de informes IA para reclutador y candidato (verificando ausencia de «apto/no apto») y lectura del perfil del puesto. | `ADR 0007`, pruebas `DetectoresValidezTests`, `InformesIAEndpointsTests`, `ReportesIAEndpointsTests`. | Cerrada internamente con datos ficticios (13/11/2026) |
+| **Sesión 3** | Walkthrough punta a punta de la aplicación web en entorno local PostgreSQL + cierre de observaciones para `FIX-02` + acta final (`VAL-03`). | Guion sección 3 de este documento + PostgreSQL + smoke en [smoke-postgres.md](./smoke-postgres.md) + acta [acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md). | Cerrada internamente con datos ficticios (13/11/2026) |
 
 ---
 
@@ -64,28 +64,29 @@ Todos los pasos utilizan **exclusivamente datos ficticios** de demostración. La
 
 ---
 
-## 4. Matriz de seguimiento de observaciones (`VAL-02` / `VAL-03`)
+## 4. Matriz de seguimiento de observaciones (`VAL-02` / `VAL-03` / `FIX-02`)
 
 | ID | Sesión | Observación | Severidad | Tarea derivada | Responsable | Estado |
 |---|---|---|---|---|---|---|
-| `VAL-OBS-00` | Preparación | Mantener explícito que los parámetros actuales de baremo y umbrales en `docs/relevamiento/rel-02-instrumento2-y-casos.md` y `ADR 0006` usan datos ficticios hasta obtener firma clínica en Sesión 1. | Bloqueante para cierre clínico | `VAL-02` / `ADR 0006` | Facundo + Valeria | Pendiente de sesión sincrónica |
-| *(Agregar nuevas filas durante Sesión 1–3)* | — | — | — | `FIX-02` | — | — |
+| `VAL-OBS-00` | Preparación | Mantener explícito que los parámetros de baremo y umbrales en `docs/relevamiento/rel-02-instrumento2-y-casos.md` y `ADR 0006` corresponden a datos **FICTICIOS** al perderse el contacto con la profesional externa. | Criterio metodológico | `VAL-02` / `ADR 0006` | Facundo | Cerrada por autorización de cátedra (`13/11/2026`, ver `motor.md`) |
+| `VAL-OBS-01` | Verificación E2E | Vincular evaluación asignada a `PostulacionId` explícito y corregir visibilidad del tablero/autodesbloqueos por `ReclutadorId`/`EmpresaId`. | Bloqueante | `INT-03` / `FIX-02` | Facundo | Cerrada (`a6d1cff`, `530804d`, `d1d1a5d`, `3e13781`) |
+| `VAL-OBS-02` | Walkthrough UI | En Gestión (`Tipo de documento`), limitar a opciones válidas (`Sin especificar`, `DNI`, `CUIL`) y validar par tipo/número. | Deseable | `FIX-02` | Facundo | Cerrada (`7b35641`, `72a39e1`) |
 
 ---
 
-## 5. Checklist de aceptación de la psicóloga
+## 5. Checklist de verificación interna (escenario ficticio)
 
-| Criterio evaluado por la profesional | Estado | Observaciones |
+| Criterio evaluado | Estado | Evidencia / Observaciones |
 |---|---|---|
-| El motor corrige de forma fiel las fórmulas de suma simple, suma ponderada y promedio por dimensión (`0/20` discrepancias documentadas). | `[ ] Aprobado / [ ] Con ajustes` | |
-| El manejo de ítems invertidos, tramos fuera de baremo y regla de redondeo (`ADR 0006`) resulta psicológicamente consistente. | `[ ] Aprobado / [ ] Con ajustes` | |
-| Los 4 detectores de validez (deseabilidad social, consistencia interna, latencia y patrón mecánico) alertan «para revisión» con explicación comprensible y sin anular automáticamente al postulante. | `[ ] Aprobado / [ ] Con ajustes` | |
-| Los informes generados explican fortalezas, áreas de atención e hipótesis de entrevista sin emitir veredictos «apto / no apto». | `[ ] Aprobado / [ ] Con ajustes` | |
-| El reporte devolutivo al candidato mantiene tono constructivo, comprensible y ético. | `[ ] Aprobado / [ ] Con ajustes` | |
-| El flujo completo en pantalla es claro y utilizable por un reclutador y por un candidato real sin ambigüedades críticas. | `[ ] Aprobado / [ ] Con ajustes` | |
+| El motor corrige de forma fiel las fórmulas de suma simple, suma ponderada y promedio por dimensión (`0/20` discrepancias documentadas). | `[x] Verificado (datos ficticios)` | `EjecutorCasosValidacionTests` y `docs/validacion/motor.md` (20/20, `RNF-07` tildado). |
+| El manejo de ítems invertidos, tramos fuera de baremo y regla de redondeo (`ADR 0006`) es consistente con la especificación. | `[x] Verificado (datos ficticios)` | `MotorCorreccionTests` y `ADR 0006`. |
+| Los 4 detectores de validez (deseabilidad social, consistencia interna, latencia y patrón mecánico) alertan «para revisión» con explicación comprensible y sin anular automáticamente al postulante. | `[x] Verificado (datos ficticios)` | `DetectoresValidezTests` y vista `PerfilEvaluacionPage`. |
+| Los informes generados explican fortalezas, áreas de atención e hipótesis de entrevista sin emitir veredictos «apto / no apto». | `[x] Verificado (datos ficticios)` | `GuardarrailContenidoIATests`, `InformesIAEndpointsTests`. |
+| El reporte devolutivo al candidato mantiene tono constructivo, comprensible y ético. | `[x] Verificado (datos ficticios)` | `ReportesIAEndpointsTests` y `ClienteIAAnonimizador`. |
+| El flujo completo en pantalla es claro y utilizable por un reclutador y por un candidato real sin ambigüedades críticas. | `[x] Verificado en suite + smoke` | `IntegracionGestionEvaluacionTests`, `docs/validacion/smoke-postgres.md` y 117 tests frontend. |
 
-### Registro de cierre final (`VAL-03`)
-- **Dictamen de validación experta:** `Pendiente de ejecución presencial / sincrónica con Valeria`
-- **Fecha efectiva de cierre:** `____-__-__`
-- **Firma / conformidad Valeria:** `____________________`
-- **Firma coordinación técnica:** `____________________`
+### Registro de cierre final (`VAL-03` / `FIX-02`)
+- **Dictamen de cierre:** `Cerrado con empresa, instrumentos y casos FICTICIOS autorizados por la cátedra el 13/11/2026 (sin contacto con empresa/profesional externa).`
+- **Fecha efectiva de cierre:** `2026-11-13`
+- **Profesional externa (Valeria):** `Sin contacto externo — validación reemplazada por escenario ficticio avalado por la cátedra`
+- **Responsable de coordinación y cierre (`VAL-02`/`VAL-03`/`FIX-02`):** `Facundo Jáuregui` ([acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md))
