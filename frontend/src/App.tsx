@@ -1,14 +1,26 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { AuditoriaPage } from './paginas/AuditoriaPage'
 import { EvaluacionesReclutadorPage } from './paginas/EvaluacionesReclutadorPage'
 import { GestionPage } from './paginas/GestionPage'
 import { InicioPage } from './paginas/InicioPage'
 import { InstrumentosPage } from './paginas/InstrumentosPage'
 import { LoginPage } from './paginas/LoginPage'
+import { MisDatosPage } from './paginas/MisDatosPage'
 import { MisEvaluacionesPage } from './paginas/MisEvaluacionesPage'
 import { PerfilPuestoPage } from './paginas/PerfilPuestoPage'
+import { PostulacionesPage } from './paginas/PostulacionesPage'
 import { RegistroPage } from './paginas/RegistroPage'
 import { RendirEvaluacionPage } from './paginas/RendirEvaluacionPage'
-import { ROLES_CANDIDATO, ROLES_GESTION, ROLES_ORGANIZACION } from './sesion/roles'
+import { ReunionesPage } from './paginas/ReunionesPage'
+import { SolicitudesAdminPage } from './paginas/SolicitudesAdminPage'
+import { TableroPage } from './paginas/TableroPage'
+import {
+  ROLES_ADMINISTRADOR,
+  ROLES_CANDIDATO,
+  ROLES_GESTION,
+  ROLES_ORGANIZACION,
+  ROLES_TODOS,
+} from './sesion/roles'
 import { RutaProtegida } from './sesion/Sesion'
 
 export function App() {
@@ -49,6 +61,30 @@ export function App() {
         }
       />
       <Route
+        path="/tablero"
+        element={
+          <RutaProtegida roles={ROLES_GESTION}>
+            <TableroPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/postulaciones"
+        element={
+          <RutaProtegida roles={ROLES_GESTION}>
+            <PostulacionesPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/reuniones"
+        element={
+          <RutaProtegida roles={ROLES_TODOS}>
+            <ReunionesPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
         path="/gestion/:seccion?"
         element={
           <RutaProtegida roles={ROLES_GESTION}>
@@ -65,6 +101,22 @@ export function App() {
         }
       />
       <Route
+        path="/solicitudes-derechos"
+        element={
+          <RutaProtegida roles={ROLES_ADMINISTRADOR}>
+            <SolicitudesAdminPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/auditoria"
+        element={
+          <RutaProtegida roles={ROLES_ADMINISTRADOR}>
+            <AuditoriaPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
         path="/mis-evaluaciones"
         element={
           <RutaProtegida roles={ROLES_CANDIDATO}>
@@ -77,6 +129,14 @@ export function App() {
         element={
           <RutaProtegida roles={ROLES_CANDIDATO}>
             <RendirEvaluacionPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/mis-datos"
+        element={
+          <RutaProtegida roles={ROLES_CANDIDATO}>
+            <MisDatosPage />
           </RutaProtegida>
         }
       />

@@ -1,6 +1,6 @@
 import { pedirAuth } from './psicometria'
 
-// Contratos REST de Gestión (C-9, docs/arquitectura/contratos-gestion.md). Propuestos: los confirma GES-01 a GES-04.
+// Contratos REST de Gestión (C-9, docs/arquitectura/contratos-gestion.md).
 
 export type Paginado<T> = { items: T[]; total: number; page: number; pageSize: number }
 
@@ -40,6 +40,96 @@ export type CandidatoDto = {
   anonimizado: boolean
 }
 
+export type PostulacionDto = {
+  id: string
+  puestoId: string
+  puestoTitulo: string
+  empresaId: string
+  empresaRazonSocial: string
+  candidatoId: string
+  candidatoNombre: string
+  candidatoApellido: string
+  candidatoEmail: string
+  reclutadorId: string
+  estado: string
+  fechaAlta: string
+}
+
+export type FilaTableroDto = {
+  postulacionId: string
+  puestoId: string
+  puestoTitulo: string
+  empresaId: string
+  empresaRazonSocial: string
+  candidatoId: string
+  candidatoNombre: string
+  candidatoApellido: string
+  candidatoEmail: string
+  candidatoDocumento: string
+  etapa: string
+  fechaPostulacion: string
+  evaluacionesTotal: number
+  evaluacionesAsignadas: number
+  evaluacionesEnCurso: number
+  evaluacionesCorregidas: number
+  ultimaEvaluacionId: string | null
+}
+
+export type ReunionDto = {
+  id: string
+  postulacionId: string
+  puestoTitulo: string
+  candidatoNombreCompleto: string
+  fechaHora: string
+  modalidad: string
+  estado: string
+  participantesUsuarioIds: string[]
+}
+
+export type SolicitudDerechosDto = {
+  id: string
+  candidatoId: string
+  tipo: string
+  estado: string
+  fechaSolicitud: string
+  fechaVencimientoLegal: string
+  fechaResolucion: string | null
+  observaciones: string
+}
+
+export type DatosRectificacionDto = {
+  nombre: string
+  apellido: string
+  tipoDocumento?: string
+  numeroDocumento?: string
+  telefono?: string
+}
+
+export type ExportacionDatosCandidatoDto = {
+  candidatoId: string
+  email: string
+  nombre: string | null
+  apellido: string | null
+  tipoDocumento: string | null
+  numeroDocumento: string | null
+  telefono: string | null
+  anonimizado: boolean
+  fechaExportacion: string
+  consentimientos: { id: string; versionTexto: string; aceptaTratamientoDatos: boolean; aceptaUsoIA: boolean; fechaHora: string }[]
+  postulaciones: { postulacionId: string; puestoId: string; puestoTitulo: string; estado: string; fechaAlta: string }[]
+  evaluaciones: { evaluacionId: string; postulacionId: string; estado: string; fechaAsignacion: string; fechaEnvio: string | null }[]
+}
+
+export type EntradaAuditoriaDto = {
+  id: string
+  usuarioId: string | null
+  fechaHora: string
+  accion: string
+  entidad: string
+  entidadId: string
+  detalle: string
+}
+
 export const TAMANO_PAGINA = 10
 
 const pagina = (page: number, pageSize = TAMANO_PAGINA) => `page=${page}&pageSize=${pageSize}`
@@ -65,8 +155,8 @@ export const editarReclutador = (token: string, id: string, datos: { nombre: str
 export const cambiarEstadoReclutador = (token: string, id: string, activo: boolean) =>
   pedirAuth<ReclutadorDto>(token, `/api/reclutadores/${id}/estado`, json('PATCH', { activo }))
 
-export const listarPuestos = (token: string, page: number) =>
-  pedirAuth<Paginado<PuestoDto>>(token, `/api/puestos?${pagina(page)}`)
+export const listarPuestos = (token: string, page: number, pageSize?: number) =>
+  pedirAuth<Paginado<PuestoDto>>(token, `/api/puestos?${pagina(page, pageSize)}`)
 export const crearPuesto = (token: string, datos: { empresaId?: string; titulo: string; descripcion: string }) =>
   pedirAuth<PuestoDto>(token, '/api/puestos', json('POST', datos))
 export const editarPuesto = (token: string, id: string, datos: { titulo: string; descripcion: string }) =>
@@ -78,10 +168,86 @@ export const obtenerPerfilPuesto = (token: string, id: string) =>
 export const guardarPerfilPuesto = (token: string, id: string, perfil: PuestoDimensionDto[]) =>
   pedirAuth<PuestoDimensionDto[]>(token, `/api/puestos/${id}/perfil`, json('PUT', perfil))
 
-export const listarCandidatos = (token: string, page: number) =>
-  pedirAuth<Paginado<CandidatoDto>>(token, `/api/candidatos?${pagina(page)}`)
+export const listarCandidatos = (token: string, page: number, pageSize?: number) =>
+  pedirAuth<Paginado<CandidatoDto>>(token, `/api/candidatos?${pagina(page, pageSize)}`)
+export const crearCandidato = (
+  token: string,
+  datos: {
+    nombre: string
+    apellido: string
+    email: string
+    password?: string
+    tipoDocumento?: string
+    numeroDocumento?: string
+    telefono?: string
+    puestoId?: string
+  },
+) => pedirAuth<CandidatoDto>(token, '/api/candidatos', json('POST', datos))
 export const editarCandidato = (
   token: string,
   id: string,
   datos: { nombre: string; apellido: string; tipoDocumento: string; numeroDocumento: string; telefono: string },
 ) => pedirAuth<CandidatoDto>(token, `/api/candidatos/${id}`, json('PUT', datos))
+
+export const listarPostulaciones = (
+  token: string,
+  page: number,
+  filtros?: { puestoId?: string; candidatoId?: string; estado?: string },
+) => {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(TAMANO_PAGINA) })
+  if (filtros?.puestoId) params.set('puestoId', filtros.puestoId)
+  if (filtros?.candidatoId) params.set('candidatoId', filtros.candidatoId)
+  if (filtros?.estado) params.set('estado', filtros.estado)
+  return pedirAuth<Paginado<PostulacionDto>>(token, `/api/postulaciones?${params.toString()}`)
+}
+export const crearPostulacion = (token: string, datos: { puestoId: string; candidatoId: string }) =>
+  pedirAuth<PostulacionDto>(token, '/api/postulaciones', json('POST', datos))
+export const cambiarEstadoPostulacion = (token: string, id: string, estado: string) =>
+  pedirAuth<PostulacionDto>(token, `/api/postulaciones/${id}/estado`, json('PATCH', { estado }))
+
+export const consultarTablero = (
+  token: string,
+  page: number,
+  filtros?: { puestoId?: string; candidato?: string; etapa?: string },
+) => {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(TAMANO_PAGINA) })
+  if (filtros?.puestoId) params.set('puestoId', filtros.puestoId)
+  if (filtros?.candidato) params.set('candidato', filtros.candidato)
+  if (filtros?.etapa) params.set('etapa', filtros.etapa)
+  return pedirAuth<Paginado<FilaTableroDto>>(token, `/api/tablero?${params.toString()}`)
+}
+
+export const listarReuniones = (token: string, postulacionId?: string) => {
+  const qs = postulacionId ? `?postulacionId=${encodeURIComponent(postulacionId)}` : ''
+  return pedirAuth<ReunionDto[]>(token, `/api/reuniones${qs}`)
+}
+export const crearReunion = (token: string, datos: { postulacionId: string; fechaHora: string; modalidad: string }) =>
+  pedirAuth<ReunionDto>(token, '/api/reuniones', json('POST', datos))
+export const reprogramarReunion = (token: string, id: string, datos: { fechaHora: string; modalidad: string }) =>
+  pedirAuth<ReunionDto>(token, `/api/reuniones/${id}`, json('PUT', datos))
+export const cancelarReunion = (token: string, id: string) =>
+  pedirAuth<ReunionDto>(token, `/api/reuniones/${id}`, { method: 'DELETE' })
+
+export const listarSolicitudesDerechos = (token: string, page: number, filtros?: { estado?: string; tipo?: string }) => {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(TAMANO_PAGINA) })
+  if (filtros?.estado) params.set('estado', filtros.estado)
+  if (filtros?.tipo) params.set('tipo', filtros.tipo)
+  return pedirAuth<Paginado<SolicitudDerechosDto>>(token, `/api/solicitudes-derechos?${params.toString()}`)
+}
+export const crearSolicitudDerechos = (
+  token: string,
+  datos: { tipo: string; observaciones?: string; rectificacion?: DatosRectificacionDto },
+) => pedirAuth<SolicitudDerechosDto>(token, '/api/solicitudes-derechos', json('POST', datos))
+export const resolverSolicitudDerechos = (
+  token: string,
+  id: string,
+  datos: { estado: string; observaciones?: string; rectificacion?: DatosRectificacionDto },
+) => pedirAuth<SolicitudDerechosDto>(token, `/api/solicitudes-derechos/${id}`, json('PATCH', datos))
+export const exportarMisDatos = (token: string) =>
+  pedirAuth<ExportacionDatosCandidatoDto>(token, '/api/mis-datos/exportar')
+
+export const consultarAuditoria = (token: string, page: number, filtros?: { entidad?: string }) => {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(TAMANO_PAGINA) })
+  if (filtros?.entidad) params.set('entidad', filtros.entidad)
+  return pedirAuth<Paginado<EntradaAuditoriaDto>>(token, `/api/auditoria?${params.toString()}`)
+}
