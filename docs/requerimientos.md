@@ -163,7 +163,7 @@ Dueño: Equipo · Tareas: T4.6, T5.1
 Dueño: Equipo · Tareas: T4.6
 > Rendición y corrección operativas aunque el proveedor de IA no esté disponible.
 
-- [ ] Modo degradado probado con el proveedor caído
+- [x] Modo degradado probado con el proveedor caído
 
 ### RNF-05 — Interfaz responsive
 Dueño: Equipo · Tareas: T5.3
