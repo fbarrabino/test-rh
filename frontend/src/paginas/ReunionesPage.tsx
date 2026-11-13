@@ -38,13 +38,13 @@ export function ReunionesPage() {
 
   const [postulacionId, setPostulacionId] = useState(postulacionQuery)
   const [fechaHora, setFechaHora] = useState('')
-  const [modalidad, setModalidad] = useState('VIRTUAL')
+  const [modalidad, setModalidad] = useState('Virtual')
   const [guardando, setGuardando] = useState(false)
 
   // Reprogramación
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [editFechaHora, setEditFechaHora] = useState('')
-  const [editModalidad, setEditModalidad] = useState('VIRTUAL')
+  const [editModalidad, setEditModalidad] = useState('Virtual')
 
   const esGestion = sesion?.usuario.rol !== 'Candidato'
 
@@ -218,8 +218,8 @@ export function ReunionesPage() {
                   value={modalidad}
                   onChange={(e) => setModalidad(e.target.value)}
                 >
-                  <option value="VIRTUAL">Virtual</option>
-                  <option value="PRESENCIAL">Presencial</option>
+                  <option value="Virtual">Virtual</option>
+                  <option value="Presencial">Presencial</option>
                 </select>
               </div>
               <div className="abm-acciones">
@@ -253,8 +253,8 @@ export function ReunionesPage() {
                   value={editModalidad}
                   onChange={(e) => setEditModalidad(e.target.value)}
                 >
-                  <option value="VIRTUAL">Virtual</option>
-                  <option value="PRESENCIAL">Presencial</option>
+                  <option value="Virtual">Virtual</option>
+                  <option value="Presencial">Presencial</option>
                 </select>
               </div>
               <div className="abm-acciones">
