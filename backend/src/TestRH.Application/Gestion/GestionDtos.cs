@@ -98,6 +98,27 @@ public sealed record EditarPuestoRequest(
 
 public sealed record CambiarEstadoPuestoRequest(bool Activo);
 
+public sealed record PostulacionDto(
+    Guid Id,
+    Guid PuestoId,
+    string PuestoTitulo,
+    Guid EmpresaId,
+    string EmpresaRazonSocial,
+    Guid CandidatoId,
+    string CandidatoNombre,
+    string CandidatoApellido,
+    string CandidatoEmail,
+    Guid ReclutadorId,
+    string Estado,
+    DateTime FechaAlta);
+
+public sealed record CrearPostulacionRequest(
+    Guid PuestoId,
+    Guid CandidatoId,
+    Guid? ReclutadorId = null);
+
+public sealed record CambiarEstadoPostulacionRequest(string Estado);
+
 public sealed record ResultadoGestion<T>(
     T? Valor,
     IReadOnlyDictionary<string, string[]> Errores,

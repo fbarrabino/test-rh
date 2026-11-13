@@ -298,4 +298,93 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
             Assert.True(await db.BitacorasAuditoria.AnyAsync(b => b.Entidad == "Puesto" && b.EntidadId == puesto.Id));
         }
     }
+
+    [Fact]
+    public async Task Postulaciones_ciclo_de_vida_duplicados_aislamiento_atomicidad_y_contrato_C2()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+
+        var empA = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa Postulaciones A S.A.", CuitUnico()))).Content.ReadFromJsonAsync<EmpresaDto>();
+        var empB = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa Postulaciones B S.A.", CuitUnico()))).Content.ReadFromJsonAsync<EmpresaDto>();
+
+        var recA = await (await admin.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            empA!.Id, "Paula", "Diaz", $"paula-{Guid.NewGuid():N}@empa.com", "ClaveSegura123"))).Content.ReadFromJsonAsync<ReclutadorDto>();
+
+        using var clienteRecA = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Reclutador, empresaId: empA.Id, reclutadorId: recA!.Id);
+        using var clienteRecB = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Reclutador, empresaId: empB!.Id);
+
+        var puestoActivo = await (await clienteRecA.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(
+            null, "Desarrollador Backend", "APIs .NET 10"))).Content.ReadFromJsonAsync<PuestoDto>();
+        var puestoInactivo = await (await clienteRecA.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(
+            null, "Puesto Cerrado", "Puesto inactivo"))).Content.ReadFromJsonAsync<PuestoDto>();
+        await clienteRecA.PatchAsJsonAsync($"/api/puestos/{puestoInactivo!.Id}/estado", new CambiarEstadoPuestoRequest(false));
+
+        // 1. Atomicidad (IUnidadDeTrabajo): si se da de alta un candidato junto con una postulación a un puesto inactivo,
+        // falla la operación y NO queda el candidato huérfano en la base de datos.
+        var emailFallido = $"huerfano-{Guid.NewGuid():N}@correo.com";
+        var dniFallido = Random.Shared.Next(20_000_000, 49_999_999).ToString();
+        var respAtomicoFalla = await clienteRecA.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest(
+            "Pedro", "Huerfano", emailFallido, "Clave1234", "DNI", dniFallido, null, puestoInactivo.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, respAtomicoFalla.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.False(await db.Candidatos.AnyAsync(c => c.NumeroDocumento == dniFallido));
+        }
+
+        // 2. Alta de candidato y creación de postulación explícita en un segundo puesto
+        var candidato = await (await clienteRecA.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest(
+            "Martin", "Vega", $"martin-{Guid.NewGuid():N}@correo.com", "Clave1234", "DNI",
+            Random.Shared.Next(20_000_000, 49_999_999).ToString(), null))).Content.ReadFromJsonAsync<CandidatoDto>();
+
+        var respPost = await clienteRecA.PostAsJsonAsync("/api/postulaciones", new CrearPostulacionRequest(
+            puestoActivo!.Id, candidato!.Id));
+        Assert.Equal(HttpStatusCode.Created, respPost.StatusCode);
+        var postulacion = await respPost.Content.ReadFromJsonAsync<PostulacionDto>();
+        Assert.NotNull(postulacion);
+        Assert.Equal(Postulacion.Registrada, postulacion!.Estado);
+
+        // 3. Postulación duplicada al mismo puesto por el mismo candidato -> 400
+        var respDuplicada = await clienteRecA.PostAsJsonAsync("/api/postulaciones", new CrearPostulacionRequest(
+            puestoActivo.Id, candidato.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, respDuplicada.StatusCode);
+
+        // 4. Transiciones válidas: Registrada -> EnEvaluacion -> Evaluada -> EnEntrevista -> Cerrada
+        foreach (var siguiente in new[] { Postulacion.EnEvaluacion, Postulacion.Evaluada, Postulacion.EnEntrevista, Postulacion.Cerrada })
+        {
+            var r = await clienteRecA.PatchAsJsonAsync($"/api/postulaciones/{postulacion.Id}/estado", new CambiarEstadoPostulacionRequest(siguiente));
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            var act = await r.Content.ReadFromJsonAsync<PostulacionDto>();
+            Assert.Equal(siguiente, act!.Estado);
+        }
+
+        // 5. Transición inválida: Cerrada -> EnEvaluacion -> 400
+        var respInvalida = await clienteRecA.PatchAsJsonAsync(
+            $"/api/postulaciones/{postulacion.Id}/estado",
+            new CambiarEstadoPostulacionRequest(Postulacion.EnEvaluacion));
+        Assert.Equal(HttpStatusCode.BadRequest, respInvalida.StatusCode);
+
+        // 6. Aislamiento entre empresas: Reclutador B recibe 404 Not Found
+        Assert.Equal(HttpStatusCode.NotFound, (await clienteRecB.GetAsync($"/api/postulaciones/{postulacion.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await clienteRecB.PatchAsJsonAsync(
+            $"/api/postulaciones/{postulacion.Id}/estado",
+            new CambiarEstadoPostulacionRequest(Postulacion.Cerrada))).StatusCode);
+
+        // 7. Contrato C-2 (IPostulacionLectura) devuelve EmpresaId del puesto y Estado actual sin datos personales
+        using (var scope = factory.Services.CreateScope())
+        {
+            var c2 = scope.ServiceProvider.GetRequiredService<IPostulacionLectura>();
+            var lectura = await c2.ObtenerAsync(postulacion.Id);
+            Assert.NotNull(lectura);
+            Assert.Equal(empA.Id, lectura!.EmpresaId);
+            Assert.Equal(puestoActivo.Id, lectura.PuestoId);
+            Assert.Equal(candidato.Id, lectura.CandidatoId);
+            Assert.Equal(Postulacion.Cerrada, lectura.Estado);
+        }
+    }
 }

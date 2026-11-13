@@ -141,7 +141,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(p => p.Id);
             e.Property(p => p.Estado).HasMaxLength(40);
             e.HasIndex(p => new { p.PuestoId, p.CandidatoId }).IsUnique();
+            e.HasIndex(p => p.PuestoId);
             e.HasIndex(p => p.CandidatoId);
+            e.HasIndex(p => p.ReclutadorId);
+            e.HasIndex(p => p.Estado);
         });
 
         builder.Entity<ConsentimientoInformado>(e =>

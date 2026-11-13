@@ -30,6 +30,21 @@ public interface IGestionRepositorio
     Task<PostulacionLecturaDto?> ObtenerPostulacionLecturaAsync(Guid postulacionId, CancellationToken ct = default);
     Task<PuestoLecturaDto?> ObtenerPuestoLecturaAsync(Guid puestoId, CancellationToken ct = default);
 
+    // Postulaciones (GES-04)
+    Task<PaginadoDto<PostulacionDto>> ListarPostulacionesAsync(
+        Guid? empresaIdFiltro,
+        Guid? reclutadorIdFiltro,
+        Guid? candidatoIdFiltro,
+        Guid? puestoIdFiltro,
+        string? estadoFiltro,
+        int page,
+        int pageSize,
+        CancellationToken ct = default);
+    Task<Postulacion?> ObtenerPostulacionEntidadAsync(Guid id, CancellationToken ct = default);
+    Task<PostulacionDto?> ObtenerPostulacionDtoAsync(Guid id, CancellationToken ct = default);
+    Task<bool> ExistePostulacionAsync(Guid puestoId, Guid candidatoId, CancellationToken ct = default);
+    Task AgregarPostulacionAsync(Postulacion postulacion, CancellationToken ct = default);
+
     // Candidatos
     Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, CancellationToken ct = default);
     Task<Candidato?> ObtenerCandidatoAsync(Guid id, CancellationToken ct = default);
@@ -38,6 +53,7 @@ public interface IGestionRepositorio
     Task<CandidatoDto?> ObtenerCandidatoDtoAsync(Guid id, CancellationToken ct = default);
     Task<bool> CandidatoTienePostulacionEnEmpresaAsync(Guid candidatoId, Guid empresaId, Guid? reclutadorIdActual, CancellationToken ct = default);
     Task AgregarCandidatoAsync(Candidato candidato, CancellationToken ct = default);
+    Task DescartarCandidatoEnMemoriaAsync(Candidato candidato, CancellationToken ct = default);
     Task AsegurarVinculoCandidatoEmpresaAsync(Guid candidatoId, Guid reclutadorId, Guid? puestoId, DateTime fechaUtc, CancellationToken ct = default);
 
     Task GuardarCambiosAsync(CancellationToken ct = default);

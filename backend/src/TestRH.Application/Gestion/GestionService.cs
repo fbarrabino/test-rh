@@ -382,6 +382,128 @@ public sealed class GestionService(
     Task<PuestoLecturaDto?> IPostulacionLectura.ObtenerPuestoAsync(Guid puestoId, CancellationToken ct) =>
         repo.ObtenerPuestoLecturaAsync(puestoId, ct);
 
+    // ---------- Postulaciones (GES-04) ----------
+
+    public async Task<PaginadoDto<PostulacionDto>> ListarPostulacionesAsync(
+        int page = 1,
+        int pageSize = 10,
+        Guid? puestoId = null,
+        Guid? candidatoId = null,
+        string? estado = null,
+        CancellationToken ct = default)
+    {
+        var (p, ps) = NormalizarPaginacion(page, pageSize);
+
+        if (currentUser.Rol == Roles.Candidato)
+        {
+            if (currentUser.CandidatoId is null)
+                return new PaginadoDto<PostulacionDto>([], 0, p, ps);
+
+            return await repo.ListarPostulacionesAsync(null, null, currentUser.CandidatoId, puestoId, estado, p, ps, ct);
+        }
+
+        Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
+        Guid? filtroReclutador = currentUser.Rol == Roles.Administrador || filtroEmpresa is not null
+            ? null
+            : (currentUser.ReclutadorId ?? currentUser.UsuarioId);
+
+        return await repo.ListarPostulacionesAsync(filtroEmpresa, filtroReclutador, candidatoId, puestoId, estado, p, ps, ct);
+    }
+
+    public async Task<ResultadoGestion<PostulacionDto>> ObtenerPostulacionAsync(Guid id, CancellationToken ct = default)
+    {
+        var lectura = await repo.ObtenerPostulacionLecturaAsync(id, ct);
+        if (lectura is null || !PuedeAccederAPostulacion(lectura))
+            return ResultadoGestion<PostulacionDto>.RecursoNoEncontrado();
+
+        var dto = await repo.ObtenerPostulacionDtoAsync(id, ct);
+        return dto is null
+            ? ResultadoGestion<PostulacionDto>.RecursoNoEncontrado()
+            : ResultadoGestion<PostulacionDto>.Ok(dto);
+    }
+
+    public async Task<ResultadoGestion<PostulacionDto>> CrearPostulacionAsync(CrearPostulacionRequest req, CancellationToken ct = default)
+    {
+        if (req.PuestoId == Guid.Empty)
+            return ResultadoGestion<PostulacionDto>.Fallo("puestoId", "El puesto es obligatorio.");
+        if (req.CandidatoId == Guid.Empty)
+            return ResultadoGestion<PostulacionDto>.Fallo("candidatoId", "El candidato es obligatorio.");
+
+        var puesto = await repo.ObtenerPuestoConPerfilAsync(req.PuestoId, ct);
+        if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
+            return ResultadoGestion<PostulacionDto>.RecursoNoEncontrado();
+        if (!puesto.Activo)
+            return ResultadoGestion<PostulacionDto>.Fallo("puestoId", "No se pueden registrar postulaciones en un puesto inactivo.");
+
+        var empresa = await repo.ObtenerEmpresaAsync(puesto.EmpresaId, ct);
+        if (empresa is not null && !empresa.Activa)
+            return ResultadoGestion<PostulacionDto>.Fallo("empresaId", "No se pueden registrar postulaciones en una empresa inactiva.");
+
+        var candidato = await repo.ObtenerCandidatoAsync(req.CandidatoId, ct);
+        if (candidato is null || candidato.Anonimizado)
+            return ResultadoGestion<PostulacionDto>.Fallo("candidatoId", "El candidato seleccionado no existe o fue anonimizado.");
+
+        if (await repo.ExistePostulacionAsync(req.PuestoId, req.CandidatoId, ct))
+            return ResultadoGestion<PostulacionDto>.Fallo("candidatoId", "El candidato ya tiene una postulación activa o histórica para este puesto.");
+
+        var reclutadorId = req.ReclutadorId ?? currentUser.ReclutadorId ?? currentUser.UsuarioId ?? Guid.Empty;
+        if (reclutadorId == Guid.Empty)
+            return ResultadoGestion<PostulacionDto>.Fallo("reclutadorId", "El reclutador responsable es obligatorio.");
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        var postulacion = Postulacion.Registrar(req.PuestoId, req.CandidatoId, reclutadorId, ahora);
+
+        await uow.EjecutarAsync(async ctUow =>
+        {
+            await repo.AgregarPostulacionAsync(postulacion, ctUow);
+            await auditoria.RegistrarAsync(
+                AccionesAuditoria.Creacion,
+                nameof(Postulacion),
+                postulacion.Id,
+                $"Operacion=RegistroPostulacion;Estado={postulacion.Estado}",
+                ctUow);
+        }, ct);
+
+        var dto = await repo.ObtenerPostulacionDtoAsync(postulacion.Id, ct);
+        return ResultadoGestion<PostulacionDto>.Ok(dto!);
+    }
+
+    public async Task<ResultadoGestion<PostulacionDto>> CambiarEstadoPostulacionAsync(
+        Guid id,
+        string nuevoEstado,
+        CancellationToken ct = default)
+    {
+        var lectura = await repo.ObtenerPostulacionLecturaAsync(id, ct);
+        if (lectura is null || !PuedeAccederAPostulacion(lectura))
+            return ResultadoGestion<PostulacionDto>.RecursoNoEncontrado();
+
+        var postulacion = await repo.ObtenerPostulacionEntidadAsync(id, ct);
+        if (postulacion is null)
+            return ResultadoGestion<PostulacionDto>.RecursoNoEncontrado();
+
+        try
+        {
+            await uow.EjecutarAsync(async ctUow =>
+            {
+                var estadoAnterior = postulacion.Estado;
+                postulacion.CambiarEstado(nuevoEstado);
+                await auditoria.RegistrarAsync(
+                    AccionesAuditoria.Modificacion,
+                    nameof(Postulacion),
+                    postulacion.Id,
+                    $"Operacion=CambioEstadoPostulacion;Desde={estadoAnterior};Hacia={postulacion.Estado}",
+                    ctUow);
+            }, ct);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return ResultadoGestion<PostulacionDto>.Fallo("estado", ex.Message);
+        }
+
+        var dto = await repo.ObtenerPostulacionDtoAsync(id, ct);
+        return ResultadoGestion<PostulacionDto>.Ok(dto!);
+    }
+
     // ---------- Candidatos (Administrador y Reclutador) ----------
 
     public async Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(int page = 1, int pageSize = 10, CancellationToken ct = default)
@@ -436,15 +558,6 @@ public sealed class GestionService(
                 return ResultadoGestion<CandidatoDto>.Fallo("empresaId", "No se pueden realizar operaciones en una empresa inactiva.");
         }
 
-        if (req.PuestoId is { } pid && pid != Guid.Empty)
-        {
-            var puesto = await repo.ObtenerPuestoConPerfilAsync(pid, ct);
-            if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId))
-                return ResultadoGestion<CandidatoDto>.RecursoNoEncontrado();
-            if (!puesto.Activo)
-                return ResultadoGestion<CandidatoDto>.Fallo("puestoId", "No se pueden registrar postulaciones en un puesto inactivo.");
-        }
-
         var ahora = reloj.GetUtcNow().UtcDateTime;
         var reclutadorResponsableId = currentUser.ReclutadorId ?? currentUser.UsuarioId ?? Guid.Empty;
 
@@ -476,30 +589,70 @@ public sealed class GestionService(
             ? $"Cand!{Guid.NewGuid().ToString("N")[..8]}1aA"
             : req.Password;
 
-        var cuenta = await identidad.CrearCuentaConRolAsync(req.Email.Trim(), passwordInicial, Roles.Candidato, ct);
-        if (cuenta.Usuario is null)
-            return ResultadoGestion<CandidatoDto>.Fallo("email", cuenta.Errores.FirstOrDefault() ?? "No se pudo crear la cuenta del candidato.");
-
+        // GES-04: Candidato, su primera Postulacion y la entrada de auditoria se confirman juntos en IUnidadDeTrabajo.
         Candidato? nuevoCandidato = null;
-        await uow.EjecutarAsync(async ctUow =>
+        string? errorCreacionCuenta = null;
+        string? errorPostulacion = null;
+        try
         {
-            nuevoCandidato = Candidato.RegistrarCompleto(
-                cuenta.Usuario.Id,
-                req.Nombre,
-                req.Apellido,
-                req.TipoDocumento,
-                req.NumeroDocumento,
-                req.Telefono);
+            await uow.EjecutarAsync(async ctUow =>
+            {
+                var candidatoBorrador = Candidato.RegistrarCompleto(
+                    Guid.NewGuid(),
+                    req.Nombre,
+                    req.Apellido,
+                    req.TipoDocumento,
+                    req.NumeroDocumento,
+                    req.Telefono);
 
-            await repo.AgregarCandidatoAsync(nuevoCandidato, ctUow);
-            await repo.AsegurarVinculoCandidatoEmpresaAsync(nuevoCandidato.Id, reclutadorResponsableId, req.PuestoId, ahora, ctUow);
-            await auditoria.RegistrarAsync(
-                AccionesAuditoria.Creacion,
-                nameof(Candidato),
-                nuevoCandidato.Id,
-                "Operacion=AltaCandidato",
-                ctUow);
-        }, ct);
+                await repo.AgregarCandidatoAsync(candidatoBorrador, ctUow);
+
+                if (req.PuestoId is { } pid && pid != Guid.Empty)
+                {
+                    var puesto = await repo.ObtenerPuestoConPerfilAsync(pid, ctUow);
+                    if (puesto is null || !PuedeAccederAEmpresa(puesto.EmpresaId) || !puesto.Activo)
+                    {
+                        errorPostulacion = "El puesto seleccionado no existe o está inactivo.";
+                        throw new InvalidOperationException(errorPostulacion);
+                    }
+                }
+
+                // Quitar el borrador antes de que UserManager guarde el Usuario en el mismo DbContext.
+                await repo.DescartarCandidatoEnMemoriaAsync(candidatoBorrador, ctUow);
+
+                var cuenta = await identidad.CrearCuentaConRolAsync(req.Email.Trim(), passwordInicial, Roles.Candidato, ctUow);
+                if (cuenta.Usuario is null)
+                {
+                    errorCreacionCuenta = cuenta.Errores.FirstOrDefault() ?? "No se pudo crear la cuenta del candidato.";
+                    throw new InvalidOperationException(errorCreacionCuenta);
+                }
+
+                nuevoCandidato = Candidato.RegistrarCompleto(
+                    cuenta.Usuario.Id,
+                    req.Nombre,
+                    req.Apellido,
+                    req.TipoDocumento,
+                    req.NumeroDocumento,
+                    req.Telefono);
+
+                await repo.AgregarCandidatoAsync(nuevoCandidato, ctUow);
+                await repo.AsegurarVinculoCandidatoEmpresaAsync(nuevoCandidato.Id, reclutadorResponsableId, req.PuestoId, ahora, ctUow);
+                await auditoria.RegistrarAsync(
+                    AccionesAuditoria.Creacion,
+                    nameof(Candidato),
+                    nuevoCandidato.Id,
+                    "Operacion=AltaCandidato",
+                    ctUow);
+            }, ct);
+        }
+        catch (InvalidOperationException) when (errorCreacionCuenta is not null)
+        {
+            return ResultadoGestion<CandidatoDto>.Fallo("email", errorCreacionCuenta);
+        }
+        catch (InvalidOperationException) when (errorPostulacion is not null)
+        {
+            return ResultadoGestion<CandidatoDto>.Fallo("puestoId", errorPostulacion);
+        }
 
         var dto = await repo.ObtenerCandidatoDtoAsync(nuevoCandidato!.Id, ct);
         return ResultadoGestion<CandidatoDto>.Ok(dto!);
@@ -556,6 +709,16 @@ public sealed class GestionService(
 
     private bool PuedeAccederAEmpresa(Guid empresaId) =>
         currentUser.Rol == Roles.Administrador || currentUser.EmpresaId == empresaId;
+
+    private bool PuedeAccederAPostulacion(PostulacionLecturaDto postulacion)
+    {
+        if (currentUser.Rol == Roles.Administrador) return true;
+        if (currentUser.Rol == Roles.Candidato)
+            return currentUser.CandidatoId is not null && currentUser.CandidatoId == postulacion.CandidatoId;
+        if (postulacion.EmpresaId is { } empId && empId != Guid.Empty)
+            return currentUser.EmpresaId == empId;
+        return currentUser.ReclutadorId == postulacion.ReclutadorId || currentUser.UsuarioId == postulacion.ReclutadorId;
+    }
 
     private async Task<bool> PuedeAccederACandidatoAsync(Guid candidatoId, CancellationToken ct)
     {

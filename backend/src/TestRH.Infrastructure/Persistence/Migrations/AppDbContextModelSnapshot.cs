@@ -362,6 +362,12 @@ namespace TestRH.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CandidatoId");
 
+                    b.HasIndex("Estado");
+
+                    b.HasIndex("PuestoId");
+
+                    b.HasIndex("ReclutadorId");
+
                     b.HasIndex("PuestoId", "CandidatoId")
                         .IsUnique();
 
