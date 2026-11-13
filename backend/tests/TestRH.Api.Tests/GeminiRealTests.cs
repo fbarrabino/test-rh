@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -24,6 +25,11 @@ public class GeminiRealTests(TestRHFactory factory, ITestOutputHelper salida) : 
 {
     private const int Corridas = 4;
     private static readonly TimeSpan Meta = TimeSpan.FromSeconds(30);
+
+    // Lista propia de la prueba, independiente del guardarraíl de producción (que IA-04 vuelve configurable).
+    private static readonly Regex Veredicto = new(
+        @"\b(no\s+)?apt[oa]s?\b|\bid[oó]ne[oa]s?\b|recomend\w*\s+(su\s+)?contrat|\bdescartar\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     [FactConProveedorReal]
     public async Task Pocas_generaciones_con_Gemini_real_tardan_menos_de_30_s_y_no_traen_veredictos()
@@ -63,7 +69,7 @@ public class GeminiRealTests(TestRHFactory factory, ITestOutputHelper salida) : 
                 IEnumerable<string> textos = [c.Resumen, .. c.Dimensiones.SelectMany(d => new[] { d.Nombre, d.Descripcion }),
                     .. c.Coincidencias, .. c.Brechas, .. c.AspectosAProfundizar, .. informe.GuiaEntrevista!];
                 // Verificación independiente de la que ya hace la Facade: ningún veredicto en lo que llega al reclutador.
-                Assert.Null(GuardarrailContenidoIA.Buscar(TipoSalidaIA.InformePerfil, textos));
+                Assert.DoesNotContain(textos, t => Veredicto.IsMatch(t));
                 guardarrail = "pasó";
             }
             else guardarrail = "sin informe";
