@@ -28,8 +28,7 @@ public class InformesIAEndpointsTests(TestRHFactory factory) : IClassFixture<Tes
     {
         var (reclutador, _) = await ClienteConRolAsync(Roles.Reclutador);
         var (candidato, sesion) = await ClienteConRolAsync(Roles.Candidato);
-        var candidatos = await reclutador.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos");
-        var candidatoId = candidatos!.Single(c => c.UsuarioId == sesion.Usuario.Id).Id;
+        var candidatoId = sesion.Usuario.CandidatoId!.Value;
 
         var codigo = $"IA-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
         var instrumento = await (await reclutador.PostAsJsonAsync("/api/instrumentos", new GuardarInstrumentoRequest(

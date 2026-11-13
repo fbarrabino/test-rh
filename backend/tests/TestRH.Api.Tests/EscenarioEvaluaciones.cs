@@ -71,11 +71,11 @@ internal static class EscenarioEvaluaciones
                 ], [new ClaveEntradaDto("ORDEN", 1m, false)]),
             ]);
 
-    /// <summary>El reclutador crea un cuestionario propio y se lo asigna al candidato del usuario indicado.</summary>
-    public static async Task<EvaluacionResumenReclutadorDto> AsignarAsync(HttpClient reclutador, Guid usuarioCandidatoId)
+    /// <summary>El reclutador crea un cuestionario propio y se lo asigna al candidato indicado (usuario del registro).</summary>
+    public static async Task<EvaluacionResumenReclutadorDto> AsignarAsync(HttpClient reclutador, UsuarioDto candidato)
     {
-        var candidatos = await reclutador.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos");
-        var candidatoId = candidatos!.Single(c => c.UsuarioId == usuarioCandidatoId).Id;
+        // El listado de candidatos solo muestra los que tienen una postulación visible (EVA-04): se usa el id del registro.
+        var candidatoId = candidato.CandidatoId ?? throw new InvalidOperationException("El usuario no es un candidato.");
 
         var codigo = $"AIS-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
         var rInst = await reclutador.PostAsJsonAsync("/api/instrumentos", InstrumentoFicticio(codigo));

@@ -21,7 +21,7 @@ public class AuditoriaEndpointsTests(TestRHFactory factory) : IClassFixture<Test
         var (candidato, sesionCandidato) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
         var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
 
-        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesionCandidato.Usuario.Id);
+        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesionCandidato.Usuario);
         var url = $"/api/mis-evaluaciones/{asignada.Id}";
 
         var iniciada = await (await candidato.PostAsJsonAsync($"{url}/iniciar", new IniciarEvaluacionRequest(true, true)))

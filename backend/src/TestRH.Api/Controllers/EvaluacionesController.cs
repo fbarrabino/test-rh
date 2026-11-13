@@ -26,11 +26,14 @@ public sealed class EvaluacionesController(EvaluacionService servicio) : Control
     [HttpPost("evaluaciones")]
     [ProducesResponseType<EvaluacionResumenReclutadorDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Asignar(AsignarEvaluacionRequest req, CancellationToken ct)
     {
         if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
 
-        var resultado = await servicio.AsignarAsync(usuarioId, req, ct);
+        // Postulación inexistente, de otro candidato o de otra empresa: 404 (ADR 0005).
+        var resultado = await servicio.AsignarAsync(usuarioId, User.IsInRole(Roles.Administrador), req, ct);
+        if (resultado is null) return NotFound();
         if (!resultado.Exito) return Errores(resultado.Errores);
 
         return Created("/api/evaluaciones", resultado.Valor);

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
 using TestRH.Application.Gestion;
 using TestRH.Application.Psicometria;
 using TestRH.Domain;
@@ -13,7 +14,8 @@ public sealed class CandidatosController(GestionService gestion, EvaluacionServi
 {
     /// <summary>
     /// Cuando recibe <c>page</c> devuelve el listado paginado de <see cref="CandidatoDto"/> filtrado por empresa (C-9, GES-02).
-    /// Sin <c>page</c> devuelve el listado de <see cref="CandidatoAsignableDto"/> para asignación de evaluaciones.
+    /// Sin <c>page</c> devuelve el listado de <see cref="CandidatoAsignableDto"/> para asignación de evaluaciones:
+    /// el Administrador ve todos y el reclutador, solo los candidatos con una postulación suya o de su empresa (D-06, EVA-04).
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Listar(
@@ -24,7 +26,8 @@ public sealed class CandidatosController(GestionService gestion, EvaluacionServi
         if (page is not null)
             return Ok(await gestion.ListarCandidatosAsync(page.Value, pageSize, ct));
 
-        return Ok(await evaluaciones.ListarCandidatosAsignablesAsync(ct));
+        if (!Guid.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var usuarioId)) return Unauthorized();
+        return Ok(await evaluaciones.ListarCandidatosAsignablesAsync(usuarioId, User.IsInRole(Roles.Administrador), ct));
     }
 
     [HttpGet("{id:guid}")]
