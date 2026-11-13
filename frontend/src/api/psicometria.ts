@@ -244,7 +244,7 @@ export type EvaluacionParaRendirDto = {
   siguienteItemId: string | null
 }
 
-async function pedirAuth<T>(token: string, url: string, init?: RequestInit): Promise<T> {
+export async function pedirAuth<T>(token: string, url: string, init?: RequestInit): Promise<T> {
   let respuesta: Response
   try {
     respuesta = await fetch(url, {

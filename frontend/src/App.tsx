@@ -1,12 +1,14 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { EvaluacionesReclutadorPage } from './paginas/EvaluacionesReclutadorPage'
+import { GestionPage } from './paginas/GestionPage'
 import { InicioPage } from './paginas/InicioPage'
 import { InstrumentosPage } from './paginas/InstrumentosPage'
 import { LoginPage } from './paginas/LoginPage'
 import { MisEvaluacionesPage } from './paginas/MisEvaluacionesPage'
+import { PerfilPuestoPage } from './paginas/PerfilPuestoPage'
 import { RegistroPage } from './paginas/RegistroPage'
 import { RendirEvaluacionPage } from './paginas/RendirEvaluacionPage'
-import { ROLES_CANDIDATO, ROLES_GESTION } from './sesion/roles'
+import { ROLES_CANDIDATO, ROLES_GESTION, ROLES_ORGANIZACION } from './sesion/roles'
 import { RutaProtegida } from './sesion/Sesion'
 
 export function App() {
@@ -43,6 +45,22 @@ export function App() {
         element={
           <RutaProtegida roles={ROLES_GESTION}>
             <EvaluacionesReclutadorPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/gestion/:seccion?"
+        element={
+          <RutaProtegida roles={ROLES_GESTION}>
+            <GestionPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/gestion/puestos/:id/perfil"
+        element={
+          <RutaProtegida roles={ROLES_ORGANIZACION}>
+            <PerfilPuestoPage />
           </RutaProtegida>
         }
       />
