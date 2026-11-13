@@ -37,14 +37,14 @@ Búsqueda manual en el árbol y en el historial (`git log -G` por claves, `Passw
 ## 7. Hallazgos
 | ID | Sev. | Hallazgo | Evidencia | Corrección propuesta | Estado |
 |---|---|---|---|---|---|
-| H-01 | Media | Las respuestas de psicometría para el reclutador incluyen identidad: `EvaluacionResumenReclutadorDto` (`/api/evaluaciones`) trae `CandidatoNombreCompleto` y `CandidatoEmail`; `CandidatoAsignableDto` (`GET /api/candidatos` sin `page`) trae nombre, apellido y correo. El punto 5 de SEG-01 pide que no haya identidad en `psicometria`. | `PsicometriaDtos.cs` líneas 186–192 y 214–231 | Decidir con el equipo si es excepción de diseño (pantalla del reclutador) o si se separa en un DTO de identidad aparte; `/api/informe` e `ia` salen sin identidad. | Abierto |
-| H-02 | Media | No hay cierre de sesión ni revocación: el JWT (60 min) sigue válido tras salir. No existe endpoint de logout. | `Program.cs`, `AuthController` | Lista de revocación por `jti` o `SecurityStamp` validado en `OnTokenValidated`; bajar la expiración. | Abierto |
-| H-03 | Baja | Sin cabeceras de seguridad (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, CSP) ni `UseHsts`. | `Program.cs` | Middleware de cabeceras y `UseHsts` fuera de Development. | Abierto |
-| H-04 | Baja | Sin política CORS explícita. Hoy ningún origen ajeno recibe `Access-Control-Allow-Origin` (cubierto por test). El front usa proxy `/api`. | `Program.cs` | Dejarlo así o definir una política cerrada al origen del front en producción. | Abierto (informativo) |
-| H-05 | Baja | `AllowedHosts: "*"`. | `appsettings.json` | Restringir al host de producción. | Abierto |
+| H-01 | Media | Las respuestas de psicometría para el reclutador incluyen identidad: `EvaluacionResumenReclutadorDto` (`/api/evaluaciones`) trae `CandidatoNombreCompleto` y `CandidatoEmail`; `CandidatoAsignableDto` (`GET /api/candidatos` sin `page`) trae nombre, apellido y correo. El punto 5 de SEG-01 pide que no haya identidad en `psicometria`. | `PsicometriaDtos.cs` líneas 186–192 y 214–231 | Aceptada como excepción de diseño: la pantalla del reclutador necesita identificar al candidato; está autenticada y con aislamiento verificado. `informe` e `ia` salen sin identidad. Mejora opcional: DTO de identidad aparte (#43). | Aceptado, #43 |
+| H-02 | Media | No hay cierre de sesión ni revocación: el JWT (60 min) sigue válido tras salir. No existe endpoint de logout. | `Program.cs`, `AuthController` | Lista de revocación por `jti` o `SecurityStamp` validado en `OnTokenValidated`; bajar la expiración. | Abierto, #39 |
+| H-03 | Baja | Sin cabeceras de seguridad (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, CSP) ni `UseHsts`. | `Program.cs` | Middleware de cabeceras y `UseHsts` fuera de Development. | Abierto, #40 |
+| H-04 | Baja | Sin política CORS explícita. Hoy ningún origen ajeno recibe `Access-Control-Allow-Origin` (cubierto por test). El front usa proxy `/api`. | `Program.cs` | Dejarlo así o definir una política cerrada al origen del front en producción. | Abierto, #41 |
+| H-05 | Baja | `AllowedHosts: "*"`. | `appsettings.json` | Restringir al host de producción. | Abierto, #42 |
 | H-06 | Info | Credenciales de prueba del CI versionadas (efímeras, sin acceso a datos reales). | `ci.yml` | Mover a secrets de GitHub si el repo se vuelve público. | Aceptado |
 
 Sin hallazgos críticos, por lo que no se agregaron tests permanentes más allá de la matriz y los casos de §2–§4, que ya quedan en el repo.
 
 ## 8. Issues / FIX
-Pendiente de crear como Issues y tareas FIX con su dueño (H-01 a H-05). Los dueños los define el equipo.
+Issues creados: #39 (H-02), #40 (H-03), #41 (H-04), #42 (H-05) y #43 (H-01). Dueños a asignar por el equipo.
