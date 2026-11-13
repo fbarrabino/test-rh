@@ -361,8 +361,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(b => b.Id);
             e.Property(b => b.Nombre).HasMaxLength(200);
             e.HasIndex(b => b.PuestoId);
-            // INT-01: FK entre esquemas. Bateria.PuestoId = Postulacion.PuestoId sigue siendo regla de servicio.
-            e.HasOne<Puesto>().WithMany().HasForeignKey(b => b.PuestoId).OnDelete(DeleteBehavior.Restrict);
+            // PuestoId es referencia lógica al esquema gestion (sin FK; se activa en INT-01). Se valida por C-2.
 
             e.HasMany(b => b.Instrumentos)
                 .WithOne()

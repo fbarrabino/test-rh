@@ -36,7 +36,7 @@ internal static class InstrumentosFicticios
             if (Cache.TryGetValue(codigo, out var enCache)) return enCache;
 
             var repo = new RepositorioCaptura();
-            var resultado = await new InstrumentoService(repo, new UnidadDirecta()).ImportarJsonAsync(LeerPlantilla(codigo));
+            var resultado = await new InstrumentoService(repo, new UnidadDirecta(), new PuestosFake()).ImportarJsonAsync(LeerPlantilla(codigo));
             if (!resultado.Exito || repo.Capturado is null)
                 throw new InvalidDataException(
                     $"La importación C-12 de '{codigo}' falló: {string.Join(" | ", resultado.Errores)}");

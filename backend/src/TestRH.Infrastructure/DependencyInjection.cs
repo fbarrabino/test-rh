@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddSingleton<ICorrectorFactory, CorrectorFactory>();
         services.AddScoped<IPsicometriaRepositorio, PsicometriaRepositorio>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+        services.AddScoped<IContratoPuestos, ContratoPuestos>();
         services.AddScoped<IAuditoriaRepositorio, AuditoriaRepositorio>();
         services.AddScoped<AuditoriaService>();
         services.AddScoped<IAuditoriaRegistro>(sp => sp.GetRequiredService<AuditoriaService>());

@@ -1650,15 +1650,6 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("TestRH.Domain.Psicometria.Bateria", b =>
-                {
-                    b.HasOne("TestRH.Domain.Gestion.Puesto", null)
-                        .WithMany()
-                        .HasForeignKey("PuestoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("TestRH.Domain.Psicometria.BateriaInstrumento", b =>
                 {
                     b.HasOne("TestRH.Domain.Psicometria.Bateria", null)

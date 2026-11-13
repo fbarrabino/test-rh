@@ -6,7 +6,7 @@ namespace TestRH.Application.Psicometria;
 /// <summary>
 /// Gestión de instrumentos psicológicos, versionado inmutable, importación C-12 y baterías (RF-03, EVA-01).
 /// </summary>
-public sealed class InstrumentoService(IPsicometriaRepositorio repo, IUnidadDeTrabajo unidadDeTrabajo) : ICatalogoInstrumentos
+public sealed class InstrumentoService(IPsicometriaRepositorio repo, IUnidadDeTrabajo unidadDeTrabajo, IContratoPuestos puestos) : ICatalogoInstrumentos
 {
     public async Task<IReadOnlyList<InstrumentoResumenDto>> ListarAsync(CancellationToken ct = default)
     {
@@ -239,6 +239,9 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo, IUnidadDeTr
             return ResultadoOperacion<BateriaDto>.Fallo("El nombre de la batería es obligatorio.");
         if (req.Instrumentos is null || req.Instrumentos.Count == 0)
             return ResultadoOperacion<BateriaDto>.Fallo("La batería debe incluir al menos un instrumento.");
+
+        if (req.PuestoId is { } puestoId && !await puestos.ExistePuestoAsync(puestoId, ct))
+            return ResultadoOperacion<BateriaDto>.Fallo("El puesto indicado no existe.");
 
         var ids = req.Instrumentos.Select(i => i.InstrumentoId).Distinct().ToList();
         var instrumentos = (await repo.ObtenerInstrumentosCompletosAsync(ids, ct)).ToDictionary(i => i.Id);
