@@ -489,4 +489,127 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
         Assert.Empty(intentoCruzarEmpresa!.Items);
         Assert.Equal(0, intentoCruzarEmpresa.Total);
     }
+
+    [Fact]
+    public async Task Solicitudes_derechos_acceso_rectificacion_y_supresion_anonimizacion_ADR0004()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+        var (reclutador, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
+        var (clienteCandidato, sesionCand) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
+        var candidatoId = sesionCand.Usuario.CandidatoId!.Value;
+        var emailOriginal = sesionCand.Usuario.Email;
+
+        // Asignar y rendir una evaluación completa para comprobar que psicometria se preserva tras la supresión
+        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesionCand.Usuario.Id);
+        var urlEval = $"/api/mis-evaluaciones/{asignada.Id}";
+        var iniciada = await (await clienteCandidato.PostAsJsonAsync($"{urlEval}/iniciar", new IniciarEvaluacionRequest(true, true)))
+            .Content.ReadFromJsonAsync<EvaluacionParaRendirDto>();
+        foreach (var item in iniciada!.Items)
+        {
+            await clienteCandidato.PutAsJsonAsync($"{urlEval}/respuestas", new GuardarRespuestaRequest(item.Id, item.Opciones[0].Id, 750));
+        }
+        var envio = await clienteCandidato.PostAsync($"{urlEval}/enviar", null);
+        Assert.Equal(HttpStatusCode.OK, envio.StatusCode);
+
+        // 1. Derecho de Acceso: exportar mis datos (/api/mis-datos/exportar)
+        var exportacion = await clienteCandidato.GetFromJsonAsync<ExportacionDatosCandidatoDto>("/api/mis-datos/exportar");
+        Assert.NotNull(exportacion);
+        Assert.Equal(candidatoId, exportacion!.CandidatoId);
+        Assert.Equal(emailOriginal, exportacion.Email);
+        Assert.NotEmpty(exportacion.Consentimientos);
+        Assert.NotEmpty(exportacion.Postulaciones);
+        Assert.Contains(exportacion.Evaluaciones, e => e.EvaluacionId == asignada.Id);
+
+        // 2. Derecho de Rectificación: presentar solicitud y resolverla actualizando datos del candidato
+        var dniRectificado = Random.Shared.Next(20_000_000, 49_999_999).ToString();
+        var rSolRect = await clienteCandidato.PostAsJsonAsync("/api/solicitudes-derechos", new CrearSolicitudDerechosRequest(
+            TiposSolicitudDerechos.Rectificacion,
+            "Solicito actualizar documento y teléfono."));
+        Assert.Equal(HttpStatusCode.Created, rSolRect.StatusCode);
+        var solRect = await rSolRect.Content.ReadFromJsonAsync<SolicitudDerechosDto>();
+
+        var rResolverRect = await admin.PatchAsJsonAsync($"/api/solicitudes-derechos/{solRect!.Id}", new ResolverSolicitudDerechosRequest(
+            EstadosSolicitudDerechos.Resuelta,
+            "Datos rectificados según solicitud.",
+            new DatosRectificacionDto("NombreRectificado", "ApellidoRectificado", "DNI", dniRectificado, "11-7777-8888")));
+        Assert.Equal(HttpStatusCode.OK, rResolverRect.StatusCode);
+
+        // 3. Derecho de Supresión (ADR 0004): presentar solicitud
+        var rSolSup = await clienteCandidato.PostAsJsonAsync("/api/solicitudes-derechos", new CrearSolicitudDerechosRequest(
+            TiposSolicitudDerechos.Supresion,
+            "Solicito la supresión de mis datos personales."));
+        Assert.Equal(HttpStatusCode.Created, rSolSup.StatusCode);
+        var solSup = await rSolSup.Content.ReadFromJsonAsync<SolicitudDerechosDto>();
+
+        // 3a. Si la transacción de supresión falla a mitad de camino, Candidato conserva sus datos y la solicitud sigue Pendiente
+        using (var scopeFallo = factory.Services.CreateScope())
+        {
+            var dbFallo = scopeFallo.ServiceProvider.GetRequiredService<AppDbContext>();
+            var servicioFallo = scopeFallo.ServiceProvider.GetRequiredService<DerechosDatosService>();
+            var candEntidad = await dbFallo.Candidatos.FirstAsync(c => c.Id == candidatoId);
+            var solEntidad = await dbFallo.SolicitudesDerechos.FirstAsync(s => s.Id == solSup!.Id);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servicioFallo.EjecutarSupresionTransaccionalAsync(
+                    candEntidad,
+                    solEntidad,
+                    DateTime.UtcNow,
+                    "Intento fallido",
+                    CancellationToken.None,
+                    _ => throw new InvalidOperationException("Falla simulada a mitad de la supresión.")));
+        }
+
+        using (var scopeVerifFallo = factory.Services.CreateScope())
+        {
+            var dbVerif = scopeVerifFallo.ServiceProvider.GetRequiredService<AppDbContext>();
+            var candIntacto = await dbVerif.Candidatos.AsNoTracking().FirstAsync(c => c.Id == candidatoId);
+            var solIntacta = await dbVerif.SolicitudesDerechos.AsNoTracking().FirstAsync(s => s.Id == solSup!.Id);
+            Assert.False(candIntacto.Anonimizado);
+            Assert.Equal("NombreRectificado", candIntacto.Nombre);
+            Assert.Equal(EstadosSolicitudDerechos.Pendiente, solIntacta.Estado);
+        }
+
+        // 3b. Resolver la solicitud de supresión exitosamente
+        var rResolverSup = await admin.PatchAsJsonAsync($"/api/solicitudes-derechos/{solSup!.Id}", new ResolverSolicitudDerechosRequest(
+            EstadosSolicitudDerechos.Resuelta,
+            "Anonimización completada conforme a ADR 0004."));
+        Assert.Equal(HttpStatusCode.OK, rResolverSup.StatusCode);
+
+        // Verificar efectos de la supresión en todos los esquemas
+        using (var scopeFinal = factory.Services.CreateScope())
+        {
+            var db = scopeFinal.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var candAnon = await db.Candidatos.AsNoTracking().FirstAsync(c => c.Id == candidatoId);
+            Assert.True(candAnon.Anonimizado);
+            Assert.NotNull(candAnon.FechaAnonimizacion);
+            Assert.Null(candAnon.Nombre);
+            Assert.Null(candAnon.Apellido);
+            Assert.Null(candAnon.TipoDocumento);
+            Assert.Null(candAnon.NumeroDocumento);
+            Assert.Null(candAnon.Telefono);
+
+            var usuarioAnon = await db.Users.AsNoTracking().FirstAsync(u => u.Id == sesionCand.Usuario.Id);
+            Assert.NotEqual(emailOriginal, usuarioAnon.Email);
+            Assert.StartsWith("anonimizado-", usuarioAnon.Email);
+
+            // Los registros de psicometria permanecen intactos
+            Assert.True(await db.Evaluaciones.AsNoTracking().AnyAsync(e => e.Id == asignada.Id));
+            Assert.True(await db.Respuestas.AsNoTracking().AnyAsync(r => r.EvaluacionId == asignada.Id));
+            Assert.True(await db.Puntajes.AsNoTracking().AnyAsync(p => p.EvaluacionId == asignada.Id));
+            Assert.True(await db.ResultadosValidez.AsNoTracking().AnyAsync(v => v.EvaluacionId == asignada.Id));
+
+            // Bitácora de auditoría contiene la entrada de supresión sin datos personales
+            var entradaSupresion = await db.BitacorasAuditoria.AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Entidad == "Candidato" && b.EntidadId == candidatoId && b.Accion == "Anonimizacion");
+            Assert.NotNull(entradaSupresion);
+            Assert.DoesNotContain(emailOriginal, entradaSupresion!.Detalle);
+            Assert.DoesNotContain(dniRectificado, entradaSupresion.Detalle);
+        }
+
+        // El candidato anonimizado ya no puede iniciar sesión
+        using var anon = factory.CreateClient();
+        var respLogin = await anon.PostAsJsonAsync("/api/auth/login", new LoginRequest(emailOriginal, EscenarioEvaluaciones.Password));
+        Assert.Equal(HttpStatusCode.Unauthorized, respLogin.StatusCode);
+    }
 }

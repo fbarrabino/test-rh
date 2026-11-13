@@ -69,5 +69,18 @@ public interface IGestionRepositorio
         int pageSize,
         CancellationToken ct = default);
 
+    // Solicitudes de Derechos y Exportación (GES-08)
+    Task<PaginadoDto<SolicitudDerechosDto>> ListarSolicitudesDerechosAsync(
+        Guid? candidatoIdFiltro,
+        string? estadoFiltro,
+        string? tipoFiltro,
+        int page,
+        int pageSize,
+        CancellationToken ct = default);
+    Task<SolicitudDerechos?> ObtenerSolicitudDerechosAsync(Guid id, CancellationToken ct = default);
+    Task AgregarSolicitudDerechosAsync(SolicitudDerechos solicitud, CancellationToken ct = default);
+    Task AnonimizarUsuarioDeCandidatoAsync(Guid usuarioId, Guid candidatoId, CancellationToken ct = default);
+    Task<IReadOnlyList<ConsentimientoExportadoDto>> ListarConsentimientosDeCandidatoAsync(Guid candidatoId, CancellationToken ct = default);
+
     Task GuardarCambiosAsync(CancellationToken ct = default);
 }

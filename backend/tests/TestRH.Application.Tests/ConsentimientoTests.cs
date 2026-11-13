@@ -140,6 +140,11 @@ public sealed class ConsentimientoTests
         public Task DescartarCandidatoEnMemoriaAsync(Candidato candidato, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AsegurarVinculoCandidatoEmpresaAsync(Guid candidatoId, Guid reclutadorId, Guid? puestoId, DateTime fechaUtc, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<PaginadoDto<TestRH.Domain.Especificaciones.FilaTableroConsulta>> ConsultarTableroAsync(TestRH.Domain.Especificaciones.ISpecification<TestRH.Domain.Especificaciones.FilaTableroConsulta>? especificacion, int page, int pageSize, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginadoDto<SolicitudDerechosDto>> ListarSolicitudesDerechosAsync(Guid? candidatoIdFiltro, string? estadoFiltro, string? tipoFiltro, int page, int pageSize, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<SolicitudDerechos?> ObtenerSolicitudDerechosAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task AgregarSolicitudDerechosAsync(SolicitudDerechos solicitud, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task AnonimizarUsuarioDeCandidatoAsync(Guid usuarioId, Guid candidatoId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<ConsentimientoExportadoDto>> ListarConsentimientosDeCandidatoAsync(Guid candidatoId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task GuardarCambiosAsync(CancellationToken ct = default) => Task.CompletedTask;
     }
 }

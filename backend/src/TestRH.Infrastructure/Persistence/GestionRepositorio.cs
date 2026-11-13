@@ -556,6 +556,94 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         return new PaginadoDto<FilaTableroConsulta>(items, total, page, pageSize);
     }
 
+    // ---------- Solicitudes de Derechos y Exportación (GES-08) ----------
+
+    public async Task<PaginadoDto<SolicitudDerechosDto>> ListarSolicitudesDerechosAsync(
+        Guid? candidatoIdFiltro,
+        string? estadoFiltro,
+        string? tipoFiltro,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        var query = db.SolicitudesDerechos.AsNoTracking().AsQueryable();
+
+        if (candidatoIdFiltro is { } candId && candId != Guid.Empty)
+            query = query.Where(s => s.CandidatoId == candId);
+
+        if (!string.IsNullOrWhiteSpace(estadoFiltro))
+        {
+            var est = estadoFiltro.Trim();
+            query = query.Where(s => s.Estado == est);
+        }
+
+        if (!string.IsNullOrWhiteSpace(tipoFiltro))
+        {
+            var t = tipoFiltro.Trim();
+            query = query.Where(s => s.Tipo == t);
+        }
+
+        var total = await query.CountAsync(ct);
+        var entidades = await query
+            .OrderByDescending(s => s.FechaSolicitud)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        var items = entidades
+            .Select(s => new SolicitudDerechosDto(
+                s.Id,
+                s.CandidatoId,
+                s.Tipo,
+                s.Estado,
+                s.FechaSolicitud,
+                s.CalcularFechaVencimientoLegal(),
+                s.FechaResolucion,
+                s.Observaciones))
+            .ToList();
+
+        return new PaginadoDto<SolicitudDerechosDto>(items, total, page, pageSize);
+    }
+
+    public Task<SolicitudDerechos?> ObtenerSolicitudDerechosAsync(Guid id, CancellationToken ct = default) =>
+        db.SolicitudesDerechos.FirstOrDefaultAsync(s => s.Id == id, ct);
+
+    public Task AgregarSolicitudDerechosAsync(SolicitudDerechos solicitud, CancellationToken ct = default)
+    {
+        db.SolicitudesDerechos.Add(solicitud);
+        return Task.CompletedTask;
+    }
+
+    public async Task AnonimizarUsuarioDeCandidatoAsync(Guid usuarioId, Guid candidatoId, CancellationToken ct = default)
+    {
+        var usuario = await db.Users.FirstOrDefaultAsync(u => u.Id == usuarioId, ct);
+        if (usuario is null) return;
+
+        var emailAnonimo = $"anonimizado-{candidatoId:N}@suprimido.local";
+        usuario.Email = emailAnonimo;
+        usuario.NormalizedEmail = emailAnonimo.ToUpperInvariant();
+        usuario.UserName = emailAnonimo;
+        usuario.NormalizedUserName = emailAnonimo.ToUpperInvariant();
+        usuario.PasswordHash = null;
+        usuario.SecurityStamp = Guid.NewGuid().ToString("N");
+        usuario.LockoutEnabled = true;
+        usuario.LockoutEnd = DateTimeOffset.MaxValue;
+    }
+
+    public async Task<IReadOnlyList<ConsentimientoExportadoDto>> ListarConsentimientosDeCandidatoAsync(
+        Guid candidatoId,
+        CancellationToken ct = default) =>
+        await db.Consentimientos.AsNoTracking()
+            .Where(c => c.CandidatoId == candidatoId)
+            .OrderByDescending(c => c.FechaHora)
+            .Select(c => new ConsentimientoExportadoDto(
+                c.Id,
+                c.VersionTexto,
+                c.AceptaTratamientoDatos,
+                c.AceptaUsoIA,
+                c.FechaHora))
+            .ToListAsync(ct);
+
     public Task GuardarCambiosAsync(CancellationToken ct = default) =>
         db.SaveChangesAsync(ct);
 }

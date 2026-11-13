@@ -464,6 +464,45 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("Reclutador", "gestion");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Gestion.SolicitudDerechos", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CandidatoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime?>("FechaResolucion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("FechaSolicitud")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Observaciones")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CandidatoId");
+
+                    b.HasIndex("Estado");
+
+                    b.ToTable("SolicitudDerechos", "gestion");
+                });
+
             modelBuilder.Entity("TestRH.Domain.IA.InformeIA", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1375,6 +1414,15 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.HasOne("TestRH.Infrastructure.Identity.Usuario", null)
                         .WithOne()
                         .HasForeignKey("TestRH.Domain.Gestion.Reclutador", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.SolicitudDerechos", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Candidato", null)
+                        .WithMany()
+                        .HasForeignKey("CandidatoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

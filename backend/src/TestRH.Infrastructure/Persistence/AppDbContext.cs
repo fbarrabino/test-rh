@@ -28,6 +28,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Candidato> Candidatos => Set<Candidato>();
     public DbSet<Postulacion> Postulaciones => Set<Postulacion>();
     public DbSet<ConsentimientoInformado> Consentimientos => Set<ConsentimientoInformado>();
+    public DbSet<SolicitudDerechos> SolicitudesDerechos => Set<SolicitudDerechos>();
 
     // Esquema psicometria (sin columnas de identificación - ADR 0001)
     public DbSet<Instrumento> Instrumentos => Set<Instrumento>();
@@ -153,6 +154,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(c => c.Id);
             e.Property(c => c.VersionTexto).HasMaxLength(20);
             e.HasIndex(c => c.CandidatoId);
+        });
+
+        builder.Entity<SolicitudDerechos>(e =>
+        {
+            e.ToTable("SolicitudDerechos", Gestion);
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Tipo).HasMaxLength(30);
+            e.Property(s => s.Estado).HasMaxLength(30);
+            e.Property(s => s.Observaciones).HasMaxLength(1000);
+            e.HasIndex(s => s.CandidatoId);
+            e.HasIndex(s => s.Estado);
+            e.HasOne<Candidato>().WithMany().HasForeignKey(s => s.CandidatoId).OnDelete(DeleteBehavior.Restrict);
         });
 
         ConfigurarPsicometria(builder);
