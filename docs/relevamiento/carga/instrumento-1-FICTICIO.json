@@ -1,0 +1,451 @@
+{
+  "origen": "FICTICIO",
+  "instrumento": {
+    "codigo": "INST-01-FICT",
+    "nombre": "Instrumento 1 FICTICIO — Hábitos de trabajo",
+    "tipoCorreccion": "SUMA_SIMPLE"
+  },
+  "dimensiones": [
+    {
+      "codigo": "ORG",
+      "nombre": "Organización ficticia"
+    },
+    {
+      "codigo": "COM",
+      "nombre": "Comunicación ficticia"
+    },
+    {
+      "codigo": "ADA",
+      "nombre": "Adaptación ficticia"
+    }
+  ],
+  "items": [
+    {
+      "orden": 1,
+      "enunciado": "Ítem ficticio 1: anoto mis tareas del día.",
+      "esDeseabilidadSocial": false,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    },
+    {
+      "orden": 2,
+      "enunciado": "Ítem ficticio 2: reviso mi trabajo antes de entregarlo.",
+      "esDeseabilidadSocial": false,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    },
+    {
+      "orden": 3,
+      "enunciado": "Ítem ficticio 3: dejo las tareas para el último momento.",
+      "esDeseabilidadSocial": false,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    },
+    {
+      "orden": 4,
+      "enunciado": "Ítem ficticio 4: explico mis ideas con ejemplos.",
+      "esDeseabilidadSocial": false,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    },
+    {
+      "orden": 5,
+      "enunciado": "Ítem ficticio 5: me cuesta pedir ayuda al equipo.",
+      "esDeseabilidadSocial": false,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    },
+    {
+      "orden": 6,
+      "enunciado": "Ítem ficticio 6: aviso a tiempo cuando cambia un plan.",
+      "esDeseabilidadSocial": false,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    },
+    {
+      "orden": 7,
+      "enunciado": "Ítem ficticio 7: pruebo otra forma cuando algo no funciona.",
+      "esDeseabilidadSocial": false,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    },
+    {
+      "orden": 8,
+      "enunciado": "Ítem ficticio 8: me molestan los cambios de último momento.",
+      "esDeseabilidadSocial": false,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    },
+    {
+      "orden": 9,
+      "enunciado": "Ítem ficticio 9: nunca cometo errores en mi trabajo.",
+      "esDeseabilidadSocial": true,
+      "opciones": [
+        {
+          "orden": 1,
+          "texto": "Nunca",
+          "valor": 1
+        },
+        {
+          "orden": 2,
+          "texto": "Pocas veces",
+          "valor": 2
+        },
+        {
+          "orden": 3,
+          "texto": "A veces",
+          "valor": 3
+        },
+        {
+          "orden": 4,
+          "texto": "Seguido",
+          "valor": 4
+        },
+        {
+          "orden": 5,
+          "texto": "Siempre",
+          "valor": 5
+        }
+      ]
+    }
+  ],
+  "claves": [
+    {
+      "itemOrden": 1,
+      "dimensionCodigo": "ORG",
+      "peso": 1,
+      "invertido": false
+    },
+    {
+      "itemOrden": 2,
+      "dimensionCodigo": "ORG",
+      "peso": 1,
+      "invertido": false
+    },
+    {
+      "itemOrden": 3,
+      "dimensionCodigo": "ORG",
+      "peso": 1,
+      "invertido": true
+    },
+    {
+      "itemOrden": 4,
+      "dimensionCodigo": "COM",
+      "peso": 1,
+      "invertido": false
+    },
+    {
+      "itemOrden": 5,
+      "dimensionCodigo": "COM",
+      "peso": 1,
+      "invertido": true
+    },
+    {
+      "itemOrden": 6,
+      "dimensionCodigo": "COM",
+      "peso": 1,
+      "invertido": false
+    },
+    {
+      "itemOrden": 6,
+      "dimensionCodigo": "ADA",
+      "peso": 1,
+      "invertido": false
+    },
+    {
+      "itemOrden": 7,
+      "dimensionCodigo": "ADA",
+      "peso": 1,
+      "invertido": false
+    },
+    {
+      "itemOrden": 8,
+      "dimensionCodigo": "ADA",
+      "peso": 1,
+      "invertido": true
+    }
+  ],
+  "baremos": [
+    {
+      "dimensionCodigo": "ORG",
+      "puntajeDesde": 3,
+      "puntajeHasta": 6,
+      "percentil": 15,
+      "descriptor": "Bajo"
+    },
+    {
+      "dimensionCodigo": "ORG",
+      "puntajeDesde": 7,
+      "puntajeHasta": 11,
+      "percentil": 50,
+      "descriptor": "Medio"
+    },
+    {
+      "dimensionCodigo": "ORG",
+      "puntajeDesde": 12,
+      "puntajeHasta": 15,
+      "percentil": 90,
+      "descriptor": "Alto"
+    },
+    {
+      "dimensionCodigo": "COM",
+      "puntajeDesde": 3,
+      "puntajeHasta": 6,
+      "percentil": 15,
+      "descriptor": "Bajo"
+    },
+    {
+      "dimensionCodigo": "COM",
+      "puntajeDesde": 7,
+      "puntajeHasta": 11,
+      "percentil": 50,
+      "descriptor": "Medio"
+    },
+    {
+      "dimensionCodigo": "COM",
+      "puntajeDesde": 12,
+      "puntajeHasta": 15,
+      "percentil": 90,
+      "descriptor": "Alto"
+    },
+    {
+      "dimensionCodigo": "ADA",
+      "puntajeDesde": 3,
+      "puntajeHasta": 6,
+      "percentil": 15,
+      "descriptor": "Bajo"
+    },
+    {
+      "dimensionCodigo": "ADA",
+      "puntajeDesde": 7,
+      "puntajeHasta": 11,
+      "percentil": 50,
+      "descriptor": "Medio"
+    },
+    {
+      "dimensionCodigo": "ADA",
+      "puntajeDesde": 12,
+      "puntajeHasta": 15,
+      "percentil": 90,
+      "descriptor": "Alto"
+    }
+  ],
+  "umbrales": [
+    {
+      "tipo": "DESEABILIDAD_SOCIAL",
+      "valor": 0.9
+    },
+    {
+      "tipo": "LATENCIA_MIN_MS",
+      "valor": 1500
+    },
+    {
+      "tipo": "LATENCIA_PROP_MAX",
+      "valor": 0.5
+    },
+    {
+      "tipo": "PATRON_LONGITUD_MAX",
+      "valor": 6
+    }
+  ]
+}
