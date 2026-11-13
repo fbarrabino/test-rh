@@ -156,7 +156,7 @@ Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
 Dueño: Equipo · Tareas: T4.6, T5.1
 > Consultas y navegación habituales en menos de 2 s; informe con IA en menos de 30 s.
 
-- [ ] Consultas habituales < 2 s medido
+- [x] Consultas habituales < 2 s medido (EF Core InMemory; ver docs/presentacion/presentacion-final.md)
 - [ ] Informe IA < 30 s medido
 
 ### RNF-04 — Disponibilidad ante caída de la IA
