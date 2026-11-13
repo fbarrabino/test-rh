@@ -68,10 +68,11 @@ public class ServicioAnalisisIATests
         servicio = Servicio();
     }
 
-    private ServicioAnalisisIA Servicio(int maxRegeneraciones = 1, TimeProvider? reloj = null) => new(
+    private ServicioAnalisisIA Servicio(int maxRegeneraciones = 1, TimeProvider? reloj = null, OpcionesGuardarrailIA? guardarrail = null) => new(
         evaluaciones, postulaciones, new CandidatosFalsos(candidatos), perfiles,
         new ClienteIAAnonimizador(proveedor, new AuditoriaEspia()),
-        informes, reportes, registro, auditoria, reloj ?? new RelojFijo(Ahora), maxRegeneraciones);
+        informes, reportes, registro, auditoria, new GuardarrailContenidoIA(guardarrail ?? new()),
+        reloj ?? new RelojFijo(Ahora), maxRegeneraciones);
 
     private static PerfilCalculadoIA Perfil(bool corregida = true, string descriptor = "Consolidado") =>
         new(corregida, [new DimensionAnonimaIA("D1", "Organización", 4, 70, descriptor, 3, 5, "Coincide")], []);
@@ -414,11 +415,11 @@ public class ServicioAnalisisIATests
         var revision = await servicio.MarcarReporteRevisadoAsync(EvaluacionId, Roles.Administrador);
         var despues = await ReporteDelCandidato();
 
-        Assert.Equal((EstadosInformeIA.Pendiente, null), (antes!.Estado, antes.Contenido));
+        Assert.Null(antes); // sin revisar: el controlador responde 404
         Assert.Equal(ResultadoPedidoIA.Ok, revision);
-        Assert.Equal(EstadosInformeIA.Generado, despues!.Estado);
-        Assert.Equal("Solés organizarte por prioridades y sostener rutinas claras.", despues.Contenido!.EstiloDeTrabajo);
-        Assert.Equal(("ReporteDevolutivoRevisado", "ReporteDevolutivo"), Assert.Single(auditoria.Acciones));
+        Assert.Equal("Solés organizarte por prioridades y sostener rutinas claras.", despues!.Contenido.EstiloDeTrabajo);
+        Assert.Equal((Ahora, ServicioAnalisisIA.AvisoUsoIA), (despues.FechaGeneracion, despues.AvisoIA));
+        Assert.Equal(["ReporteDevolutivoRevisado", "ReporteDevolutivoConsultado"], auditoria.Acciones.Select(a => a.Accion));
     }
 
     [Fact]
@@ -430,11 +431,12 @@ public class ServicioAnalisisIATests
 
         await GenerarReporteComoAdministrador();
 
-        Assert.Equal(EstadosInformeIA.Pendiente, (await ReporteDelCandidato())!.Estado);
+        Assert.Null(await ReporteDelCandidato());
+        Assert.Null(await servicio.DescargarReporteCandidatoAsync(EvaluacionId, CandidatoUsuarioId, Roles.Candidato));
     }
 
     [Fact]
-    public async Task Sin_reporte_generado_el_candidato_ve_pendiente_aunque_el_proveedor_haya_fallado()
+    public async Task Sin_reporte_generado_el_candidato_no_ve_nada_aunque_el_proveedor_haya_fallado()
     {
         proveedor.Fallo = ResultadosSolicitudIA.ProveedorNoDisponible;
         await GenerarReporteComoAdministrador();
@@ -442,18 +444,126 @@ public class ServicioAnalisisIATests
         var candidato = await ReporteDelCandidato();
         var administrador = await servicio.ObtenerReporteAsync(EvaluacionId, Roles.Administrador);
 
-        Assert.Equal((EstadosInformeIA.Pendiente, null), (candidato!.Estado, candidato.Contenido));
+        Assert.Null(candidato);
         Assert.Equal(EstadosInformeIA.NoDisponible, administrador.Reporte!.Estado);
+        Assert.Empty(auditoria.Acciones);
     }
 
     [Fact]
-    public async Task Otro_candidato_otro_rol_o_una_evaluacion_inexistente_no_ven_el_reporte()
+    public async Task Otro_candidato_otro_rol_o_una_evaluacion_inexistente_no_ven_el_reporte_aunque_este_revisado()
     {
-        candidatos[Guid.NewGuid()] = Guid.NewGuid();
+        proveedor.Texto = ReporteValido;
+        await GenerarReporteComoAdministrador();
+        await servicio.MarcarReporteRevisadoAsync(EvaluacionId, Roles.Administrador);
+        var otroUsuario = Guid.NewGuid();
+        candidatos[otroUsuario] = Guid.NewGuid(); // candidato B: existe, pero la evaluación es del A
 
-        Assert.Null(await ReporteDelCandidato(candidatos.Keys.Last()));
+        Assert.Null(await ReporteDelCandidato(otroUsuario));
+        Assert.Null(await servicio.DescargarReporteCandidatoAsync(EvaluacionId, otroUsuario, Roles.Candidato));
+        Assert.Null(await ReporteDelCandidato(Guid.NewGuid())); // usuario sin candidato
         Assert.Null(await servicio.ObtenerReporteCandidatoAsync(EvaluacionId, CandidatoUsuarioId, Roles.Reclutador));
         Assert.Null(await servicio.ObtenerReporteCandidatoAsync(Guid.NewGuid(), CandidatoUsuarioId, Roles.Candidato));
+        Assert.Equal(["ReporteDevolutivoRevisado"], auditoria.Acciones.Select(a => a.Accion)); // nada que auditar como consulta
+    }
+
+    [Fact]
+    public async Task Cada_consulta_y_descarga_del_candidato_queda_en_auditoria_con_el_id_del_reporte_y_sin_datos_personales()
+    {
+        proveedor.Texto = ReporteValido;
+        await GenerarReporteComoAdministrador();
+        await servicio.MarcarReporteRevisadoAsync(EvaluacionId, Roles.Administrador);
+        auditoria.Acciones.Clear();
+
+        await ReporteDelCandidato();
+        await ReporteDelCandidato();
+        await servicio.DescargarReporteCandidatoAsync(EvaluacionId, CandidatoUsuarioId, Roles.Candidato);
+
+        var reporteId = (await reportes.ObtenerAsync(EvaluacionId))!.Id;
+        Assert.Equal(
+            ["ReporteDevolutivoConsultado", "ReporteDevolutivoConsultado", "ReporteDevolutivoDescargado"],
+            auditoria.Acciones.Select(a => a.Accion));
+        Assert.All(auditoria.Acciones, a =>
+        {
+            Assert.Equal(("ReporteDevolutivo", reporteId), (a.Entidad, a.EntidadId));
+            Assert.DoesNotContain("@", a.Detalle);
+            Assert.DoesNotContain(CandidatoUsuarioId.ToString(), a.Detalle);
+            Assert.DoesNotContain(CandidatoId.ToString(), a.Detalle);
+        });
+    }
+
+    [Fact]
+    public async Task La_descarga_trae_el_contenido_revisado_y_el_aviso_de_uso_de_IA()
+    {
+        proveedor.Texto = ReporteValido;
+        await GenerarReporteComoAdministrador();
+        await servicio.MarcarReporteRevisadoAsync(EvaluacionId, Roles.Administrador);
+
+        var archivo = await servicio.DescargarReporteCandidatoAsync(EvaluacionId, CandidatoUsuarioId, Roles.Candidato);
+
+        Assert.Equal("reporte-devolutivo-20261102.txt", archivo!.NombreArchivo);
+        Assert.Contains("- Tendés a planificar tus entregas con anticipación.", archivo.Contenido);
+        Assert.Contains("Solés organizarte por prioridades y sostener rutinas claras.", archivo.Contenido);
+        Assert.Contains("- Coordinación de tareas con plazos", archivo.Contenido);
+        Assert.Contains(ServicioAnalisisIA.AvisoUsoIA, archivo.Contenido);
+    }
+
+    [Fact]
+    public void El_tipo_de_entrada_del_reporte_no_tiene_ningun_campo_del_puesto_ni_del_proceso()
+    {
+        var propiedades = new[] { typeof(EntradaReporteIA), typeof(DimensionReporteIA) }
+            .SelectMany(t => t.GetProperties())
+            .Select(p => p.Name)
+            .ToList();
+
+        Assert.Equal(["Dimensiones", "Codigo", "Nombre", "ValorBruto", "Percentil", "Descriptor"], propiedades);
+        string[] prohibidos = ["requerido", "estado", "marca", "validez", "puesto", "empresa", "postulacion", "brecha", "coincid", "contraste"];
+        Assert.DoesNotContain(propiedades, p => prohibidos.Any(x => p.Contains(x, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public async Task Un_reporte_rechazado_por_el_filtro_se_regenera_una_sola_vez_y_si_la_segunda_pasa_se_guarda_sin_revisar()
+    {
+        proveedor.Siguientes.Enqueue(ReporteQueNombraElPuesto);
+        proveedor.Texto = ReporteValido;
+
+        var resultado = await GenerarReporteComoAdministrador();
+
+        Assert.Equal(ResultadoPedidoIA.Ok, resultado.Resultado);
+        Assert.Equal(
+            [ServicioAnalisisIA.InstruccionesReporte, ServicioAnalisisIA.InstruccionesReporte + ServicioAnalisisIA.RefuerzoGuardarrail],
+            proveedor.Recibidas.Select(r => r.Instrucciones));
+        Assert.Equal([ResultadosSolicitudIA.RechazadaGuardarrail, ResultadosSolicitudIA.Exitosa], registro.Solicitudes.Select(s => s.Resultado));
+        Assert.False((await reportes.ObtenerAsync(EvaluacionId))!.RevisadoPorProfesional);
+    }
+
+    [Theory]
+    [InlineData("Tu perfil encaja con lo que buscaba la empresa para la vacante.")]
+    [InlineData("Avanzás a la siguiente etapa del proceso de selección.")]
+    [InlineData("Quedaste descartado frente a otros candidatos.")]
+    [InlineData("Sos apta para la búsqueda.")]
+    [InlineData("Tu resultado del proceso fue favorable.")]
+    public async Task Una_salida_simulada_con_lenguaje_de_proceso_o_veredicto_nunca_se_guarda(string frase)
+    {
+        proveedor.Texto = $$"""{ "fortalezas": ["{{frase}}"], "estiloDeTrabajo": "Solés organizarte.", "rolesAfines": [] }""";
+
+        var resultado = await GenerarReporteComoAdministrador();
+
+        Assert.Equal(ResultadoPedidoIA.NoDisponible, resultado.Resultado);
+        Assert.Equal(2, proveedor.Recibidas.Count); // el original y una sola regeneración
+        Assert.Null(await reportes.ObtenerAsync(EvaluacionId));
+    }
+
+    [Fact]
+    public async Task Un_termino_agregado_por_configuracion_bloquea_el_reporte()
+    {
+        servicio = Servicio(guardarrail: new() { TerminosProhibidosReporte = ["rutinas claras"] });
+        proveedor.Texto = ReporteValido; // "Solés organizarte por prioridades y sostener rutinas claras."
+
+        var resultado = await GenerarReporteComoAdministrador();
+
+        Assert.Equal(ResultadoPedidoIA.NoDisponible, resultado.Resultado);
+        Assert.All(registro.Solicitudes, s => Assert.Equal(ResultadosSolicitudIA.RechazadaGuardarrail, s.Resultado));
+        Assert.Null(await reportes.ObtenerAsync(EvaluacionId));
     }
 
     [Fact]
@@ -562,33 +672,33 @@ public class ServicioAnalisisIATests
 
     private sealed class ReportesEnMemoria : IReporteDevolutivoRepositorio
     {
-        private readonly List<(Guid Id, ReporteDevolutivoGuardado Reporte)> guardados = [];
+        private readonly List<ReporteDevolutivoGuardado> guardados = [];
 
         public Task<ReporteDevolutivoGuardado?> ObtenerAsync(Guid evaluacionId, CancellationToken ct = default) =>
-            Task.FromResult<ReporteDevolutivoGuardado?>(guardados.LastOrDefault(g => g.Reporte.EvaluacionId == evaluacionId).Reporte);
+            Task.FromResult(guardados.LastOrDefault(g => g.EvaluacionId == evaluacionId));
 
         public Task GuardarAsync(ReporteDevolutivoGuardado reporte, CancellationToken ct = default)
         {
-            guardados.Add((Guid.NewGuid(), reporte));
+            guardados.Add(reporte);
             return Task.CompletedTask;
         }
 
         public Task<Guid?> MarcarRevisadoAsync(Guid evaluacionId, CancellationToken ct = default)
         {
-            var i = guardados.FindLastIndex(g => g.Reporte.EvaluacionId == evaluacionId);
+            var i = guardados.FindLastIndex(g => g.EvaluacionId == evaluacionId);
             if (i < 0) return Task.FromResult<Guid?>(null);
-            guardados[i] = (guardados[i].Id, guardados[i].Reporte with { RevisadoPorProfesional = true });
+            guardados[i] = guardados[i] with { RevisadoPorProfesional = true };
             return Task.FromResult<Guid?>(guardados[i].Id);
         }
     }
 
     private sealed class AuditoriaEspia : IAuditoriaRegistro
     {
-        public List<(string Accion, string Entidad)> Acciones { get; } = [];
+        public List<(string Accion, string Entidad, Guid EntidadId, string Detalle)> Acciones { get; } = [];
 
         public Task RegistrarAsync(string accion, string entidad, Guid entidadId, string detalle, CancellationToken ct = default)
         {
-            Acciones.Add((accion, entidad));
+            Acciones.Add((accion, entidad, entidadId, detalle));
             return Task.CompletedTask;
         }
     }

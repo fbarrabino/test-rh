@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -59,13 +60,29 @@ public sealed class ReportesIAController(IAnalisisIA ia) : ControllerBase
             _ => NotFound(),
         };
 
+    /// <summary>404 si la evaluación no es del candidato, si no hay reporte o si todavía no fue revisado (D-16).</summary>
     [HttpGet("mis-evaluaciones/{evaluacionId:guid}/reporte")]
     [Authorize(Roles = Roles.Candidato)]
     [ProducesResponseType<ReporteCandidatoDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ObtenerPropio(Guid evaluacionId, CancellationToken ct)
     {
         if (!Guid.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var usuarioId)) return Unauthorized();
         return await ia.ObtenerReporteCandidatoAsync(evaluacionId, usuarioId, Rol(), ct) is { } reporte ? Ok(reporte) : NotFound();
+    }
+
+    /// <summary>El mismo reporte revisado como archivo de texto (UTF-8), con el aviso de uso de IA. Mismas reglas de 404.</summary>
+    [HttpGet("mis-evaluaciones/{evaluacionId:guid}/reporte/descarga")]
+    [Authorize(Roles = Roles.Candidato)]
+    [Produces("text/plain")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DescargarPropio(Guid evaluacionId, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var usuarioId)) return Unauthorized();
+        return await ia.DescargarReporteCandidatoAsync(evaluacionId, usuarioId, Rol(), ct) is { } archivo
+            ? File(Encoding.UTF8.GetBytes(archivo.Contenido), "text/plain; charset=utf-8", archivo.NombreArchivo)
+            : NotFound();
     }
 
     private string Rol() => User.FindFirst(JwtTokenService.ClaimRol)?.Value ?? "";

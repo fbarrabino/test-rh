@@ -15,14 +15,15 @@ public class ReporteDevolutivo
 
     private ReporteDevolutivo() { }
 
-    public static ReporteDevolutivo Crear(Guid evaluacionId, string contenido, DateTime fechaGeneracion)
+    public static ReporteDevolutivo Crear(Guid id, Guid evaluacionId, string contenido, DateTime fechaGeneracion)
     {
+        if (id == Guid.Empty) throw new ArgumentException("El id del reporte es obligatorio.", nameof(id));
         if (evaluacionId == Guid.Empty) throw new ArgumentException("La evaluación es obligatoria.", nameof(evaluacionId));
         if (string.IsNullOrWhiteSpace(contenido)) throw new ArgumentException("El contenido es obligatorio.", nameof(contenido));
 
         return new ReporteDevolutivo
         {
-            Id = Guid.NewGuid(),
+            Id = id,
             EvaluacionId = evaluacionId,
             Contenido = contenido,
             FechaGeneracion = fechaGeneracion,

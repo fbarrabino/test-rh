@@ -12,6 +12,26 @@ public sealed record PerfilCalculadoIA(
     IReadOnlyList<DimensionAnonimaIA> Dimensiones,
     IReadOnlyList<MarcaValidezIA> MarcasValidez);
 
+/// <summary>
+/// Variante de C-6 para el reporte devolutivo (RF-11): solo lo que describe a la persona. Por construcción no tiene
+/// rango requerido, estado de contraste, marcas de validez ni ningún dato del puesto o de la empresa.
+/// </summary>
+public sealed record EntradaReporteIA(IReadOnlyList<DimensionReporteIA> Dimensiones)
+{
+    /// <summary>Lista blanca: copia de cada dimensión solo código, nombre, valor bruto, percentil y descriptor.</summary>
+    public static EntradaReporteIA DesdePerfil(PerfilCalculadoIA perfil) =>
+        new(perfil.Dimensiones.Select(d => new DimensionReporteIA(d.Codigo, d.Nombre, d.ValorBruto, d.Percentil, d.Descriptor)).ToList());
+
+    /// <summary>Solicitud para el decorador de anonimización: la misma lista blanca, sin rango, estado ni marcas.</summary>
+    public SolicitudAnonimaIA ASolicitud(string instrucciones) => new(
+        TipoSalidaIA.ReporteDevolutivo,
+        instrucciones,
+        Dimensiones.Select(d => new DimensionAnonimaIA(d.Codigo, d.Nombre, d.ValorBruto, d.Percentil, d.Descriptor)).ToList(),
+        []);
+}
+
+public sealed record DimensionReporteIA(string Codigo, string Nombre, decimal ValorBruto, decimal? Percentil, string? Descriptor);
+
 /// <summary>Contrato C-2 (proveedor: GES-03 y GES-04). Solo ids y estado, sin datos de identidad.</summary>
 public interface IPostulacionLectura
 {
@@ -52,7 +72,9 @@ public interface IReporteDevolutivoRepositorio
     Task<Guid?> MarcarRevisadoAsync(Guid evaluacionId, CancellationToken ct = default);
 }
 
+/// <summary>Id: el de la fila, el que queda en la auditoría de la revisión y de cada consulta del candidato.</summary>
 public sealed record ReporteDevolutivoGuardado(
+    Guid Id,
     Guid EvaluacionId,
     ContenidoReporteIA Contenido,
     DateTime FechaGeneracion,

@@ -2,7 +2,7 @@ namespace TestRH.Application.IA;
 
 // ---------- Contrato C-7: REST de IA hacia el frontend (docs/arquitectura/contratos-ia.md) ----------
 
-/// <summary>Estados del informe y del reporte devolutivo (el candidato nunca ve NoDisponible: ve Pendiente).</summary>
+/// <summary>Estados del informe y del reporte devolutivo para el Administrador. El candidato no ve estados: sin reporte revisado recibe 404.</summary>
 public static class EstadosInformeIA
 {
     public const string Generado = "Generado";
@@ -41,12 +41,18 @@ public sealed record ReporteRevisionDto(
     bool RevisadoPorProfesional,
     DateTime? FechaGeneracion);
 
-/// <summary>Lo que ve el candidato: contenido solo si el reporte ya fue revisado.</summary>
+/// <summary>
+/// Lo que ve el candidato: solo existe si el reporte más reciente ya fue revisado (si no, 404).
+/// AvisoIA es un texto fijo que el frontend muestra junto al reporte (aviso de uso de IA, RF-11).
+/// </summary>
 public sealed record ReporteCandidatoDto(
     Guid EvaluacionId,
-    string Estado,
-    ContenidoReporteIA? Contenido,
-    DateTime? FechaGeneracion);
+    ContenidoReporteIA Contenido,
+    DateTime FechaGeneracion,
+    string AvisoIA);
+
+/// <summary>Reporte revisado listo para descargar como texto plano (UTF-8).</summary>
+public sealed record ArchivoReporteDto(string NombreArchivo, string Contenido);
 
 /// <summary>SinReporte: se pidió revisar un reporte que todavía no se generó (409).</summary>
 public enum ResultadoPedidoIA { Ok, NoEncontrada, NoCorregida, NoDisponible, SinReporte }

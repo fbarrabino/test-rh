@@ -12,13 +12,13 @@ public sealed class ReporteDevolutivoRepositorio(AppDbContext db) : IReporteDevo
 
     public async Task<ReporteDevolutivoGuardado?> ObtenerAsync(Guid evaluacionId, CancellationToken ct = default) =>
         await UltimoAsync(evaluacionId, ct) is { } r
-            ? new(r.EvaluacionId, JsonSerializer.Deserialize<ContenidoReporteIA>(r.Contenido, Json)!, r.FechaGeneracion, r.RevisadoPorProfesional)
+            ? new(r.Id, r.EvaluacionId, JsonSerializer.Deserialize<ContenidoReporteIA>(r.Contenido, Json)!, r.FechaGeneracion, r.RevisadoPorProfesional)
             : null;
 
     public async Task GuardarAsync(ReporteDevolutivoGuardado reporte, CancellationToken ct = default)
     {
         db.ReportesDevolutivos.Add(ReporteDevolutivo.Crear(
-            reporte.EvaluacionId, JsonSerializer.Serialize(reporte.Contenido, Json), reporte.FechaGeneracion));
+            reporte.Id, reporte.EvaluacionId, JsonSerializer.Serialize(reporte.Contenido, Json), reporte.FechaGeneracion));
         await db.SaveChangesAsync(ct);
     }
 

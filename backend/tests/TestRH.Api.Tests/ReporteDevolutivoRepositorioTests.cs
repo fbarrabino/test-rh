@@ -12,6 +12,7 @@ public class ReporteDevolutivoRepositorioTests
         new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase($"reportes-{Guid.NewGuid()}").Options;
 
     private static ReporteDevolutivoGuardado Reporte(string estilo, DateTime fecha) => new(
+        Guid.NewGuid(),
         EvaluacionId,
         new ContenidoReporteIA(["Tendés a planificar."], estilo, ["Coordinación de tareas"]),
         fecha,
@@ -27,6 +28,7 @@ public class ReporteDevolutivoRepositorioTests
         var leido = await new ReporteDevolutivoRepositorio(otro).ObtenerAsync(EvaluacionId);
 
         Assert.NotNull(leido);
+        Assert.Equal(guardado.Id, leido.Id);
         Assert.Equal(guardado.Contenido.Fortalezas, leido.Contenido.Fortalezas);
         Assert.Equal(guardado.Contenido.EstiloDeTrabajo, leido.Contenido.EstiloDeTrabajo);
         Assert.Equal(guardado.Contenido.RolesAfines, leido.Contenido.RolesAfines);

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using TestRH.Application.Auditoria;
 using TestRH.Application.Psicometria;
@@ -16,15 +17,21 @@ public interface IAnalisisIA
     Task<ResultadoReporteIA> ObtenerReporteAsync(Guid evaluacionId, string rol, CancellationToken ct = default);
     Task<ResultadoPedidoIA> MarcarReporteRevisadoAsync(Guid evaluacionId, string rol, CancellationToken ct = default);
 
-    /// <summary>Solo el candidato dueño de la evaluación; null si no existe o no es suya (404).</summary>
+    /// <summary>
+    /// Solo el candidato dueño de la evaluación y solo si el reporte más reciente fue revisado; si no, null (404).
+    /// Cada entrega queda en auditoría (C-5).
+    /// </summary>
     Task<ReporteCandidatoDto?> ObtenerReporteCandidatoAsync(Guid evaluacionId, Guid usuarioId, string rol, CancellationToken ct = default);
+
+    /// <summary>Mismas reglas que <see cref="ObtenerReporteCandidatoAsync"/>, como archivo de texto para descargar.</summary>
+    Task<ArchivoReporteDto?> DescargarReporteCandidatoAsync(Guid evaluacionId, Guid usuarioId, string rol, CancellationToken ct = default);
 }
 
 /// <summary>
 /// Orquesta autorización (C-1, C-10 y C-2), perfil (C-6), envío por el decorador de anonimización, lectura de la
 /// respuesta, guardarraíl, persistencia y registro de cada solicitud. Ante un fallo del proveedor no lanza: devuelve NoDisponible (RNF-04).
-/// Si la respuesta trae lenguaje prohibido se regenera hasta <paramref name="maxRegeneraciones"/> veces con la instrucción
-/// reforzada; si persiste, el texto no se guarda (ADR 0007, punto 5).
+/// Si la respuesta trae lenguaje prohibido (<see cref="GuardarrailContenidoIA"/>, base fija más lo configurado) se regenera
+/// hasta <paramref name="maxRegeneraciones"/> veces con la instrucción reforzada; si persiste, el texto no se guarda (ADR 0007, punto 5).
 /// </summary>
 public sealed class ServicioAnalisisIA(
     IEstadoEvaluacionLectura evaluaciones,
@@ -36,6 +43,7 @@ public sealed class ServicioAnalisisIA(
     IReporteDevolutivoRepositorio reportes,
     IRegistroSolicitudesIA registro,
     IAuditoriaRegistro auditoria,
+    GuardarrailContenidoIA guardarrail,
     TimeProvider reloj,
     int maxRegeneraciones = 1) : IAnalisisIA
 {
@@ -82,9 +90,9 @@ public sealed class ServicioAnalisisIA(
         "Reglas:\n" +
         "1. Hablale a la persona de vos, con un tono respetuoso, cálido y concreto. Usá solo los datos recibidos y no " +
         "intentes inferir identidad, edad, género, origen ni ningún otro dato personal.\n" +
-        "2. No hables de búsquedas laborales, empresas, comparaciones con un perfil esperado ni de cómo le fue. " +
-        "No uses estas palabras: puesto, vacante, requerido, brecha, coincidencia, seleccionado, apto, idóneo, aprobado " +
-        "ni resultado del proceso.\n" +
+        "2. No hables de búsquedas laborales, empresas, comparaciones con un perfil esperado, otras personas ni de cómo le fue. " +
+        "No uses estas palabras: puesto, vacante, requerido, brecha, coincidencia, selección, seleccionado, descartado, " +
+        "candidato, postulación, etapa, apto, idóneo, aprobado ni resultado del proceso.\n" +
         "3. No emitas juicios de aptitud, no compares con otras personas, no uses terminología clínica y no muestres " +
         "números de puntaje: traducí los percentiles a lenguaje cotidiano.\n" +
         "4. Presentá los puntajes más bajos como aspectos para seguir desarrollando, nunca como defectos.\n" +
@@ -95,6 +103,14 @@ public sealed class ServicioAnalisisIA(
         "- rolesAfines: de dos a cuatro tipos de tareas o funciones en las que esas tendencias suelen aprovecharse, " +
         "sin nombrar empresas.\n" +
         "Si una lista no tiene elementos, devolvela vacía.";
+
+    /// <summary>
+    /// Aviso de uso de IA que acompaña siempre al reporte que recibe el candidato (RF-11, C-7). Texto fijo: no lo redacta la IA.
+    /// </summary>
+    public const string AvisoUsoIA =
+        "Este reporte fue redactado con asistencia de inteligencia artificial a partir de tus respuestas y revisado por " +
+        "una profesional antes de llegar a vos. Es una herramienta de autoconocimiento y desarrollo profesional: " +
+        "no expresa ninguna evaluación de aptitud ni ninguna decisión sobre una búsqueda laboral.";
 
     /// <summary>Se agrega al prompt cuando una respuesta no pasó el guardarraíl.</summary>
     public const string RefuerzoGuardarrail =
@@ -115,7 +131,9 @@ public sealed class ServicioAnalisisIA(
         if (!perfil.Corregida) return new(ResultadoPedidoIA.NoCorregida);
 
         var generado = await GenerarConGuardarrailAsync(
-            evaluacionId, TipoSalidaIA.InformePerfil, InstruccionesInforme, perfil, LeerInforme, TextosInforme, ct);
+            evaluacionId, TipoSalidaIA.InformePerfil, InstruccionesInforme,
+            i => new SolicitudAnonimaIA(TipoSalidaIA.InformePerfil, i, perfil.Dimensiones, perfil.MarcasValidez),
+            LeerInforme, TextosInforme, ct);
         if (generado is null)
             return new(ResultadoPedidoIA.NoDisponible, InformeSinContenido(evaluacionId, EstadosInformeIA.NoDisponible));
 
@@ -145,13 +163,15 @@ public sealed class ServicioAnalisisIA(
         if (perfil is null) return new(ResultadoPedidoIA.NoEncontrada);
         if (!perfil.Corregida) return new(ResultadoPedidoIA.NoCorregida);
 
+        // Variante de C-6 sin rango requerido, estado ni marcas: lo del puesto no se puede filtrar porque nunca entra.
+        var entrada = EntradaReporteIA.DesdePerfil(perfil);
         var generado = await GenerarConGuardarrailAsync(
-            evaluacionId, TipoSalidaIA.ReporteDevolutivo, InstruccionesReporte, SinDatosDelPuesto(perfil), LeerReporte, TextosReporte, ct);
+            evaluacionId, TipoSalidaIA.ReporteDevolutivo, InstruccionesReporte, entrada.ASolicitud, LeerReporte, TextosReporte, ct);
         if (generado is null)
             return new(ResultadoPedidoIA.NoDisponible, ReporteSinContenido(evaluacionId, EstadosInformeIA.NoDisponible));
 
         // Un reporte nuevo vuelve a necesitar revisión antes de llegar al candidato (D-16).
-        var reporte = new ReporteDevolutivoGuardado(evaluacionId, generado.Valor, Ahora(), RevisadoPorProfesional: false);
+        var reporte = new ReporteDevolutivoGuardado(Guid.NewGuid(), evaluacionId, generado.Valor, Ahora(), RevisadoPorProfesional: false);
         await reportes.GuardarAsync(reporte, ct);
         return new(ResultadoPedidoIA.Ok, ADto(reporte));
     }
@@ -177,15 +197,34 @@ public sealed class ServicioAnalisisIA(
 
     public async Task<ReporteCandidatoDto?> ObtenerReporteCandidatoAsync(Guid evaluacionId, Guid usuarioId, string rol, CancellationToken ct = default)
     {
+        if (await ReporteRevisadoDelCandidatoAsync(evaluacionId, usuarioId, rol, ct) is not { } r) return null;
+
+        await auditoria.RegistrarAsync(
+            "ReporteDevolutivoConsultado", "ReporteDevolutivo", r.Id, "Consulta del reporte revisado por el candidato (C-5).", ct);
+        return ACandidato(r);
+    }
+
+    public async Task<ArchivoReporteDto?> DescargarReporteCandidatoAsync(Guid evaluacionId, Guid usuarioId, string rol, CancellationToken ct = default)
+    {
+        if (await ReporteRevisadoDelCandidatoAsync(evaluacionId, usuarioId, rol, ct) is not { } r) return null;
+
+        await auditoria.RegistrarAsync(
+            "ReporteDevolutivoDescargado", "ReporteDevolutivo", r.Id, "Descarga del reporte revisado por el candidato (C-5).", ct);
+        return new($"reporte-devolutivo-{r.FechaGeneracion:yyyyMMdd}.txt", ATexto(ACandidato(r)));
+    }
+
+    /// <summary>
+    /// El reporte más reciente, solo si la evaluación es del candidato autenticado (C-1, C-10 y C-2) y ya fue revisado (D-16).
+    /// Sin revisión el candidato no ve nada, ni siquiera que existe o que hubo un fallo: el controlador responde 404.
+    /// </summary>
+    private async Task<ReporteDevolutivoGuardado?> ReporteRevisadoDelCandidatoAsync(Guid evaluacionId, Guid usuarioId, string rol, CancellationToken ct)
+    {
         if (rol != Roles.Candidato) return null;
         if (await candidatos.ObtenerCandidatoIdAsync(usuarioId, ct) is not { } candidatoId) return null;
         if (await evaluaciones.ObtenerPostulacionDeEvaluacionAsync(evaluacionId, ct) is not { } postulacionId) return null;
         if ((await postulaciones.ObtenerAsync(postulacionId, ct))?.CandidatoId != candidatoId) return null;
 
-        // Sin revisión profesional el candidato no ve nada, ni siquiera que hubo un fallo (C-7, Estados).
-        return await reportes.ObtenerAsync(evaluacionId, ct) is { RevisadoPorProfesional: true } r
-            ? new(evaluacionId, EstadosInformeIA.Generado, r.Contenido, r.FechaGeneracion)
-            : new(evaluacionId, EstadosInformeIA.Pendiente, null, null);
+        return await reportes.ObtenerAsync(evaluacionId, ct) is { RevisadoPorProfesional: true } r ? r : null;
     }
 
     // ---------- Común ----------
@@ -210,14 +249,14 @@ public sealed class ServicioAnalisisIA(
     /// Registra cada llamada en SolicitudIA. Devuelve null si no hay texto utilizable: el llamador responde NoDisponible.
     /// </summary>
     private async Task<Generacion<T>?> GenerarConGuardarrailAsync<T>(
-        Guid evaluacionId, TipoSalidaIA tipo, string instruccionesBase, PerfilCalculadoIA perfil,
+        Guid evaluacionId, TipoSalidaIA tipo, string instruccionesBase, Func<string, SolicitudAnonimaIA> armarSolicitud,
         Func<string, T?> leer, Func<T, IEnumerable<string>> textos, CancellationToken ct) where T : class
     {
         var inicioTotal = reloj.GetTimestamp();
         var instrucciones = instruccionesBase;
         for (var regeneraciones = 0; ; regeneraciones++)
         {
-            var solicitud = new SolicitudAnonimaIA(tipo, instrucciones, perfil.Dimensiones, perfil.MarcasValidez);
+            var solicitud = armarSolicitud(instrucciones);
             var inicio = reloj.GetTimestamp();
             var intentoId = Guid.NewGuid();
             RespuestaClienteIA respuesta;
@@ -242,7 +281,7 @@ public sealed class ServicioAnalisisIA(
                 return null;
             }
 
-            if (GuardarrailContenidoIA.Buscar(tipo, textos(valor)) is null)
+            if (guardarrail.Buscar(tipo, textos(valor)) is null)
             {
                 await RegistrarAsync(intentoId, evaluacionId, tipo, ResultadosSolicitudIA.Exitosa, respuesta.ModeloVersion, inicio, ct);
                 return new(valor, respuesta.ModeloVersion, DuracionMs(inicioTotal));
@@ -263,13 +302,6 @@ public sealed class ServicioAnalisisIA(
     private Task RegistrarAsync(
         Guid intentoId, Guid evaluacionId, TipoSalidaIA tipo, string resultado, string modeloVersion, long inicio, CancellationToken ct) =>
         registro.RegistrarAsync(new(intentoId, evaluacionId, tipo, Ahora(), resultado, modeloVersion, DuracionMs(inicio)), ct);
-
-    /// <summary>Variante de C-6 para el reporte: sin rango requerido, estado ni marcas de validez (RF-11, lista blanca).</summary>
-    private static PerfilCalculadoIA SinDatosDelPuesto(PerfilCalculadoIA p) => p with
-    {
-        Dimensiones = p.Dimensiones.Select(d => d with { RequeridoMinimo = null, RequeridoMaximo = null, Estado = null }).ToList(),
-        MarcasValidez = [],
-    };
 
     /// <summary>Todo el texto que redactó la IA: es lo que revisa el guardarraíl (los códigos de dimensión no).</summary>
     private static IEnumerable<string> TextosInforme(InformeLeido i) =>
@@ -308,6 +340,29 @@ public sealed class ServicioAnalisisIA(
 
     private static ReporteRevisionDto ADto(ReporteDevolutivoGuardado r) =>
         new(r.EvaluacionId, EstadosInformeIA.Generado, r.Contenido, r.RevisadoPorProfesional, r.FechaGeneracion);
+
+    private static ReporteCandidatoDto ACandidato(ReporteDevolutivoGuardado r) =>
+        new(r.EvaluacionId, r.Contenido, r.FechaGeneracion, AvisoUsoIA);
+
+    /// <summary>Texto plano del reporte para descargar: solo el contenido revisado, la fecha y el aviso; ningún dato personal.</summary>
+    private static string ATexto(ReporteCandidatoDto r)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("Reporte devolutivo de autoconocimiento");
+        sb.AppendLine($"Fecha de generación: {r.FechaGeneracion:yyyy-MM-dd} (UTC)");
+        sb.AppendLine();
+        sb.AppendLine("Fortalezas");
+        foreach (var f in r.Contenido.Fortalezas) sb.AppendLine($"- {f}");
+        sb.AppendLine();
+        sb.AppendLine("Estilo de trabajo");
+        sb.AppendLine(r.Contenido.EstiloDeTrabajo);
+        sb.AppendLine();
+        sb.AppendLine("Roles afines");
+        foreach (var afin in r.Contenido.RolesAfines) sb.AppendLine($"- {afin}");
+        sb.AppendLine();
+        sb.AppendLine($"Aviso: {r.AvisoIA}");
+        return sb.ToString();
+    }
 
     private static InformeIADto InformeSinContenido(Guid evaluacionId, string estado) => new(evaluacionId, estado, null, null, null, null);
 

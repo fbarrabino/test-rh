@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using TestRH.Application.Auth;
 using TestRH.Application.IA;
@@ -29,10 +30,12 @@ public class ReportesIAEndpointsTests(TestRHFactory factory) : IClassFixture<Tes
     }
 
     /// <summary>El registro público no crea administradores: se crea directo con Identity y se inicia sesión.</summary>
-    private async Task<HttpClient> AdministradorAsync()
+    private Task<HttpClient> AdministradorAsync() => AdministradorAsync(factory);
+
+    private static async Task<HttpClient> AdministradorAsync(WebApplicationFactory<Program> app)
     {
         var email = $"admin-{Guid.NewGuid():N}@example.com";
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = app.Services.CreateScope())
         {
             var usuarios = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
             var usuario = new Usuario { UserName = email, Email = email };
@@ -40,7 +43,7 @@ public class ReportesIAEndpointsTests(TestRHFactory factory) : IClassFixture<Tes
             Assert.True((await usuarios.AddToRoleAsync(usuario, Roles.Administrador)).Succeeded);
         }
 
-        var c = factory.CreateClient();
+        var c = app.CreateClient();
         var resp = await c.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password));
         resp.EnsureSuccessStatusCode();
         c.DefaultRequestHeaders.Authorization =
@@ -84,8 +87,10 @@ public class ReportesIAEndpointsTests(TestRHFactory factory) : IClassFixture<Tes
         var admin = await AdministradorAsync();
 
         var revisionAntes = await admin.PutAsync($"/api/evaluaciones/{evaluacionId}/reporte/revision", null);
+        var candidatoSinReporte = await candidato.GetAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte");
         var generar = await admin.PostAsync($"/api/evaluaciones/{evaluacionId}/reporte", null);
-        var candidatoAntes = await candidato.GetFromJsonAsync<ReporteCandidatoDto>($"/api/mis-evaluaciones/{evaluacionId}/reporte");
+        var candidatoAntes = await candidato.GetAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte");
+        var descargaAntes = await candidato.GetAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte/descarga");
         var revision = await admin.PutAsync($"/api/evaluaciones/{evaluacionId}/reporte/revision", null);
         var paraAdmin = await admin.GetFromJsonAsync<ReporteRevisionDto>($"/api/evaluaciones/{evaluacionId}/reporte");
         var candidatoDespues = await candidato.GetFromJsonAsync<ReporteCandidatoDto>($"/api/mis-evaluaciones/{evaluacionId}/reporte");
@@ -95,11 +100,77 @@ public class ReportesIAEndpointsTests(TestRHFactory factory) : IClassFixture<Tes
         var generado = (await generar.Content.ReadFromJsonAsync<ReporteRevisionDto>())!;
         Assert.Equal((EstadosInformeIA.Generado, false), (generado.Estado, generado.RevisadoPorProfesional));
         Assert.NotEmpty(generado.Contenido!.Fortalezas);
-        Assert.Equal((EstadosInformeIA.Pendiente, null), (candidatoAntes!.Estado, candidatoAntes.Contenido));
+        Assert.Equal(HttpStatusCode.NotFound, candidatoSinReporte.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, candidatoAntes.StatusCode); // generado pero sin revisar (D-16)
+        Assert.Equal(HttpStatusCode.NotFound, descargaAntes.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, revision.StatusCode);
         Assert.True(paraAdmin!.RevisadoPorProfesional);
-        Assert.Equal(EstadosInformeIA.Generado, candidatoDespues!.Estado);
-        Assert.Equal(generado.Contenido.EstiloDeTrabajo, candidatoDespues.Contenido!.EstiloDeTrabajo);
+        Assert.Equal(generado.Contenido.EstiloDeTrabajo, candidatoDespues!.Contenido.EstiloDeTrabajo);
+        Assert.Equal(ServicioAnalisisIA.AvisoUsoIA, candidatoDespues.AvisoIA);
+    }
+
+    [Fact]
+    public async Task El_candidato_descarga_su_reporte_revisado_como_texto_con_el_aviso_de_IA()
+    {
+        var (_, candidato, evaluacionId) = await EvaluacionCorregidaAsync();
+        var admin = await AdministradorAsync();
+        (await admin.PostAsync($"/api/evaluaciones/{evaluacionId}/reporte", null)).EnsureSuccessStatusCode();
+        (await admin.PutAsync($"/api/evaluaciones/{evaluacionId}/reporte/revision", null)).EnsureSuccessStatusCode();
+
+        var respuesta = await candidato.GetAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte/descarga");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal("text/plain", respuesta.Content.Headers.ContentType!.MediaType);
+        Assert.StartsWith("reporte-devolutivo-", respuesta.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
+        var texto = await respuesta.Content.ReadAsStringAsync();
+        Assert.Contains("Fortalezas", texto);
+        Assert.Contains(ServicioAnalisisIA.AvisoUsoIA, texto);
+    }
+
+    [Fact]
+    public async Task El_reporte_de_un_perfil_ficticio_nunca_menciona_la_comparacion_con_el_puesto()
+    {
+        var (_, candidato, evaluacionId) = await EvaluacionCorregidaAsync();
+        var admin = await AdministradorAsync();
+        (await admin.PostAsync($"/api/evaluaciones/{evaluacionId}/reporte", null)).EnsureSuccessStatusCode();
+        (await admin.PutAsync($"/api/evaluaciones/{evaluacionId}/reporte/revision", null)).EnsureSuccessStatusCode();
+
+        var json = await candidato.GetStringAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte");
+        var reporte = (await candidato.GetFromJsonAsync<ReporteCandidatoDto>($"/api/mis-evaluaciones/{evaluacionId}/reporte"))!;
+
+        string[] textos = [.. reporte.Contenido.Fortalezas, reporte.Contenido.EstiloDeTrabajo, .. reporte.Contenido.RolesAfines];
+        Assert.Null(new GuardarrailContenidoIA().Buscar(TipoSalidaIA.ReporteDevolutivo, textos));
+        foreach (var campo in new[] { "requerido", "estado", "brecha", "coincid", "puesto", "marcasValidez" })
+            Assert.DoesNotContain(campo, json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Un_patron_invalido_en_IA_Guardarrail_impide_arrancar_la_API()
+    {
+        await using var conPatronInvalido = factory.WithWebHostBuilder(b =>
+            b.UseSetting($"{OpcionesGuardarrailIA.Seccion}:PatronesProhibidosReporte:0", "(sin-cerrar"));
+
+        var error = Assert.ThrowsAny<Exception>(() => conPatronInvalido.CreateClient());
+        Assert.Contains("IA:Guardarrail", error.ToString());
+    }
+
+    [Fact]
+    public async Task Un_termino_configurado_en_IA_Guardarrail_bloquea_el_reporte_y_no_queda_nada_para_el_candidato()
+    {
+        // El adaptador Fake escribe "Texto FICTICIO del adaptador Fake (sin IA)." en el estilo de trabajo.
+        await using var conTermino = factory.WithWebHostBuilder(b =>
+            b.UseSetting($"{OpcionesGuardarrailIA.Seccion}:TerminosProhibidosReporte:0", "adaptador fake"));
+        var e = await EscenarioValidez.AsignarAsync(conTermino.CreateClient);
+        await EscenarioValidez.ResponderTodoAsync(e);
+        (await EscenarioValidez.EnviarAsync(e)).EnsureSuccessStatusCode();
+        var admin = await AdministradorAsync(conTermino);
+
+        var generar = await admin.PostAsync($"/api/evaluaciones/{e.Asignada.Id}/reporte", null);
+        var paraAdmin = await admin.GetFromJsonAsync<ReporteRevisionDto>($"/api/evaluaciones/{e.Asignada.Id}/reporte");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, generar.StatusCode);
+        Assert.Equal((EstadosInformeIA.NoDisponible, null), (paraAdmin!.Estado, paraAdmin.Contenido));
+        Assert.Equal(HttpStatusCode.NotFound, (await e.Candidato.GetAsync($"/api/mis-evaluaciones/{e.Asignada.Id}/reporte")).StatusCode);
     }
 
     [Fact]
@@ -119,10 +190,15 @@ public class ReportesIAEndpointsTests(TestRHFactory factory) : IClassFixture<Tes
     [Fact]
     public async Task Otro_candidato_recibe_404_por_un_reporte_ajeno()
     {
-        var (_, _, evaluacionId) = await EvaluacionCorregidaAsync();
-        var (otroCandidato, _) = await ClienteConRolAsync(Roles.Candidato);
+        var (_, candidatoA, evaluacionId) = await EvaluacionCorregidaAsync();
+        var admin = await AdministradorAsync();
+        (await admin.PostAsync($"/api/evaluaciones/{evaluacionId}/reporte", null)).EnsureSuccessStatusCode();
+        (await admin.PutAsync($"/api/evaluaciones/{evaluacionId}/reporte/revision", null)).EnsureSuccessStatusCode();
+        var (candidatoB, _) = await ClienteConRolAsync(Roles.Candidato);
 
-        Assert.Equal(HttpStatusCode.NotFound, (await otroCandidato.GetAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await candidatoA.GetAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await candidatoB.GetAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await candidatoB.GetAsync($"/api/mis-evaluaciones/{evaluacionId}/reporte/descarga")).StatusCode);
     }
 
     [Fact]
