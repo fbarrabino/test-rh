@@ -83,7 +83,7 @@ Hoy `EnviarYCorregirAsync` hace Enviar y Corregir en el mismo pedido, así que `
 - **Envío definitivo**: `EvaluacionService.EnviarYCorregirAsync` ejecuta en una sola unidad de trabajo la corrección, el cierre (`Completada` → `Corregida`), los puntajes, el paso de la postulación a `Evaluada` y el registro en auditoría (`IAuditoriaRegistro`, acción `EvaluacionEnviadaYCorregida`, detalle sin datos personales). El repositorio ya no abre transacciones: `RegistrarCorreccionAsync` solo deja los cambios pendientes.
 - **Si falla** (motor, ítem sin responder, auditoría u otro error): no se confirma nada, la evaluación sigue `EnCurso` sin puntajes y el candidato puede modificar respuestas y reintentar. Los errores de negocio responden 400; los inesperados se propagan después del rollback.
 - **Reenvío** de una evaluación `Corregida`: devuelve el resumen sin abrir la unidad de trabajo, sin recalcular ni volver a auditar.
-- **Límites**: los tests usan EF Core InMemory, que ignora transacciones. La atomicidad se prueba con un doble de `IUnidadDeTrabajo` que registra commit y rollback (`EnvioDefinitivoTests`) y con la implementación real sobre InMemory (`UnidadDeTrabajoTests`, `EnvioDefinitivoEndpointsTests`). **La atomicidad real se verifica contra PostgreSQL en INT-01.** La auditoría provisoria (`AuditoriaProvisoria`) escribe en el log, que no se deshace: la bitácora real (GES-06) tiene que guardar en el mismo `AppDbContext` para quedar dentro de la transacción. No hay estrategia de reintentos configurada; si se activa (`EnableRetryOnFailure`), la operación debe poder repetirse desde cero.
+- **Límites**: los tests usan EF Core InMemory, que ignora transacciones. La atomicidad se prueba con un doble de `IUnidadDeTrabajo` que registra commit y rollback (`EnvioDefinitivoTests`) y con la implementación real sobre InMemory (`UnidadDeTrabajoTests`, `EnvioDefinitivoEndpointsTests`). **La atomicidad real se verifica contra PostgreSQL en INT-01.** La auditoría ya es la real (GES-06: `AuditoriaService` → `AuditoriaRepositorio`). Agrega la fila a `auditoria.BitacoraAuditoria` en el mismo `AppDbContext` y no guarda por su cuenta mientras `AppDbContext.EnUnidadDeTrabajo` está activo, así que queda dentro de la transacción. `AuditoriaProvisoria` sigue en `Provisorios.cs`, pero no se usa, porque `TryAdd` no pisa el registro real. No hay estrategia de reintentos configurada; si se activa (`EnableRetryOnFailure`), la operación debe poder repetirse desde cero.
 
 ### Detección de sesgo (EVA-05, RF-07)
 Principio: el sistema **marca el protocolo para revisión profesional**. Nunca lo invalida, descarta ni emite un veredicto; la corrección y el envío no cambian por la validez.
@@ -106,12 +106,24 @@ Definiciones provisorias, a validar con la psicóloga. «Superar un umbral» es 
 | `DESEABILIDAD_SOCIAL` | Promedio, sobre los ítems con `EsDeseabilidadSocial`, de (valor de la opción elegida / valor máximo de las opciones del ítem) | `DESEABILIDAD_SOCIAL` | Valor > umbral | El instrumento no tiene ítems de deseabilidad; no hay respuestas a esos ítems; un ítem tiene valor máximo ≤ 0 |
 | `LATENCIA` | Proporción de ítems respondidos con `LatenciaMs` **menor** que `LATENCIA_MIN_MS` (igual no cuenta) | `LATENCIA_PROP_MAX` (y `LATENCIA_MIN_MS` para calcular) | Valor > `LATENCIA_PROP_MAX` | Falta alguno de los dos umbrales; no hay respuestas |
 | `PATRON_MECANICO` | Mayor longitud entre la racha más larga de la misma opción y la alternancia estricta más larga entre dos opciones (a, b, a, b…), en orden de ítem. El detalle dice cuál patrón | `PATRON_LONGITUD_MAX` | Valor > umbral | No hay respuestas |
-| `CONSISTENCIA_INTERNA` | — | — | Nunca | Siempre: **pendiente de definición profesional**. El modelo no tiene pares de ítems ni un índice validado; no se inventa uno |
+| `CONSISTENCIA_INTERNA` | **Código actual:** — | — | Nunca | **Código actual:** siempre («pendiente de definición profesional»). La definición adoptada está abajo y se implementa en EVA-05 |
 
 - La «misma opción» es la misma posición en la escala (`OpcionRespuesta.Orden`), porque cada ítem tiene sus propias opciones.
 - Sin umbral (o con dos valores distintos para el mismo `Tipo`): `Marcado = false`, `Umbral = 0` y el detalle termina en «Sin umbral X definido para el instrumento: no se marca.» (o «más de un valor para el umbral X»). En `DESEABILIDAD_SOCIAL` y `PATRON_MECANICO` el valor se calcula igual.
 - No evaluable: `Valor = 0`, `Umbral = 0`, `Marcado = false` y el detalle empieza con «No evaluable: ». El diccionario no tiene un campo de evaluabilidad; se distingue por el detalle.
-- `UmbralValidez.Tipo` se guarda en mayúsculas (`UmbralValidez.Crear`). Los códigos vigentes están en `TiposUmbralValidez`: `DESEABILIDAD_SOCIAL`, `LATENCIA_MIN_MS`, `LATENCIA_PROP_MAX`, `PATRON_LONGITUD_MAX`. Ningún valor de umbral está en el código.
+- `UmbralValidez.Tipo` se guarda en mayúsculas (`UmbralValidez.Crear`). Los códigos vigentes están en `TiposUmbralValidez`: `DESEABILIDAD_SOCIAL`, `LATENCIA_MIN_MS`, `LATENCIA_PROP_MAX`, `PATRON_LONGITUD_MAX`. Ningún valor de umbral está en el código. `CONSISTENCIA_DIF_MAX` se agrega con la implementación de la consistencia interna. `UmbralValidez.Tipo` es texto libre, así que no hace falta migración.
+
+#### Consistencia interna: definición del equipo, FICTICIA, por criterio de cátedra
+Definición adoptada el 13/11/2026 para cerrar EVA-05 con datos ficticios autorizados por la cátedra. **No es un índice validado por una profesional.** Responde, por decisión del equipo, la pregunta 12. Todavía no está implementada: `DetectorConsistenciaInterna` (`Domain/Psicometria/DetectoresValidez.cs`) devuelve «No evaluable» hasta EVA-05.
+
+- **Alcance:** por instrumento, como los demás detectores, sin cambios de esquema. Usa solo `ClaveCorreccion.Invertido` y las opciones del ítem.
+- **Ítems de cada dimensión:** los ítems respondidos con una `ClaveCorreccion` hacia esa dimensión. Son **directos** si la clave tiene `Invertido = false` e **invertidos** si tiene `Invertido = true`. Un ítem con claves en dos dimensiones cuenta en cada una. El `Peso` no interviene.
+- **Normalización:** para cada ítem, n = (v − mín) / (máx − mín), con v el valor de la opción elegida y mín y máx sobre los valores de las opciones de ese ítem. Así n queda entre 0 y 1. En los ítems invertidos se usa 1 − n, que es la normalización del valor invertido del motor, (máx + mín) − v. Sin ese paso, una persona coherente aparecería como inconsistente. Un ítem con máx ≤ mín no se usa.
+- **Diferencia por dimensión:** |promedio de n en los ítems directos − promedio de (1 − n) en los ítems invertidos|. Solo se calcula en las dimensiones que tienen al menos un ítem directo y uno invertido utilizables.
+- **Valor del detector:** la mayor diferencia entre esas dimensiones, redondeada a 4 decimales (`AwayFromZero`). El detalle dice qué dimensión la produce.
+- **Marca:** si el valor es **estrictamente mayor** que `CONSISTENCIA_DIF_MAX`; un valor igual no marca. Sin umbral, o con dos valores distintos para el mismo `Tipo`, el valor se calcula igual y no se marca, como en `DESEABILIDAD_SOCIAL` y `PATRON_MECANICO`.
+- **No evaluable:** si ninguna dimensión tiene ítems de los dos tipos, directos e invertidos.
+- Como el resto de la cadena: marca para revisión profesional, nunca invalida ni emite un veredicto.
 
 #### Integración con el envío definitivo
 - `EvaluacionService.EnviarYCorregirAsync` ejecuta la cadena **dentro de la misma `IUnidadDeTrabajo`, después de la corrección** y antes de la auditoría, y deja pendiente un `ResultadoValidez` por detector y por instrumento (`IResultadoValidezRepositorio.ReemplazarAsync`).
@@ -121,42 +133,21 @@ Definiciones provisorias, a validar con la psicóloga. «Superar un umbral» es 
 
 #### Persistencia y lectura
 - Tabla `psicometria.ResultadoValidez` (migración `ResultadoValidez`) con los campos del diccionario, FK a `Evaluacion` (cascade) e índice por `EvaluacionId`.
-- `GET /api/evaluaciones/{id}/validez` devuelve `ValidezEvaluacionDto(EvaluacionId, Estado, TieneMarcasValidez, Aviso, Resultados)` con `ResultadoValidezDto(Detector, Valor, Umbral, Marcado, Detalle)`. Solo `Reclutador` (con el mismo filtro provisorio por `Postulacion.ReclutadorId` de EVA-04) y `Administrador`; evaluación ajena o inexistente = 404; `Empresa` y `Candidato` = 403. Antes del envío definitivo la lista está vacía.
+- `GET /api/evaluaciones/{id}/validez` devuelve `ValidezEvaluacionDto(EvaluacionId, Estado, TieneMarcasValidez, Aviso, Resultados)` con `ResultadoValidezDto(Detector, Valor, Umbral, Marcado, Detalle)`. Solo `Reclutador` y `Administrador`, con el filtro de visibilidad descrito abajo. Evaluación ajena o inexistente = 404; `Empresa` y `Candidato` = 403 (el controlador no admite esos roles). Antes del envío definitivo la lista está vacía.
+- **Filtro de visibilidad vigente** (`EvaluacionService.PuedeAccederReclutadorAsync`, el mismo para `GET /api/evaluaciones` y para la validez). El Administrador ve todas. El Reclutador ve una evaluación si se cumple alguna de estas condiciones:
+  1. `Postulacion.ReclutadorId` es su `UsuarioId`. Es lo que guarda una asignación sin `PostulacionId`: `ObtenerOCrearPostulacionAsync` recibe el usuario que asigna.
+  2. `Postulacion.ReclutadorId` es su `ICurrentUser.ReclutadorId` (reclutador de Gestión, GES-02).
+  3. La empresa de la postulación, leída por C-2 (`IPostulacionLectura.ObtenerAsync` → `EmpresaId`), es su `ICurrentUser.EmpresaId`.
+  4. La postulación no tiene empresa y, además, la evaluación es `Autodesbloqueada` o el `ReclutadorId` de la postulación es el `UsuarioId` del candidato (autodesbloqueos anteriores a la columna `Autodesbloqueada`).
+- **Hueco conocido de EVA-04:**
+  - La condición 4 hace visibles, para **cualquier** reclutador de **cualquier** empresa, las evaluaciones autodesbloqueadas de postulaciones sin empresa. Entró con los commits `530804d` y `d1d1a5d`, con test en `PsicometriaEndpointsTests`.
+  - `ServicioAnalisisIA.PuedeAccederAsync` aplica la misma excepción de autodesbloqueo al informe de IA.
+  - Además, la postulación sigue siendo compartida: `ObtenerOCrearPostulacionAsync` reutiliza la postulación (`PuestoId`, `CandidatoId`) del puesto general (`Bateria.PuestoGeneralId`), así que un autodesbloqueo cae en la postulación que creó el primer reclutador.
+  - Se corrige en EVA-04, junto con la asociación de baterías a puestos reales (EVA-01).
 - **El candidato nunca ve la validez**: ningún DTO del candidato tiene campos de validez (probado por reflexión y sobre las respuestas JSON de sus endpoints).
 
-### Contratos citados en el código
-Los identificadores C-8, C-10 y C-12 aparecen en el código, pero su definición no está en `docs/`. Estas son las firmas reales.
-
-- **C-8** `ICatalogoInstrumentos` (`Application/Psicometria/PuertosPsicometria.cs`, implementado por `InstrumentoService`; REST `GET /api/instrumentos/catalogo`):
-  ```csharp
-  Task<IReadOnlyList<InstrumentoCatalogoDto>> ListarCatalogoVigenteAsync(CancellationToken ct = default);
-  Task<bool> ExisteDimensionVigenteAsync(string instrumentoCodigo, string dimensionCodigo, CancellationToken ct = default);
-  // InstrumentoCatalogoDto(Guid Id, string Codigo, string Nombre, int Version, IReadOnlyList<DimensionCatalogoDto> Dimensiones)
-  // DimensionCatalogoDto(string Codigo, string Nombre)
-  ```
-  Devuelve la última versión activa de cada código.
-- **C-10** `IEstadoEvaluacionLectura` (mismo archivo, implementado por `EvaluacionService`; lo consume `ServicioAnalisisIA`):
-  ```csharp
-  Task<IReadOnlyList<EstadoEvaluacionPostulacionDto>> ObtenerPorPostulacionAsync(Guid postulacionId, CancellationToken ct = default);
-  Task<Guid?> ObtenerPostulacionDeEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default);
-  // EstadoEvaluacionPostulacionDto(Guid EvaluacionId, Guid PostulacionId, string Estado, DateTime FechaAsignacion,
-  //     DateTime? FechaInicio, DateTime? FechaEnvio, DateTime? FechaCorreccion, bool TieneMarcasValidez)
-  ```
-  `TieneMarcasValidez` es `true` si la evaluación tiene algún `ResultadoValidez` marcado (EVA-05).
-- **C-12**, importación JSON de instrumentos. No tiene interfaz: es `InstrumentoService.ImportarJsonAsync` y `POST /api/instrumentos/importar`.
-  ```csharp
-  // ImportarInstrumentoRequest(string Origen, InstrumentoCabeceraJsonDto Instrumento, IReadOnlyList<DimensionJsonDto> Dimensiones,
-  //     IReadOnlyList<ItemJsonDto> Items, IReadOnlyList<ClaveJsonDto>? Claves = null,
-  //     IReadOnlyList<BaremoJsonDto>? Baremos = null, IReadOnlyList<UmbralValidezDto>? Umbrales = null)
-  // InstrumentoCabeceraJsonDto(string Codigo, string Nombre, string TipoCorreccion)
-  // DimensionJsonDto(string Codigo, string Nombre)
-  // ItemJsonDto(int Orden, string Enunciado, bool EsDeseabilidadSocial, IReadOnlyList<OpcionJsonDto> Opciones)
-  // OpcionJsonDto(int Orden, string Texto, decimal Valor)
-  // ClaveJsonDto(int ItemOrden, string DimensionCodigo, decimal Peso, bool Invertido)
-  // BaremoJsonDto(string DimensionCodigo, decimal PuntajeDesde, decimal PuntajeHasta, decimal Percentil, string Descriptor)
-  // UmbralValidezDto(string Tipo, decimal Valor)
-  ```
-  `Origen` es obligatorio y vale `FICTICIO` o `REAL`. Cada importación crea una versión nueva del código.
+### Contratos
+Las firmas reales de C-6 (provisorio hasta EVA-06), C-8, C-10 y C-12 están en [contratos-evaluacion.md](../arquitectura/contratos-evaluacion.md). C-10 sumó `EsAutodesbloqueadaAsync`, que consume `ServicioAnalisisIA`.
 
 ### Pruebas
 `backend/tests/TestRH.Application.Tests/MotorCorreccionTests.cs` cubre:
@@ -191,36 +182,50 @@ Cobertura con `XPlat Code Coverage` (solo `TestRH.Application.Tests`): `Detector
 9. **Deseabilidad social**: ¿la normalización valor elegido / valor máximo es correcta? Con opciones 1 a 4, la opción más baja da 0,25 y no 0. ¿Conviene (elegido − mínimo) / (máximo − mínimo)? ¿Hay ítems de deseabilidad invertidos?
 10. **Latencia**: ¿qué latencia mínima por ítem y qué proporción máxima son razonables? Hoy se usa la latencia de la última respuesta del ítem: si el candidato cambia una respuesta, se pisa la anterior. ¿Debe medirse la primera?
 11. **Patrón mecánico**: ¿la «misma opción» es la misma posición en la escala? ¿Deben contarse otros patrones (escalera 1, 2, 3, 4…; alternancia entre más de dos opciones)? ¿Se mide por instrumento (como hoy) o sobre toda la batería?
-12. **Consistencia interna**: ¿qué índice usar (pares de ítems equivalentes o inversos, diferencia máxima admitida)? Hace falta modelar los pares en el instrumento antes de implementarlo.
+12. **Consistencia interna**: ¿qué índice usar (pares de ítems equivalentes o inversos, diferencia máxima admitida)? Hace falta modelar los pares en el instrumento antes de implementarlo. *Respondida por el equipo con una definición FICTICIA, por criterio de cátedra: ver «Consistencia interna: definición del equipo, FICTICIA, por criterio de cátedra».*
 13. **Batería con varios instrumentos**: hoy cada instrumento se evalúa con sus propios umbrales y genera sus propios resultados. ¿Debe haber además una lectura del protocolo completo?
 14. **Sin umbral**: ¿un instrumento sin umbrales debe poder asignarse, o hay que exigirlos?
 
 ## Pendiente
 - Validación de las preguntas anteriores y, según las respuestas, el ajuste del motor y de sus tests.
-- EVA-03: validación con 20 casos corregidos a mano.
-- EVA-05, hecho salvo consistencia interna: la cadena, `ResultadoValidez`, la migración, `TieneMarcasValidez` y el endpoint de lectura. Pendientes: el índice de consistencia interna (pregunta 12) y la validación de las preguntas 8 a 14.
-- Plantillas y código del umbral de deseabilidad: ver «Hallazgos de EVA-01» más abajo (corrige lo que se anotó en EVA-05: con las plantillas del backend el detector no informa «Sin umbral», sino «No evaluable»).
-- Alta de un usuario Administrador y restricción de las escrituras de instrumentos y baterías al Administrador (D-07): ver «Hallazgos de EVA-01».
-
-### Hallazgos de EVA-01 (pendientes)
-Relevados el 12/11/2026 sobre `dev` con EVA-05 mergeado. No se cambió código por estos hallazgos.
-
-**1. Umbral de deseabilidad social en las plantillas.** A resolver con Facundo, dueño de las plantillas.
-- El detector `DESEABILIDAD_SOCIAL` busca `UmbralValidez.Tipo` = `DESEABILIDAD_SOCIAL` (`TiposUmbralValidez`). Las plantillas cargan `DeseabilidadSocialMax`, que se guarda como `DESEABILIDADSOCIALMAX` y no coincide.
-- **Backend** (`backend/src/TestRH.Application/Psicometria/PlantillasPredeterminadasPsicometria.cs`): umbral `DeseabilidadSocialMax` = 0,80 en las líneas 177, 286, 369 y 452 (`IPV-VENTAS`, `LID-EQUIPOS`, `ATC-SERVICIO`, `ANA-GESTION`). Además, **ninguno de sus 22 ítems tiene `EsDeseabilidadSocial = true`**. Con un instrumento instalado desde estas plantillas el detector informa «No evaluable: el instrumento no tiene ítems de deseabilidad social»: corregir solo el código del umbral no alcanza para que marque.
-- **Frontend**, que instala sus propias plantillas con `POST /api/instrumentos` y no usa las del backend:
-  - `frontend/src/paginas/plantillasPredeterminadas.ts`: umbral `DeseabilidadSocialMax` = 0,8 en las líneas 273, 454, 587 y 720; ningún ítem con `esDeseabilidadSocial: true`. Mismo resultado: «No evaluable».
-  - `frontend/src/paginas/InstrumentosPage.tsx`: el ejemplo JSON `ADAP-FICT` tiene un ítem de deseabilidad (línea 58) y el umbral `DeseabilidadSocialMax` = 0,75 (línea 73). Es el único caso en que el detector informa «Sin umbral DESEABILIDAD_SOCIAL definido para el instrumento: no se marca.». El formulario vacío de instrumento también propone `DeseabilidadSocialMax` = 0,75 (línea 101).
-- Para resolver: usar `DESEABILIDAD_SOCIAL` en las plantillas de backend y frontend, y definir con la psicóloga qué ítems son de deseabilidad social (preguntas 9 y 14). Los instrumentos ya creados con el código viejo no se corrigen solos.
-
-**2. No existe ningún usuario Administrador ni forma de crearlo.**
-- La migración `Inicial` solo siembra los cuatro roles (`backend/src/TestRH.Infrastructure/Persistence/Migrations/20261005173209_Inicial.cs:211` para Administrador), sin usuarios.
-- El registro público solo admite Candidato o Reclutador (`backend/src/TestRH.Application/Auth/AuthService.cs:19`). `IdentidadService` solo tiene `RegistrarCandidatoAsync` (línea 17) y `RegistrarReclutadorAsync` (línea 36). El frontend solo ofrece «Soy candidato» y «Soy reclutador» (`frontend/src/paginas/RegistroPage.tsx:15`).
-- El frontend sí dejaría entrar al Administrador a `/instrumentos` y `/baterias` (`ROLES_GESTION` en `frontend/src/sesion/roles.ts:1`), pero hoy nadie puede iniciar sesión con ese rol. Los tests que lo usan emiten el token directamente con `ITokenService`.
-- Consecuencia: la decisión D-07 (las escrituras de instrumentos y baterías las hace el Administrador, que actúa por la psicóloga; el Reclutador solo lee para asignar) **quedó pospuesta**. Restringir hoy las escrituras dejaría el sistema sin nadie que pueda crear instrumentos ni baterías. Tarea aparte: un alta de Administrador (por ejemplo, desde configuración, sin datos en el repositorio) y, después, la restricción con su matriz de roles. Mientras tanto, Reclutador y Administrador siguen pudiendo escribir.
-- EVA-06: contraste perfil vs. puesto y el contrato C-6 real, que hoy cubre un provisorio (`Infrastructure/IA/Provisorios.cs`).
-- Definición formal de los contratos C-8, C-10 y C-12 en `docs/arquitectura/`.
+- EVA-03, cerrado: 20 casos FICTICIOS calculados a mano por el equipo, sin discrepancias, aceptados por la cátedra como validación ([validacion/motor.md](../validacion/motor.md)).
+- EVA-05, hecho salvo consistencia interna: la cadena, `ResultadoValidez`, la migración, `TieneMarcasValidez` y el endpoint de lectura. Falta implementar la consistencia interna con la definición FICTICIA de este ADR (umbral `CONSISTENCIA_DIF_MAX`). Las preguntas 8 a 11, 13 y 14 siguen abiertas.
+- EVA-04: hueco de visibilidad de las autodesbloqueadas y postulación compartida (ver «Persistencia y lectura»).
+- EVA-06: contraste perfil vs. puesto y el contrato C-6 real, que hoy cubre un provisorio (`Infrastructure/IA/Provisorios.cs`). Escala y estados en [contratos-evaluacion.md](../arquitectura/contratos-evaluacion.md).
+- EVA-01: restricción de las escrituras de instrumentos y baterías al Administrador (D-07) y baterías asociadas a puestos reales. Ver «Hallazgos de EVA-01».
 - EVA-04, decidido: el envío, la corrección y la auditoría son una sola operación atómica y no se separan, porque una evaluación `Completada` nunca debe persistir sin puntajes. El bloqueo por baremo con hueco, que motivaba separarlos, se resolvió devolviendo percentil nulo (EVA-02).
+
+### Hallazgos de EVA-01
+Relevados el 12/11/2026 y actualizados el 13/11/2026 sobre `dev` en `eea6ee4`. Estos hallazgos no cambiaron código de EVA-01.
+
+**1. Umbral de deseabilidad social en las plantillas: resuelto** (commit `e63bfc8`, Facundo).
+- **Backend** (`backend/src/TestRH.Application/Psicometria/PlantillasPredeterminadasPsicometria.cs`):
+  - Las cuatro plantillas (`IPV-VENTAS`, `LID-EQUIPOS`, `ATC-SERVICIO`, `ANA-GESTION`) cargan `TiposUmbralValidez.DeseabilidadSocial` = 0,80 (líneas 177, 286, 369 y 452).
+  - Cada una tiene un ítem con `EsDeseabilidadSocial = true` (líneas 168, 277, 360 y 443): 4 de 22 ítems en total.
+- **Frontend**:
+  - `frontend/src/paginas/plantillasPredeterminadas.ts` usa `DESEABILIDAD_SOCIAL` = 0,8 (líneas 273, 454, 587 y 720), con ítems de deseabilidad en las líneas 252, 433, 566 y 699.
+  - En `frontend/src/paginas/InstrumentosPage.tsx`, el ejemplo `ADAP-FICT` (ítem en la línea 58) y el formulario vacío usan `DESEABILIDAD_SOCIAL` = 0,75 (líneas 73 y 101).
+- Con esto, el detector de deseabilidad evalúa los instrumentos instalados desde las plantillas.
+- Sigue pendiente:
+  - Ninguna plantilla trae `LATENCIA_MIN_MS`, `LATENCIA_PROP_MAX`, `PATRON_LONGITUD_MAX` ni `CONSISTENCIA_DIF_MAX`, así que esos detectores informan «Sin umbral…».
+  - Los instrumentos creados antes con `DeseabilidadSocialMax` no se corrigen solos.
+
+**2. Administrador inicial: resuelto** (GES-01, Facundo).
+- **Seeder:** `AdminInicialSeeder` (`backend/src/TestRH.Infrastructure/Auth/AdminInicialSeeder.cs`) es un `IHostedService` registrado en `Infrastructure/DependencyInjection.cs`.
+- **Configuración:** lee `AdminInicial:Email` y `AdminInicial:Password` de user-secrets o variables de entorno. Si falta alguno, no hace nada.
+- **Idempotencia:** si el correo ya existe, solo le agrega el rol. Si Identity rechaza la contraseña, deja un warning y no lanza.
+- **Test:** `AuthEndpointsTests.AdminInicialSeeder_crea_administrador_desde_configuracion_y_permite_login`.
+- El registro público sigue admitiendo solo Candidato o Reclutador (`backend/src/TestRH.Application/Auth/AuthService.cs:19`).
+
+**3. D-07 sigue sin aplicarse.**
+- `InstrumentosController` exige `[Authorize(Roles = Reclutador, Administrador)]` a nivel de clase, para lecturas y escrituras.
+- En el frontend, `/instrumentos` y `/baterias` usan `ROLES_GESTION` (`frontend/src/sesion/roles.ts`), que incluye Empresa, rol que el backend rechaza con 403.
+- Con el Administrador inicial ya no hay bloqueo: la restricción y su matriz de roles quedan para EVA-01.
+
+**4. Baterías y puestos.**
+- `CrearBateriaRequest.PuestoId` se acepta sin validar que el puesto exista ni que sea de la empresa. Sin puesto, se usa `Bateria.PuestoGeneralId`.
+- `EditarBateriaRequest` no permite cambiar el puesto.
+- No hay FK `Bateria.PuestoId` → `Puesto` (INT-01).
 
 ## Consecuencias
 - Un baremo incompleto ya no impide que el candidato envíe: el puntaje bruto se guarda y el percentil queda nulo.

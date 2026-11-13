@@ -196,7 +196,7 @@ Dueño: Equipo · Tareas: T1.5, T1.6, T2.8, T3.3
 > Cobertura >= 70 % en la capa de servicios; 20 casos manuales sin discrepancias; API documentada con OpenAPI; control de versiones con repositorio remoto.
 
 - [x] Cobertura >= 70 % en servicios
-- [ ] 20 casos manuales sin discrepancias
+- [x] 20 casos manuales sin discrepancias
 - [x] OpenAPI accesible desde el entorno
 - [x] Repositorio remoto en GitHub con ramas main y dev
 

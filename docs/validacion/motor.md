@@ -1,6 +1,6 @@
 # Validación del motor de corrección (EVA-03)
 
-> **Casos FICTICIOS calculados por el equipo. No sustituyen la validación con casos corregidos a mano por la profesional (RNF-07), que sigue pendiente.**
+> **Casos FICTICIOS calculados a mano por el equipo; aceptados por la cátedra como validación (datos ficticios autorizados el 13/11/2026).**
 
 - **Fecha:** 12/11/2026 (`date`: `Thu Nov 12 17:02:48 -03 2026`).
 - **Commit base:** `ce82a35` (rama `dev`, con EVA-02, DOC-01 y EVA-04 mergeados).
@@ -94,7 +94,7 @@ Esto muestra que el motor hace lo que el equipo entiende que debe hacer. **No mu
 - **Instrumentos inventados:** no se probó con los instrumentos reales que provee la psicóloga (T1.1), que pueden traer escalas, inversiones o baremos distintos.
 - **Huecos de baremo limitados por la importación:** C-12 rechaza huecos mayores que 1, así que solo se probaron valores entre tramos con decimales. Un valor por encima del último tramo o por debajo del primero sigue cubierto solo por `MotorCorreccionTests`.
 - **Solo el motor:** el arnés llama al motor directamente. No cubre el flujo completo de envío (EVA-04), que tiene sus propios tests.
-- **RNF-07 sigue sin tildar:** «20 casos manuales sin discrepancias» exige casos corregidos a mano por la profesional, por eso `docs/requerimientos.md` no se modificó.
+- **RNF-07, tildado por criterio de cátedra:** «20 casos manuales sin discrepancias» se da por cumplido con estos 20 casos FICTICIOS calculados a mano (20 de 20), porque la cátedra autorizó datos ficticios el 13/11/2026. La casilla se tildó en `docs/requerimientos.md` en el mismo commit que este cambio.
 
 ## Cobertura (medida el 12/11/2026)
 
