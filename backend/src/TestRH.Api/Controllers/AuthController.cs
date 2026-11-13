@@ -12,6 +12,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     public const string CredencialesInvalidas = "Correo o contraseña incorrectos.";
 
     /// <summary>Registro público: crea una cuenta de Candidato o Reclutador.</summary>
+    [AllowAnonymous]
     [HttpPost("registro")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -26,6 +27,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
         return CreatedAtAction(nameof(UsuarioActual), resultado.Respuesta);
     }
 
+    [AllowAnonymous]
     [HttpPost("login")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
