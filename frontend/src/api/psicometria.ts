@@ -376,14 +376,16 @@ export const enviarMiEvaluacion = (token: string, id: string) =>
     method: 'POST',
   })
 
-// Perfil calculado vs. requerido y validez (C-6 REST, docs/arquitectura/contratos-evaluacion.md)
+// Perfil calculado vs. requerido (C-6 REST propuesto, docs/arquitectura/contratos-evaluacion.md)
+/** Estado que calcula EVA-06 en el servidor; el frontend no lo recalcula. */
 export type EstadoDimension = 'Coincide' | 'Brecha' | 'AProfundizar'
 
 export type DimensionPerfilDto = {
   instrumentoCodigo: string
   dimensionCodigo: string
   dimensionNombre: string
-  valorBruto: number
+  /** null: el puesto requiere la dimensión pero la batería no la evaluó. */
+  valorBruto: number | null
   percentil: number | null
   descriptor: string | null
   requeridoMinimo: number | null
@@ -391,20 +393,33 @@ export type DimensionPerfilDto = {
   estado: EstadoDimension | null
 }
 
-export type ResultadoValidezDto = {
-  detector: string
-  valor: number
-  umbral: number
-  marcado: boolean
-  detalle: string
-}
-
 export type PerfilEvaluacionDto = {
   evaluacionId: string
   fechaCorreccion: string
   dimensiones: DimensionPerfilDto[]
-  validez: ResultadoValidezDto[]
 }
 
 export const obtenerPerfilEvaluacion = (token: string, id: string) =>
   pedirAuth<PerfilEvaluacionDto>(token, `/api/evaluaciones/${id}/perfil`)
+
+// Validez del protocolo (EVA-05, ya en dev): GET /api/evaluaciones/{id}/validez → ValidezEvaluacionDto
+export type ResultadoValidezDto = {
+  /** Código del detector en mayúsculas, p. ej. LATENCIA (CodigosDetectorValidez). */
+  detector: string
+  valor: number
+  umbral: number
+  marcado: boolean
+  /** Prefijado con «Instrumento <Código> v<Versión>.»; contiene «No evaluable:» si el detector no pudo calcularse. */
+  detalle: string
+}
+
+export type ValidezEvaluacionDto = {
+  evaluacionId: string
+  estado: string
+  tieneMarcasValidez: boolean
+  aviso: string
+  resultados: ResultadoValidezDto[]
+}
+
+export const obtenerValidezEvaluacion = (token: string, id: string) =>
+  pedirAuth<ValidezEvaluacionDto>(token, `/api/evaluaciones/${id}/validez`)
