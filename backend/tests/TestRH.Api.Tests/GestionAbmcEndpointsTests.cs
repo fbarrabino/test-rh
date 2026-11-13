@@ -387,4 +387,40 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
             Assert.Equal(Postulacion.Cerrada, lectura.Estado);
         }
     }
+
+    [Fact]
+    public async Task Consentimiento_vigente_rechaza_aceptacion_parcial_persiste_y_audita_contrato_C4()
+    {
+        var (clienteCandidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
+        var candidatoId = sesion.Usuario.CandidatoId!.Value;
+
+        // 1. Consultar consentimiento vigente antes de aceptar -> Aceptado = false
+        var estadoInicial = await clienteCandidato.GetFromJsonAsync<EstadoConsentimientoDto>("/api/consentimiento/vigente");
+        Assert.NotNull(estadoInicial);
+        Assert.False(estadoInicial!.Aceptado);
+        Assert.Equal("1.0", estadoInicial.VersionTexto);
+
+        // 2. Aceptacion parcial (solo tratamiento de datos o solo aviso IA) -> 400 Bad Request
+        var rParcial1 = await clienteCandidato.PostAsJsonAsync("/api/consentimiento", new RegistrarConsentimientoRequest(true, false));
+        Assert.Equal(HttpStatusCode.BadRequest, rParcial1.StatusCode);
+
+        var rParcial2 = await clienteCandidato.PostAsJsonAsync("/api/consentimiento", new RegistrarConsentimientoRequest(false, true));
+        Assert.Equal(HttpStatusCode.BadRequest, rParcial2.StatusCode);
+
+        // 3. Aceptacion completa -> 200 OK y contrato C-4 devuelve true
+        var rOk = await clienteCandidato.PostAsJsonAsync("/api/consentimiento", new RegistrarConsentimientoRequest(true, true));
+        Assert.Equal(HttpStatusCode.OK, rOk.StatusCode);
+        var estadoAceptado = await rOk.Content.ReadFromJsonAsync<EstadoConsentimientoDto>();
+        Assert.True(estadoAceptado!.Aceptado);
+        Assert.NotNull(estadoAceptado.FechaAceptacion);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var c4 = scope.ServiceProvider.GetRequiredService<IConsentimientoVerificador>();
+            Assert.True(await c4.TieneConsentimientoVigenteAsync(candidatoId));
+
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.True(await db.BitacorasAuditoria.AnyAsync(b => b.Entidad == "ConsentimientoInformado"));
+        }
+    }
 }

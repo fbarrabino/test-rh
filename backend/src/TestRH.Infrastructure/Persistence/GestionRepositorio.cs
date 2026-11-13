@@ -395,6 +395,9 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
     public Task<Candidato?> ObtenerCandidatoAsync(Guid id, CancellationToken ct = default) =>
         db.Candidatos.FirstOrDefaultAsync(c => c.Id == id, ct);
 
+    public Task<Candidato?> ObtenerCandidatoPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default) =>
+        db.Candidatos.FirstOrDefaultAsync(c => c.UsuarioId == usuarioId, ct);
+
     public Task<Candidato?> ObtenerCandidatoPorDocumentoAsync(string tipoDocumento, string numeroDocumento, CancellationToken ct = default) =>
         db.Candidatos.FirstOrDefaultAsync(c =>
             !c.Anonimizado &&
@@ -486,6 +489,23 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         {
             db.Postulaciones.Add(Postulacion.Crear(puestoEfectivo, candidatoId, reclutadorId, fechaUtc));
         }
+    }
+
+    // ---------- Consentimiento Informado (GES-05) ----------
+
+    public Task<ConsentimientoInformado?> ObtenerConsentimientoVigenteAsync(
+        Guid candidatoId,
+        string versionTexto,
+        CancellationToken ct = default) =>
+        db.Consentimientos.AsNoTracking()
+            .Where(c => c.CandidatoId == candidatoId && c.VersionTexto == versionTexto && c.AceptaTratamientoDatos && c.AceptaUsoIA)
+            .OrderByDescending(c => c.FechaHora)
+            .FirstOrDefaultAsync(ct);
+
+    public Task AgregarConsentimientoAsync(ConsentimientoInformado consentimiento, CancellationToken ct = default)
+    {
+        db.Consentimientos.Add(consentimiento);
+        return Task.CompletedTask;
     }
 
     public Task GuardarCambiosAsync(CancellationToken ct = default) =>

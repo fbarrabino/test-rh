@@ -1,4 +1,5 @@
 using TestRH.Application.Auditoria;
+using TestRH.Application.Gestion;
 using TestRH.Application.Persistencia;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.Psicometria;
@@ -15,7 +16,8 @@ public sealed class EvaluacionService(
     IUnidadDeTrabajo unidadDeTrabajo,
     IAuditoriaRegistro auditoria,
     ServicioValidez validez,
-    TimeProvider reloj) : IEstadoEvaluacionLectura
+    TimeProvider reloj,
+    IConsentimientoVerificador? consentimientoVerificador = null) : IEstadoEvaluacionLectura
 {
     /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
     public const string AccionEnvioDefinitivo = "EvaluacionEnviadaYCorregida";
@@ -259,7 +261,9 @@ public sealed class EvaluacionService(
         var bateria = await repo.ObtenerBateriaAsync(evaluacion.BateriaId, ct);
         var idsInst = evaluacion.Instrumentos.OrderBy(i => i.Orden).Select(i => i.InstrumentoId).ToList();
         var instrumentos = (await repo.ObtenerInstrumentosCompletosAsync(idsInst, ct)).ToDictionary(i => i.Id);
-        var consentimiento = await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
+        var consentimiento = consentimientoVerificador is not null
+            ? await consentimientoVerificador.TieneConsentimientoVigenteAsync(candidato.Id, ct)
+            : await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
 
         var itemsParaRendir = new List<ItemParaRendirDto>();
         var ordenGlobal = 1;
@@ -312,7 +316,9 @@ public sealed class EvaluacionService(
         if (evaluacion is null || candidato is null) return null;
 
         var ahora = reloj.GetUtcNow().UtcDateTime;
-        var yaConsintio = await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
+        var yaConsintio = consentimientoVerificador is not null
+            ? await consentimientoVerificador.TieneConsentimientoVigenteAsync(candidato.Id, ct)
+            : await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
 
         if (!yaConsintio)
         {

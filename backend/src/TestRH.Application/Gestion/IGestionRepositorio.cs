@@ -48,6 +48,7 @@ public interface IGestionRepositorio
     // Candidatos
     Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, CancellationToken ct = default);
     Task<Candidato?> ObtenerCandidatoAsync(Guid id, CancellationToken ct = default);
+    Task<Candidato?> ObtenerCandidatoPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
     Task<Candidato?> ObtenerCandidatoPorDocumentoAsync(string tipoDocumento, string numeroDocumento, CancellationToken ct = default);
     Task<bool> ExisteDocumentoCandidatoAsync(string tipoDocumento, string numeroDocumento, Guid? excluirId = null, CancellationToken ct = default);
     Task<CandidatoDto?> ObtenerCandidatoDtoAsync(Guid id, CancellationToken ct = default);
@@ -55,6 +56,10 @@ public interface IGestionRepositorio
     Task AgregarCandidatoAsync(Candidato candidato, CancellationToken ct = default);
     Task DescartarCandidatoEnMemoriaAsync(Candidato candidato, CancellationToken ct = default);
     Task AsegurarVinculoCandidatoEmpresaAsync(Guid candidatoId, Guid reclutadorId, Guid? puestoId, DateTime fechaUtc, CancellationToken ct = default);
+
+    // Consentimiento Informado (GES-05)
+    Task<ConsentimientoInformado?> ObtenerConsentimientoVigenteAsync(Guid candidatoId, string versionTexto, CancellationToken ct = default);
+    Task AgregarConsentimientoAsync(ConsentimientoInformado consentimiento, CancellationToken ct = default);
 
     Task GuardarCambiosAsync(CancellationToken ct = default);
 }
