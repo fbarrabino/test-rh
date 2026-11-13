@@ -29,6 +29,9 @@ public static class TiposUmbralValidez
 
     /// <summary>Máxima longitud admitida de racha o alternancia de opciones, en ítems.</summary>
     public const string PatronLongitudMax = "PATRON_LONGITUD_MAX";
+
+    /// <summary>Máxima diferencia admitida entre ítems directos e invertidos de una dimensión (0 a 1).</summary>
+    public const string ConsistenciaDifMax = "CONSISTENCIA_DIF_MAX";
 }
 
 /// <summary>Respuesta de un ítem ya resuelta contra la opción elegida de ese ítem.</summary>
@@ -285,15 +288,48 @@ public sealed class DetectorPatronMecanico : DetectorValidezBase
 }
 
 /// <summary>
-/// CONSISTENCIA_INTERNA: pendiente de definición profesional. El modelo no tiene pares de ítems ni un índice
-/// validado, así que el eslabón existe pero siempre informa "no evaluable" y nunca marca. No se inventa un índice.
+/// CONSISTENCIA_INTERNA (definición del equipo, ficticia, ADR 0006): por dimensión con ítems directos e invertidos,
+/// |promedio de n en directos - promedio de (1 - n) en invertidos|, con n = (v - mín) / (máx - mín) del ítem.
+/// El valor es la mayor diferencia entre dimensiones. Marca si supera CONSISTENCIA_DIF_MAX.
 /// </summary>
 public sealed class DetectorConsistenciaInterna : DetectorValidezBase
 {
     public override string Codigo => CodigosDetectorValidez.ConsistenciaInterna;
 
-    protected override ResultadoDeteccion Detectar(ContextoValidez contexto) =>
-        NoEvaluable("pendiente de definición profesional (el modelo no tiene pares de ítems ni un índice validado).");
+    protected override ResultadoDeteccion Detectar(ContextoValidez contexto)
+    {
+        var directos = new Dictionary<Guid, List<decimal>>();
+        var invertidos = new Dictionary<Guid, List<decimal>>();
+
+        foreach (var r in contexto.Respuestas)
+        {
+            var minimo = r.Item.Opciones.Min(o => o.Valor);
+            var maximo = r.Item.Opciones.Max(o => o.Valor);
+            if (maximo <= minimo) continue;
+            var n = (r.Opcion.Valor - minimo) / (maximo - minimo);
+
+            foreach (var clave in r.Item.Claves)
+            {
+                var destino = clave.Invertido ? invertidos : directos;
+                if (!destino.TryGetValue(clave.DimensionId, out var lista)) destino[clave.DimensionId] = lista = [];
+                lista.Add(clave.Invertido ? 1m - n : n);
+            }
+        }
+
+        var candidatas = directos.Keys.Where(invertidos.ContainsKey).ToList();
+        if (candidatas.Count == 0)
+            return NoEvaluable("ninguna dimensión tiene ítems directos e invertidos respondidos.");
+
+        var peor = candidatas
+            .Select(d => (Dimension: d, Dif: Math.Abs(directos[d].Average() - invertidos[d].Average())))
+            .OrderByDescending(x => x.Dif)
+            .First();
+
+        var nombre = contexto.Instrumento.Dimensiones.FirstOrDefault(d => d.Id == peor.Dimension)?.Codigo ?? "?";
+        var valor = Redondear(peor.Dif);
+        var descripcion = $"Mayor diferencia entre ítems directos e invertidos: {Numero(valor)} en la dimensión {nombre} ({candidatas.Count} dimensiones evaluadas).";
+        return CompararConUmbral(contexto, TiposUmbralValidez.ConsistenciaDifMax, valor, descripcion);
+    }
 }
 
 /// <summary>Arma y ejecuta la cadena. El orden de los eslabones no cambia los resultados: cada uno es independiente.</summary>

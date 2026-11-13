@@ -254,13 +254,13 @@ public class DetectoresValidezTests
     }
 
     [Fact]
-    public void La_consistencia_interna_queda_pendiente_de_definicion_profesional_y_nunca_marca()
+    public void La_consistencia_interna_sin_items_directos_e_invertidos_es_no_evaluable_y_no_marca()
     {
         var r = Ejecutar(Protocolo([1, 4, 1, 4, 1, 4, 1, 4, 1, 4], latencias: Enumerable.Repeat(10, 10).ToArray(), itemsDeseabilidad: [2, 4]))[CodigosDetectorValidez.ConsistenciaInterna];
 
         Assert.False(r.Marcado);
         Assert.Equal((0m, 0m), (r.Valor, r.Umbral));
-        Assert.Equal($"{DetectorValidezBase.PrefijoNoEvaluable}pendiente de definición profesional (el modelo no tiene pares de ítems ni un índice validado).", r.Detalle);
+        Assert.Equal($"{DetectorValidezBase.PrefijoNoEvaluable}ninguna dimensión tiene ítems directos e invertidos respondidos.", r.Detalle);
     }
 
     [Fact]
