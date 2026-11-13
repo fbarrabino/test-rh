@@ -89,16 +89,16 @@ Dueño: Oporto · Tareas: T4.2, T4.5 · Patrón: Adapter, Facade · BD: Solicitu
 > Proveedor sustituible sin tocar la lógica de negocio; ninguna salida expresa veredicto de aptitud ni recomendación de contratación; registro de cada solicitud (fecha, resultado, versión del modelo).
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-11 — Reporte devolutivo al candidato
 Dueño: Oporto · Tareas: T4.4 · Patrón: — · BD: ReporteDevolutivo
 > Autoconocimiento (fortalezas, estilo de trabajo, roles afines) sin revelar el resultado del proceso ni la comparación con el puesto; el candidato lo consulta y descarga.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-12 — Reuniones y notificaciones
 Dueño: Jáuregui · Tareas: T2.5 · Patrón: Observer · BD: Reunion, ReunionParticipante
@@ -163,7 +163,7 @@ Dueño: Equipo · Tareas: T4.6, T5.1
 Dueño: Equipo · Tareas: T4.6
 > Rendición y corrección operativas aunque el proveedor de IA no esté disponible.
 
-- [ ] Modo degradado probado con el proveedor caído
+- [x] Modo degradado probado con el proveedor caído
 
 ### RNF-05 — Interfaz responsive
 Dueño: Equipo · Tareas: T5.3

@@ -20,8 +20,9 @@ erDiagram
     SolicitudIA {
         uuid Id PK
         uuid EvaluacionId FK
+        string Tipo "InformePerfil, ReporteDevolutivo"
         datetime FechaHora
-        string Resultado "Exitosa, Error, Timeout, ProveedorNoDisponible"
+        string Resultado "Exitosa, Error, Timeout, ProveedorNoDisponible, BloqueadaAnonimizacion, RechazadaGuardarrail"
         string ModeloVersion
         int DuracionMs
     }

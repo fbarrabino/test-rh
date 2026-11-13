@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ApiError } from '../api/auth'
 import {
   asignarEvaluacion,
@@ -312,6 +313,12 @@ export function EvaluacionesReclutadorPage() {
                       </>
                     )}
                   </p>
+
+                  {ev.estado === 'Corregida' && (
+                    <p>
+                      <Link to={`/evaluaciones/${ev.id}/perfil`}>Ver perfil vs. requerido</Link>
+                    </p>
+                  )}
 
                   {ev.puntajesDimension.length > 0 && (
                     <div className="tabla-contenedor">

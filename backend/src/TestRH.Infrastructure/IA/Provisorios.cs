@@ -47,6 +47,13 @@ internal sealed class PostulacionLecturaProvisoria(IPsicometriaRepositorio repo)
             : null;
 }
 
+/// <summary>C-1 provisorio hasta GES-01: el candidato del usuario, desde la tabla Candidato existente.</summary>
+internal sealed class CandidatoDelUsuarioProvisorio(IPsicometriaRepositorio repo) : ICandidatoDelUsuarioLectura
+{
+    public async Task<Guid?> ObtenerCandidatoIdAsync(Guid usuarioId, CancellationToken ct = default) =>
+        (await repo.ObtenerCandidatoPorUsuarioIdAsync(usuarioId, ct))?.Id;
+}
+
 /// <summary>C-5 provisorio hasta GES-06: deja la acción en el log. El detalle nunca trae datos personales.</summary>
 internal sealed class AuditoriaProvisoria(ILogger<AuditoriaProvisoria> log) : IAuditoriaRegistro
 {
@@ -55,10 +62,4 @@ internal sealed class AuditoriaProvisoria(ILogger<AuditoriaProvisoria> log) : IA
         log.LogInformation("Auditoría {Accion} {Entidad} {EntidadId}: {Detalle}", accion, entidad, entidadId, detalle);
         return Task.CompletedTask;
     }
-}
-
-/// <summary>Registro de SolicitudIA vacío: se completa en IA-05.</summary>
-internal sealed class RegistroSolicitudesIAVacio : IRegistroSolicitudesIA
-{
-    public Task RegistrarAsync(SolicitudIARegistro solicitud, CancellationToken ct = default) => Task.CompletedTask;
 }

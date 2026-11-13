@@ -74,7 +74,7 @@ internal sealed class ClienteIAGemini(IHttpClientFactory fabrica, IOptions<Opcio
         {
             new { role = "user", parts = new[] { new { text = JsonSerializer.Serialize(new { s.Dimensiones, s.MarcasValidez }, Json) } } },
         },
-        generationConfig = new { responseMimeType = "application/json", responseSchema = s.Tipo == TipoSalidaIA.InformePerfil ? EsquemaInforme : null },
+        generationConfig = new { responseMimeType = "application/json", responseSchema = s.Tipo == TipoSalidaIA.InformePerfil ? EsquemaInforme : EsquemaReporte },
     };
 
     private static RespuestaClienteIA Leer(string cuerpo, string modeloConfigurado)
@@ -125,5 +125,13 @@ internal sealed class ClienteIAGemini(IHttpClientFactory fabrica, IOptions<Opcio
             guiaEntrevista = Lista,
         },
         required = new[] { "resumen", "dimensiones", "coincidencias", "brechas", "aspectosAProfundizar", "guiaEntrevista" },
+    };
+
+    /// <summary>Forma de ContenidoReporteIA (contrato C-7).</summary>
+    private static readonly object EsquemaReporte = new
+    {
+        type = "OBJECT",
+        properties = new { fortalezas = Lista, estiloDeTrabajo = new { type = "STRING" }, rolesAfines = Lista },
+        required = new[] { "fortalezas", "estiloDeTrabajo", "rolesAfines" },
     };
 }
