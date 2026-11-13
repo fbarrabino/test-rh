@@ -173,7 +173,7 @@ Datos semilla FICTICIOS en `PsicometriaInicial`: un instrumento (`CPS-FICT`) con
 | `Puntaje.InstrumentoId`, `ItemId`, `DimensionId` | Instrumento, Item, Dimension | No |
 | `InformeIA.EvaluacionId` | Evaluacion | Sí |
 
-**Resultado:** no hay ninguna FK entre esquemas. `AppDbContext` lo comenta para `InformeIA`: las claves entre esquemas se agregan juntas en la tarea INT-01.
+**Resultado (actualizado en INT-01):** las FK entre esquemas están activas: `Evaluacion`→`Postulacion`, `Bateria`→`Puesto`, `InformeIA`/`SolicitudIA`/`ReporteDevolutivo`→`Evaluacion` y `BitacoraAuditoria`→`Usuario`. `PuestoDimension` sigue sin FK (ADR 0002) y `Postulacion` no tiene FK a `Puesto` ni a `Reclutador` porque el flujo "sin puesto" usa `PuestoGeneralId` y, en el autodesbloqueo, el usuario del candidato como `ReclutadorId`. La migración `Inicial` es única. `PuestoGeneralId` existe como fila técnica (empresa y puesto con filtro global, invisibles para la aplicación) para sostener la FK de `Bateria`.
 
 ### 3.6 Migraciones
 
