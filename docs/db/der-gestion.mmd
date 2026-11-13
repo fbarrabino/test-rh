@@ -1,10 +1,10 @@
-%% DER del esquema gestion (T1.2). Valores de estados y tipos: provisorios.
+%% DER del esquema gestion (T1.2). Valores de estados y tipos: definitivos (DOC-01).
 %% PuestoDimension no tiene FK a Dimension: se vincula por codigo (ADR 0002).
 erDiagram
     Usuario {
         uuid Id PK
         string Email UK
-        string Rol "provisorio: Administrador, Empresa, Reclutador, Candidato"
+        string Rol "Administrador, Empresa, Reclutador, Candidato"
     }
     Empresa {
         uuid Id PK
@@ -12,7 +12,7 @@ erDiagram
         string Cuit
         boolean Activa
         datetime FechaAlta
-        uuid UsuarioId FK, UK "null; cuenta de acceso de la empresa (rol Empresa); propuesto, a validar con el equipo"
+        uuid UsuarioId FK, UK "null; cuenta de acceso de la empresa (rol Empresa); D-04"
     }
     Reclutador {
         uuid Id PK
@@ -52,15 +52,15 @@ erDiagram
         uuid PuestoId FK, UK "UK compuesta con CandidatoId"
         uuid CandidatoId FK, UK "UK compuesta con PuestoId"
         uuid ReclutadorId FK
-        string Estado "provisorio"
+        string Estado "Registrada, EnEvaluacion, Evaluada, EnEntrevista, Cerrada"
         datetime FechaAlta
     }
     Reunion {
         uuid Id PK
         uuid PostulacionId FK
         datetime FechaHora
-        string Modalidad "provisorio"
-        string Estado "provisorio"
+        string Modalidad "Presencial, Virtual"
+        string Estado "Programada, Reprogramada, Realizada, Cancelada"
     }
     ReunionParticipante {
         uuid ReunionId PK, FK
@@ -78,7 +78,7 @@ erDiagram
         uuid Id PK
         uuid CandidatoId FK
         string Tipo "Acceso, Rectificacion, Supresion"
-        string Estado "provisorio"
+        string Estado "Pendiente, EnRevision, Resuelta, Rechazada"
         datetime FechaSolicitud
         datetime FechaResolucion "null"
         string Observaciones
