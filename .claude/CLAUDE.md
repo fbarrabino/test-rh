@@ -44,9 +44,9 @@ Repository, Unit of Work, Strategy, Factory Method, Template Method, Decorator, 
 
 ### Cierre de tarea: push y PR
 1. Con los commits hechos y la verificación en verde, mostrar la salida literal (no un resumen) de: `git status -sb`, `git log --oneline dev..HEAD`, `git diff dev..HEAD --stat`, `git shortlog -sne dev..HEAD`.
-2. Preguntar a Franco: "¿Hago push y PR?". Sin un sí explícito en el chat, no seguir. El sí vale solo para esa rama y esa vez.
+2. Preguntar al usuario que sube la rama: "¿Hago push y PR?". Sin un sí explícito en el chat, no seguir. El sí vale solo para esa rama y esa vez.
 3. Con el sí: `git push -u origin <rama-actual>` y `gh pr create --base dev` con título convencional y descripción de 1 a 3 líneas (qué cambia y qué se verificó). Sin atribución a IA.
-4. Nunca pushear a main ni a dev. Nunca force. El merge lo hace Franco en GitHub (merge commit y borrar la rama). Claude Code no ejecuta `gh pr merge` ni borra ramas.
+4. Nunca pushear a main ni a dev. Nunca force. El merge lo confirma el usuario que subió la rama (cada integrante sus propios PR, no uno fijo): preguntarle "¿Mergeo el PR #N?" y, solo con un sí explícito en el chat para ese PR, ejecutar `gh pr merge <N> --merge` (merge commit) y borrar la rama remota. Sin ese sí, Claude Code no mergea ni borra ramas.
 5. Si `gh` no está instalado o autenticado: no instalarlo ni autenticar. Hacer solo el push y pasar la URL de comparación que devuelve Git.
 
 ## Comandos
