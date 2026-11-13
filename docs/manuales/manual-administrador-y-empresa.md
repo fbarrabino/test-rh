@@ -89,7 +89,7 @@ Cada puesto define los niveles esperados por dimensión psicológica para contra
 
 ### 3.4 Supervisión del Tablero, Postulaciones y Reuniones
 - **Tablero comparativo (`/tablero`):** permite filtrar por puesto, candidato o etapa de postulación para consultar puntajes obtenidos, percentiles alcanzados respecto del perfil requerido e indicadores de revisión de protocolo.
-- **Postulaciones (`/postulaciones`):** muestra a cada candidato vinculado a un puesto junto con su estado actual (`Postulado`, `En evaluación`, `Evaluada`, `En revisión`, `Cerrada`) y el acceso al envío de evaluaciones.
+- **Postulaciones (`/postulaciones`):** muestra a cada candidato vinculado a un puesto junto con su estado actual (`Registrada`, `EnEvaluacion`, `Evaluada`, `EnEntrevista`, `Cerrada`) y el acceso al envío de evaluaciones.
 - **Reuniones (`/reuniones`):** permite coordinar instancias de devolución o entrevista con candidatos y reclutadores; cada programación o reprogramación dispara notificaciones automáticas a las partes involucradas.
 
 ---
