@@ -18,16 +18,16 @@ Dueño: Jáuregui · Tareas: T2.1 · Patrón: Specification · BD: Usuario, Recl
 > Registro, autenticación y gestión de usuarios con roles (administrador, empresa, reclutador, candidato); cada usuario accede solo a los datos de su perfil y su organización.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-02 — ABMC de empresas, reclutadores, candidatos y puestos
 Dueño: Jáuregui · Tareas: T2.2, T2.3, T2.4 · Patrón: State · BD: Empresa, Reclutador, Candidato, Puesto, PuestoDimension, Postulacion
 > Altas, consultas, modificaciones y bajas; perfil requerido por puesto en dimensiones con rangos; postulaciones con estado de avance.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-03 — Instrumentos psicológicos y baterías
 Dueño: Barrabino · Tareas: T3.1 · Patrón: Factory Method · BD: Instrumento, Dimension, Item, OpcionRespuesta, ClaveCorreccion, Baremo, UmbralValidez, Bateria, BateriaInstrumento
@@ -105,8 +105,8 @@ Dueño: Jáuregui · Tareas: T2.5 · Patrón: Observer · BD: Reunion, ReunionPa
 > Fecha, hora, modalidad y participantes; notificación automática ante creación, modificación o cancelación.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-13 — Bitácora de auditoría
 Dueño: Jáuregui · Tareas: T2.7 · Patrón: Unit of Work, Repository · BD: BitacoraAuditoria
@@ -120,16 +120,16 @@ Dueño: Jáuregui · Tareas: T2.7 · Patrón: Unit of Work, Repository · BD: Bi
 Dueño: Jáuregui · Tareas: T2.6 · Patrón: Specification · BD: no aplica (consulta; índices a definir)
 > Estado consolidado de los procesos de su empresa con filtros por puesto, candidato y etapa.
 
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-15 — Derechos sobre datos personales (Ley 25.326)
 Dueño: Barrabino · Tareas: T3.7 · Patrón: — · BD: SolicitudDerechos, Candidato.Anonimizado
 > Solicitudes de acceso, rectificación y supresión de datos personales del candidato.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ## Requerimientos no funcionales
 
@@ -186,9 +186,9 @@ Dueño: Equipo · Tareas: T1.7
 - [x] Facade
 - [x] State
 - [x] Chain of Responsibility
-- [ ] Specification
-- [ ] Observer
-- [ ] DTO con capa de mapeo
+- [x] Specification
+- [x] Observer
+- [x] DTO con capa de mapeo
 - [x] Inyección de dependencias
 
 ### RNF-07 — Calidad y trazabilidad

@@ -82,5 +82,16 @@ public interface IGestionRepositorio
     Task AnonimizarUsuarioDeCandidatoAsync(Guid usuarioId, Guid candidatoId, CancellationToken ct = default);
     Task<IReadOnlyList<ConsentimientoExportadoDto>> ListarConsentimientosDeCandidatoAsync(Guid candidatoId, CancellationToken ct = default);
 
+    // Reuniones (GES-09)
+    Task<IReadOnlyList<ReunionDto>> ListarReunionesAsync(
+        Guid? empresaIdFiltro,
+        Guid? reclutadorIdFiltro,
+        Guid? candidatoIdFiltro,
+        Guid? postulacionIdFiltro,
+        CancellationToken ct = default);
+    Task<Reunion?> ObtenerReunionConParticipantesAsync(Guid id, CancellationToken ct = default);
+    Task<ReunionDto?> ObtenerReunionDtoAsync(Guid id, CancellationToken ct = default);
+    Task AgregarReunionAsync(Reunion reunion, CancellationToken ct = default);
+
     Task GuardarCambiosAsync(CancellationToken ct = default);
 }

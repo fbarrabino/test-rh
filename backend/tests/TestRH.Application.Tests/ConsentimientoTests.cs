@@ -145,6 +145,10 @@ public sealed class ConsentimientoTests
         public Task AgregarSolicitudDerechosAsync(SolicitudDerechos solicitud, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AnonimizarUsuarioDeCandidatoAsync(Guid usuarioId, Guid candidatoId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<ConsentimientoExportadoDto>> ListarConsentimientosDeCandidatoAsync(Guid candidatoId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<ReunionDto>> ListarReunionesAsync(Guid? empresaIdFiltro, Guid? reclutadorIdFiltro, Guid? candidatoIdFiltro, Guid? postulacionIdFiltro, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<Reunion?> ObtenerReunionConParticipantesAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ReunionDto?> ObtenerReunionDtoAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task AgregarReunionAsync(Reunion reunion, CancellationToken ct = default) => throw new NotImplementedException();
         public Task GuardarCambiosAsync(CancellationToken ct = default) => Task.CompletedTask;
     }
 }

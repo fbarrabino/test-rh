@@ -612,4 +612,69 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
         var respLogin = await anon.PostAsJsonAsync("/api/auth/login", new LoginRequest(emailOriginal, EscenarioEvaluaciones.Password));
         Assert.Equal(HttpStatusCode.Unauthorized, respLogin.StatusCode);
     }
+
+    [Fact]
+    public async Task Reuniones_agendar_reprogramar_cancelar_aislamiento_404_y_auditoria()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+
+        var empA = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa Reuniones A S.A.", CuitUnico()))).Content.ReadFromJsonAsync<EmpresaDto>();
+        var empB = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa Reuniones B S.A.", CuitUnico()))).Content.ReadFromJsonAsync<EmpresaDto>();
+
+        var recA = await (await admin.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            empA!.Id, "Elena", "Castro", $"elena-{Guid.NewGuid():N}@empa.com", "ClaveSegura123"))).Content.ReadFromJsonAsync<ReclutadorDto>();
+
+        using var clienteRecA = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Reclutador, empresaId: empA.Id, reclutadorId: recA!.Id);
+        using var clienteRecB = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Reclutador, empresaId: empB!.Id);
+
+        var puestoA = await (await clienteRecA.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(
+            null, "Arquitecto de Software", "Diseño de sistemas"))).Content.ReadFromJsonAsync<PuestoDto>();
+
+        var candidato = await (await clienteRecA.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest(
+            "Federico", "Luna", $"fede-{Guid.NewGuid():N}@correo.com", "Clave1234", "DNI",
+            Random.Shared.Next(20_000_000, 49_999_999).ToString(), null, puestoA!.Id))).Content.ReadFromJsonAsync<CandidatoDto>();
+
+        var postulaciones = await clienteRecA.GetFromJsonAsync<PaginadoDto<PostulacionDto>>(
+            $"/api/postulaciones?puestoId={puestoA.Id}&candidatoId={candidato!.Id}");
+        var postulacionId = postulaciones!.Items[0].Id;
+
+        // 1. Agendar reunión Virtual -> 201 Created
+        var fechaInicial = DateTime.UtcNow.AddDays(3);
+        var rCrear = await clienteRecA.PostAsJsonAsync("/api/reuniones", new CrearReunionRequest(
+            postulacionId, fechaInicial, ModalidadesReunion.Virtual));
+        Assert.Equal(HttpStatusCode.Created, rCrear.StatusCode);
+        var reunion = await rCrear.Content.ReadFromJsonAsync<ReunionDto>();
+        Assert.NotNull(reunion);
+        Assert.Equal(EstadosReunion.Programada, reunion!.Estado);
+        Assert.NotEmpty(reunion.ParticipantesUsuarioIds);
+
+        // 2. Reprogramar reunión -> 200 OK (Estado = Reprogramada)
+        var rReprog = await clienteRecA.PutAsJsonAsync($"/api/reuniones/{reunion.Id}", new EditarReunionRequest(
+            fechaInicial.AddDays(1), ModalidadesReunion.Presencial));
+        Assert.Equal(HttpStatusCode.OK, rReprog.StatusCode);
+        var reprogramada = await rReprog.Content.ReadFromJsonAsync<ReunionDto>();
+        Assert.Equal(EstadosReunion.Reprogramada, reprogramada!.Estado);
+        Assert.Equal(ModalidadesReunion.Presencial, reprogramada.Modalidad);
+
+        // 3. Aislamiento entre empresas: Reclutador B recibe 404 Not Found
+        Assert.Equal(HttpStatusCode.NotFound, (await clienteRecB.GetAsync($"/api/reuniones?postulacionId={postulacionId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await clienteRecB.PutAsJsonAsync($"/api/reuniones/{reunion.Id}", new EditarReunionRequest(fechaInicial, ModalidadesReunion.Virtual))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await clienteRecB.DeleteAsync($"/api/reuniones/{reunion.Id}")).StatusCode);
+
+        // 4. Cancelar reunión -> 200 OK (Estado = Cancelada)
+        var rCancelar = await clienteRecA.DeleteAsync($"/api/reuniones/{reunion.Id}");
+        Assert.Equal(HttpStatusCode.OK, rCancelar.StatusCode);
+        var cancelada = await rCancelar.Content.ReadFromJsonAsync<ReunionDto>();
+        Assert.Equal(EstadosReunion.Cancelada, cancelada!.Estado);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(3, await db.BitacorasAuditoria.CountAsync(b => b.Entidad == "Reunion" && b.EntidadId == reunion.Id));
+        }
+    }
 }

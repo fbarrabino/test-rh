@@ -644,6 +644,102 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
                 c.FechaHora))
             .ToListAsync(ct);
 
+    // ---------- Reuniones (GES-09) ----------
+
+    public async Task<IReadOnlyList<ReunionDto>> ListarReunionesAsync(
+        Guid? empresaIdFiltro,
+        Guid? reclutadorIdFiltro,
+        Guid? candidatoIdFiltro,
+        Guid? postulacionIdFiltro,
+        CancellationToken ct = default)
+    {
+        var query = from r in db.Reuniones.AsNoTracking()
+                    join post in db.Postulaciones.AsNoTracking() on r.PostulacionId equals post.Id
+                    join puesto in db.Puestos.AsNoTracking() on post.PuestoId equals puesto.Id into puestoJoin
+                    from puesto in puestoJoin.DefaultIfEmpty()
+                    join cand in db.Candidatos.AsNoTracking() on post.CandidatoId equals cand.Id
+                    select new { r, post, puesto, cand };
+
+        if (postulacionIdFiltro is { } pid && pid != Guid.Empty)
+            query = query.Where(x => x.r.PostulacionId == pid);
+
+        if (candidatoIdFiltro is { } candId && candId != Guid.Empty)
+            query = query.Where(x => x.post.CandidatoId == candId);
+
+        if (empresaIdFiltro is { } empId && empId != Guid.Empty)
+        {
+            var reclutadoresEmpresa = db.Reclutadores.AsNoTracking()
+                .Where(rec => rec.EmpresaId == empId)
+                .Select(rec => rec.Id);
+            var usuariosReclutadoresEmpresa = db.Reclutadores.AsNoTracking()
+                .Where(rec => rec.EmpresaId == empId)
+                .Select(rec => rec.UsuarioId);
+
+            query = query.Where(x =>
+                (x.puesto != null && x.puesto.EmpresaId == empId) ||
+                reclutadoresEmpresa.Contains(x.post.ReclutadorId) ||
+                usuariosReclutadoresEmpresa.Contains(x.post.ReclutadorId));
+        }
+        else if (reclutadorIdFiltro is { } recId && recId != Guid.Empty)
+        {
+            query = query.Where(x => x.post.ReclutadorId == recId);
+        }
+
+        var filas = await query
+            .OrderBy(x => x.r.FechaHora)
+            .Select(x => new
+            {
+                x.r.Id,
+                x.r.PostulacionId,
+                PuestoTitulo = x.puesto != null ? x.puesto.Titulo : "Puesto general",
+                CandidatoNombre = ((x.cand.Nombre ?? "Anonimizado") + " " + (x.cand.Apellido ?? "")).Trim(),
+                x.r.FechaHora,
+                x.r.Modalidad,
+                x.r.Estado,
+            })
+            .ToListAsync(ct);
+
+        if (filas.Count == 0) return [];
+
+        var idsReuniones = filas.Select(f => f.Id).ToList();
+        var participantes = await db.ReunionesParticipantes.AsNoTracking()
+            .Where(rp => idsReuniones.Contains(rp.ReunionId))
+            .ToListAsync(ct);
+
+        var mapaPart = participantes
+            .GroupBy(rp => rp.ReunionId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(x => x.UsuarioId).ToList());
+
+        return filas
+            .Select(f => new ReunionDto(
+                f.Id,
+                f.PostulacionId,
+                f.PuestoTitulo,
+                f.CandidatoNombre,
+                f.FechaHora,
+                f.Modalidad,
+                f.Estado,
+                mapaPart.GetValueOrDefault(f.Id, [])))
+            .ToList();
+    }
+
+    public Task<Reunion?> ObtenerReunionConParticipantesAsync(Guid id, CancellationToken ct = default) =>
+        db.Reuniones
+            .Include(r => r.Participantes)
+            .FirstOrDefaultAsync(r => r.Id == id, ct);
+
+    public async Task<ReunionDto?> ObtenerReunionDtoAsync(Guid id, CancellationToken ct = default)
+    {
+        var lista = await ListarReunionesAsync(null, null, null, null, ct);
+        return lista.FirstOrDefault(r => r.Id == id);
+    }
+
+    public Task AgregarReunionAsync(Reunion reunion, CancellationToken ct = default)
+    {
+        db.Reuniones.Add(reunion);
+        return Task.CompletedTask;
+    }
+
     public Task GuardarCambiosAsync(CancellationToken ct = default) =>
         db.SaveChangesAsync(ct);
 }

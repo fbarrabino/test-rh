@@ -29,6 +29,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Postulacion> Postulaciones => Set<Postulacion>();
     public DbSet<ConsentimientoInformado> Consentimientos => Set<ConsentimientoInformado>();
     public DbSet<SolicitudDerechos> SolicitudesDerechos => Set<SolicitudDerechos>();
+    public DbSet<Reunion> Reuniones => Set<Reunion>();
+    public DbSet<ReunionParticipante> ReunionesParticipantes => Set<ReunionParticipante>();
 
     // Esquema psicometria (sin columnas de identificación - ADR 0001)
     public DbSet<Instrumento> Instrumentos => Set<Instrumento>();
@@ -166,6 +168,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(s => s.CandidatoId);
             e.HasIndex(s => s.Estado);
             e.HasOne<Candidato>().WithMany().HasForeignKey(s => s.CandidatoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Reunion>(e =>
+        {
+            e.ToTable("Reunion", Gestion);
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Modalidad).HasMaxLength(30);
+            e.Property(r => r.Estado).HasMaxLength(30);
+            e.HasIndex(r => r.PostulacionId);
+            e.HasIndex(r => r.FechaHora);
+            e.HasOne<Postulacion>().WithMany().HasForeignKey(r => r.PostulacionId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasMany(r => r.Participantes)
+                .WithOne()
+                .HasForeignKey(rp => rp.ReunionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(r => r.Participantes).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<ReunionParticipante>(e =>
+        {
+            e.ToTable("ReunionParticipante", Gestion);
+            e.HasKey(rp => new { rp.ReunionId, rp.UsuarioId });
+            e.HasOne<Usuario>().WithMany().HasForeignKey(rp => rp.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 
         ConfigurarPsicometria(builder);

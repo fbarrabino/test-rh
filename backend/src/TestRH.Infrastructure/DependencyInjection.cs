@@ -16,6 +16,7 @@ using TestRH.Domain.Psicometria;
 using TestRH.Infrastructure.Auth;
 using TestRH.Infrastructure.IA;
 using TestRH.Infrastructure.Identity;
+using TestRH.Infrastructure.Notificaciones;
 using TestRH.Infrastructure.Persistence;
 
 namespace TestRH.Infrastructure;
@@ -92,6 +93,11 @@ public static class DependencyInjection
         services.AddScoped<IConsentimientoVerificador>(sp => sp.GetRequiredService<ConsentimientoService>());
         services.AddScoped<TableroService>();
         services.AddScoped<DerechosDatosService>();
+        services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.Seccion));
+        services.AddScoped<IObservadorReunion, NotificadorCorreoReunion>();
+        services.AddScoped<IObservadorReunion, RegistradorBitacoraReunion>();
+        services.AddScoped<PublicadorEventosReunion>();
+        services.AddScoped<ReunionesService>();
 
         // Cadena de detectores de validez (Chain of Responsibility, RF-07): el orden de registro es el orden de la cadena.
         // Transitorios porque cada eslabón guarda su siguiente. Un detector nuevo es una clase y una línea más.

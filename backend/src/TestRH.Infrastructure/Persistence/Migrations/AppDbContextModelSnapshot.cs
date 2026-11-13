@@ -464,6 +464,52 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("Reclutador", "gestion");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Gestion.Reunion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Modalidad")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("PostulacionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaHora");
+
+                    b.HasIndex("PostulacionId");
+
+                    b.ToTable("Reunion", "gestion");
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.ReunionParticipante", b =>
+                {
+                    b.Property<Guid>("ReunionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ReunionId", "UsuarioId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("ReunionParticipante", "gestion");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Gestion.SolicitudDerechos", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1418,6 +1464,30 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Gestion.Reunion", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Postulacion", null)
+                        .WithMany()
+                        .HasForeignKey("PostulacionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.ReunionParticipante", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Reunion", null)
+                        .WithMany("Participantes")
+                        .HasForeignKey("ReunionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TestRH.Infrastructure.Identity.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TestRH.Domain.Gestion.SolicitudDerechos", b =>
                 {
                     b.HasOne("TestRH.Domain.Gestion.Candidato", null)
@@ -1567,6 +1637,11 @@ namespace TestRH.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("TestRH.Domain.Gestion.Puesto", b =>
                 {
                     b.Navigation("Dimensiones");
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.Reunion", b =>
+                {
+                    b.Navigation("Participantes");
                 });
 
             modelBuilder.Entity("TestRH.Domain.Psicometria.Bateria", b =>
