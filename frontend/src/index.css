@@ -1456,3 +1456,284 @@ a:hover {
     transition: none !important;
   }
 }
+
+/* ---------- Perfil vs. requerido (EVA-08) ---------- */
+
+.perfil-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 16px;
+  list-style: none;
+}
+
+.perfil-resumen li {
+  padding: 4px 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.perfil-resumen .acento-esmeralda,
+.perfil-fila.acento-esmeralda .perfil-estado,
+.perfil-celda-estado.acento-esmeralda {
+  color: var(--esmeralda);
+  background: var(--esmeralda-suave);
+}
+
+.perfil-resumen .acento-coral,
+.perfil-fila.acento-coral .perfil-estado,
+.perfil-celda-estado.acento-coral {
+  color: var(--coral);
+  background: var(--coral-suave);
+}
+
+.perfil-resumen .acento-cielo,
+.perfil-fila.acento-cielo .perfil-estado,
+.perfil-celda-estado.acento-cielo {
+  color: var(--cielo);
+  background: var(--cielo-suave);
+}
+
+.perfil-resumen .acento-neutro,
+.perfil-fila.acento-neutro .perfil-estado,
+.perfil-celda-estado.acento-neutro {
+  color: var(--tinta-suave);
+  background: var(--fondo);
+}
+
+.perfil-celda-estado {
+  font-weight: 600;
+}
+
+.perfil-icono {
+  display: inline-block;
+  min-width: 1em;
+  text-align: center;
+}
+
+.perfil-grafico {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 20px;
+}
+
+/* Radar en escritorio; barras horizontales en móvil (o con menos de tres dimensiones). */
+.perfil-radar {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.perfil-barras {
+  display: none;
+}
+
+.perfil-barras.perfil-barras-siempre {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.perfil-radar-grilla {
+  fill: none;
+  stroke: var(--borde);
+}
+
+.perfil-radar-nivel {
+  fill: var(--tinta-suave);
+  font-size: 10px;
+}
+
+.perfil-radar-eje {
+  stroke: var(--borde);
+}
+
+.perfil-radar-banda {
+  stroke: rgb(226 169 59 / 0.45);
+  stroke-width: 12;
+}
+
+.perfil-radar-candidato {
+  fill: rgb(104 197 171 / 0.18);
+  stroke: var(--petroleo-claro);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.perfil-radar-etiqueta {
+  fill: var(--tinta);
+  font-size: 12px;
+}
+
+.perfil-radar-etiqueta.no-evaluada {
+  fill: var(--tinta-suave);
+  font-style: italic;
+}
+
+.perfil-marcador {
+  stroke: #fff;
+  stroke-width: 2;
+  paint-order: stroke;
+}
+
+.perfil-marcador.forma-coincide {
+  fill: var(--esmeralda);
+}
+
+.perfil-marcador.forma-por-debajo {
+  fill: var(--coral);
+}
+
+.perfil-marcador.forma-por-encima {
+  fill: var(--cielo);
+}
+
+.perfil-marcador.forma-no-evaluada {
+  fill: #fff;
+  stroke: var(--tinta-suave);
+  paint-order: normal;
+}
+
+.perfil-leyenda-forma {
+  width: 16px;
+  height: 16px;
+}
+
+.perfil-escala-marcas {
+  position: relative;
+  height: 1.2em;
+  font-size: 0.75rem;
+  color: var(--tinta-suave);
+}
+
+.perfil-escala-marcas span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.perfil-escala-marcas span:first-child {
+  transform: none;
+}
+
+.perfil-escala-marcas span:last-child {
+  transform: translateX(-100%);
+}
+
+.perfil-dimensiones {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.perfil-fila-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.perfil-estado {
+  margin-left: auto;
+  padding: 2px 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.perfil-pista {
+  position: relative;
+  height: 14px;
+  margin: 8px 0 6px;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+}
+
+.perfil-rango {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(226 169 59 / 0.3);
+  border: 1px solid var(--ocre);
+  border-radius: 999px;
+}
+
+.perfil-marca {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+}
+
+.perfil-marca.forma-coincide {
+  background: var(--esmeralda);
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+.perfil-marca.forma-por-debajo {
+  background: var(--coral);
+  clip-path: polygon(0 10%, 100% 10%, 50% 100%);
+}
+
+.perfil-marca.forma-por-encima {
+  background: var(--cielo);
+  clip-path: polygon(50% 0, 100% 90%, 0 90%);
+}
+
+.perfil-marca.forma-no-evaluada {
+  background: #fff;
+  border: 2px solid var(--tinta-suave);
+  border-radius: 50%;
+}
+
+.perfil-detalle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tinta-suave);
+}
+
+.perfil-grafico .radar-leyenda {
+  color: var(--tinta-suave);
+}
+
+.perfil-subtitulo {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.perfil-aspectos {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.fila-marcada {
+  background: var(--ambar-suave);
+}
+
+@media (max-width: 640px) {
+  .perfil-radar {
+    display: none;
+  }
+
+  .perfil-barras {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .perfil-estado {
+    margin-left: 0;
+  }
+}
