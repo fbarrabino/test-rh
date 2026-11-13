@@ -1,0 +1,52 @@
+{
+  "origen": "FICTICIO",
+  "instrumento": {
+    "codigo": "FICT-PROM-01",
+    "nombre": "Cuestionario Ficticio de Promedio por Dimensión",
+    "tipoCorreccion": "PROMEDIO_DIMENSION"
+  },
+  "dimensiones": [
+    { "codigo": "EST", "nombre": "Estabilidad ficticia" },
+    { "codigo": "INI", "nombre": "Iniciativa ficticia" },
+    { "codigo": "COL", "nombre": "Colaboración ficticia" }
+  ],
+  "items": [
+    { "orden": 1, "enunciado": "Ítem ficticio 1: mantengo la calma ante un reclamo.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nunca", "valor": 1 }, { "orden": 2, "texto": "A veces", "valor": 2 }, { "orden": 3, "texto": "Casi siempre", "valor": 3 }, { "orden": 4, "texto": "Siempre", "valor": 4 } ] },
+    { "orden": 2, "enunciado": "Ítem ficticio 2: retomo el trabajo rápido después de un error.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nunca", "valor": 1 }, { "orden": 2, "texto": "A veces", "valor": 2 }, { "orden": 3, "texto": "Casi siempre", "valor": 3 }, { "orden": 4, "texto": "Siempre", "valor": 4 } ] },
+    { "orden": 3, "enunciado": "Ítem ficticio 3: me altero cuando hay mucha presión.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nunca", "valor": 1 }, { "orden": 2, "texto": "A veces", "valor": 2 }, { "orden": 3, "texto": "Casi siempre", "valor": 3 }, { "orden": 4, "texto": "Siempre", "valor": 4 } ] },
+    { "orden": 4, "enunciado": "Ítem ficticio 4: propongo mejoras sin que me lo pidan.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nunca", "valor": 1 }, { "orden": 2, "texto": "A veces", "valor": 2 }, { "orden": 3, "texto": "Casi siempre", "valor": 3 }, { "orden": 4, "texto": "Siempre", "valor": 4 } ] },
+    { "orden": 5, "enunciado": "Ítem ficticio 5: espero instrucciones antes de actuar.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nunca", "valor": 1 }, { "orden": 2, "texto": "A veces", "valor": 2 }, { "orden": 3, "texto": "Casi siempre", "valor": 3 }, { "orden": 4, "texto": "Siempre", "valor": 4 } ] },
+    { "orden": 6, "enunciado": "Ítem ficticio 6: comparto lo que aprendo con el equipo.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nunca", "valor": 1 }, { "orden": 2, "texto": "A veces", "valor": 2 }, { "orden": 3, "texto": "Casi siempre", "valor": 3 }, { "orden": 4, "texto": "Siempre", "valor": 4 } ] },
+    { "orden": 7, "enunciado": "Ítem ficticio 7: ayudo a un compañero aunque no sea mi tarea.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nunca", "valor": 1 }, { "orden": 2, "texto": "A veces", "valor": 2 }, { "orden": 3, "texto": "Casi siempre", "valor": 3 }, { "orden": 4, "texto": "Siempre", "valor": 4 } ] }
+  ],
+  "claves": [
+    { "itemOrden": 1, "dimensionCodigo": "EST", "peso": 1, "invertido": false },
+    { "itemOrden": 2, "dimensionCodigo": "EST", "peso": 1, "invertido": false },
+    { "itemOrden": 3, "dimensionCodigo": "EST", "peso": 1, "invertido": true },
+    { "itemOrden": 4, "dimensionCodigo": "INI", "peso": 1, "invertido": false },
+    { "itemOrden": 5, "dimensionCodigo": "INI", "peso": 3, "invertido": true },
+    { "itemOrden": 6, "dimensionCodigo": "COL", "peso": 1, "invertido": false },
+    { "itemOrden": 7, "dimensionCodigo": "COL", "peso": 7, "invertido": false }
+  ],
+  "baremos": [
+    { "dimensionCodigo": "EST", "puntajeDesde": 1, "puntajeHasta": 1.99, "percentil": 10, "descriptor": "Bajo" },
+    { "dimensionCodigo": "EST", "puntajeDesde": 2, "puntajeHasta": 2.99, "percentil": 40, "descriptor": "Medio bajo" },
+    { "dimensionCodigo": "EST", "puntajeDesde": 3, "puntajeHasta": 3.49, "percentil": 65, "descriptor": "Medio alto" },
+    { "dimensionCodigo": "EST", "puntajeDesde": 3.5, "puntajeHasta": 4, "percentil": 90, "descriptor": "Alto" },
+    { "dimensionCodigo": "INI", "puntajeDesde": 1, "puntajeHasta": 1.99, "percentil": 10, "descriptor": "Bajo" },
+    { "dimensionCodigo": "INI", "puntajeDesde": 2, "puntajeHasta": 2.99, "percentil": 40, "descriptor": "Medio bajo" },
+    { "dimensionCodigo": "INI", "puntajeDesde": 3, "puntajeHasta": 3.49, "percentil": 65, "descriptor": "Medio alto" },
+    { "dimensionCodigo": "INI", "puntajeDesde": 3.5, "puntajeHasta": 4, "percentil": 90, "descriptor": "Alto" },
+    { "dimensionCodigo": "COL", "puntajeDesde": 1, "puntajeHasta": 1.99, "percentil": 10, "descriptor": "Bajo" },
+    { "dimensionCodigo": "COL", "puntajeDesde": 2, "puntajeHasta": 2.99, "percentil": 40, "descriptor": "Medio bajo" },
+    { "dimensionCodigo": "COL", "puntajeDesde": 3, "puntajeHasta": 3.49, "percentil": 65, "descriptor": "Medio alto" },
+    { "dimensionCodigo": "COL", "puntajeDesde": 3.5, "puntajeHasta": 4, "percentil": 90, "descriptor": "Alto" }
+  ]
+}

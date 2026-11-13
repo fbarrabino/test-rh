@@ -175,6 +175,13 @@ public sealed record CrearBateriaRequest(
     Guid? PuestoId,
     [Required] IReadOnlyList<BateriaInstrumentoEntradaDto> Instrumentos);
 
+// EVA-01: edición de nombre e instrumentos (con su orden). El puesto no se edita (no hay Puesto todavía).
+public sealed record EditarBateriaRequest(
+    [Required(ErrorMessage = "El nombre de la batería es obligatorio.")] string Nombre,
+    [Required] IReadOnlyList<BateriaInstrumentoEntradaDto> Instrumentos);
+
+public sealed record CambiarEstadoBateriaRequest(bool Activa);
+
 // ---------- Flujo de Rendición y Asignación (EVA-04, C-10) ----------
 
 public sealed record CandidatoAsignableDto(
@@ -276,6 +283,22 @@ public sealed record ResultadoOperacion<T>(T? Valor, IReadOnlyList<string> Error
     public static ResultadoOperacion<T> Fallo(params string[] errores) => new(default, errores);
     public static ResultadoOperacion<T> Fallo(IReadOnlyList<string> errores) => new(default, errores);
 }
+
+// ---------- Validez (EVA-05, RF-07): solo Reclutador y Administrador. NUNCA se expone al candidato. ----------
+
+public sealed record ResultadoValidezDto(
+    string Detector,
+    decimal Valor,
+    decimal Umbral,
+    bool Marcado,
+    string Detalle);
+
+public sealed record ValidezEvaluacionDto(
+    Guid EvaluacionId,
+    string Estado,
+    bool TieneMarcasValidez,
+    string Aviso,
+    IReadOnlyList<ResultadoValidezDto> Resultados);
 
 // Contrato C-10: IEstadoEvaluacionLectura
 public sealed record EstadoEvaluacionPostulacionDto(

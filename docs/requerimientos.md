@@ -50,8 +50,8 @@ Dueño: Barrabino · Tareas: T3.2, T3.3 · Patrón: Strategy, Factory Method, Te
 > Puntajes por ítem, dimensión y escala total con las claves del profesional, sin servicios externos y operativa aunque la IA no esté disponible.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-06 — Contraste de perfil vs. puesto
 Dueño: Barrabino · Tareas: T3.6 · Patrón: — · BD: PuestoDimension, Puntaje (el contraste se calcula, no se guarda)
@@ -147,8 +147,8 @@ Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
 > Consentimiento informado explícito, finalidad determinada, retención limitada, política de supresión; aviso previo y explícito del uso de IA.
 
 - [x] Entidad ConsentimientoInformado en el diseño de BD
-- [ ] Consentimiento explícito registrado antes de evaluar
-- [ ] Aviso explícito de uso de IA previo a la evaluación
+- [x] Consentimiento explícito registrado antes de evaluar
+- [x] Aviso explícito de uso de IA previo a la evaluación
 - [ ] Política de retención y supresión definida (ADR 0004 pendiente de validación legal)
 - [ ] Previsiones de la Ley 23.592 contempladas
 
@@ -176,16 +176,16 @@ Dueño: Equipo · Tareas: T1.7
 > Arquitectura en capas y los patrones comprometidos.
 
 - [x] Capas (presentación, aplicación, dominio, datos)
-- [ ] Repository
-- [ ] Unit of Work
-- [ ] Strategy
-- [ ] Factory Method
-- [ ] Template Method
+- [x] Repository
+- [x] Unit of Work
+- [x] Strategy
+- [x] Factory Method
+- [x] Template Method
 - [x] Decorator (anonimización)
 - [x] Adapter
 - [x] Facade
-- [ ] State
-- [ ] Chain of Responsibility
+- [x] State
+- [x] Chain of Responsibility
 - [ ] Specification
 - [ ] Observer
 - [ ] DTO con capa de mapeo
@@ -195,7 +195,7 @@ Dueño: Equipo · Tareas: T1.7
 Dueño: Equipo · Tareas: T1.5, T1.6, T2.8, T3.3
 > Cobertura >= 70 % en la capa de servicios; 20 casos manuales sin discrepancias; API documentada con OpenAPI; control de versiones con repositorio remoto.
 
-- [ ] Cobertura >= 70 % en servicios
+- [x] Cobertura >= 70 % en servicios
 - [ ] 20 casos manuales sin discrepancias
 - [x] OpenAPI accesible desde el entorno
 - [x] Repositorio remoto en GitHub con ramas main y dev
@@ -208,7 +208,7 @@ Dueño: Equipo · Tareas: T1.6
 - [x] Frontend React con TypeScript
 - [x] PostgreSQL con EF Core
 - [x] ASP.NET Core Identity
-- [ ] LLM consumido por API, sin ejecución local
+- [x] LLM consumido por API, sin ejecución local
 
 ### RNF-09 — Extensibilidad
 Dueño: Equipo · Tareas: T3.1, T4.2

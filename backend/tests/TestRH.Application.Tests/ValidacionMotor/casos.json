@@ -1,0 +1,528 @@
+{
+  "origen": "FICTICIO",
+  "aviso": "Casos FICTICIOS calculados a mano por el equipo, sin ejecutar el motor. No sustituyen la validación con casos corregidos por la profesional (RNF-07).",
+  "convenciones": [
+    "Cada respuesta indica el orden de la opción elegida; 'opcion': null significa ítem sin responder.",
+    "Puntaje de ítem = valor de la opción elegida, sin invertir (regla vigente, ADR 0006).",
+    "Ítem invertido en una dimensión: (máx + mín) − elegido, con máx y mín sobre los valores de las opciones del ítem.",
+    "Dimensión: SUMA_SIMPLE = Σ v; SUMA_PONDERADA = Σ v·p; PROMEDIO_DIMENSION = Σ v·p / Σ p. Se redondea a 2 decimales, hacia afuera en el punto medio.",
+    "Baremo: tramos cerrados en ambos extremos; un valor sin tramo da percentil y descriptor null.",
+    "Total = suma de los brutos de dimensión ya redondeados (regla vigente): un ítem con claves en dos dimensiones cuenta dos veces.",
+    "FICT-SUMA-01: opciones de valor 1 a 5, inversión 6 − v. FICT-POND-01: opciones de orden 1 a 4 con valor 0 a 3 (valor = orden − 1), inversión 3 − v. FICT-PROM-01: opciones de valor 1 a 4, inversión 5 − v."
+  ],
+  "casos": [
+    {
+      "id": "S01",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-SUMA-01",
+      "estrategia": "SUMA_SIMPLE",
+      "prueba": "Todas las respuestas en el mínimo; ítems invertidos",
+      "descripcion": "Las 8 respuestas en la opción de valor 1. Los ítems 3, 5 y 8 invertidos aportan 6 − 1 = 5.",
+      "respuestas": [
+        { "item": 1, "opcion": 1 }, { "item": 2, "opcion": 1 }, { "item": 3, "opcion": 1 }, { "item": 4, "opcion": 1 },
+        { "item": 5, "opcion": 1 }, { "item": 6, "opcion": 1 }, { "item": 7, "opcion": 1 }, { "item": 8, "opcion": 1 }
+      ],
+      "derivacion": [
+        "ORG = i1 + i2 + (6 − i3) = 1 + 1 + (6 − 1) = 7 → tramo [7..11] → P50 Medio",
+        "COM = i4 + (6 − i5) + i6 = 1 + (6 − 1) + 1 = 7 → tramo [7..11] → P50 Medio",
+        "ADA = i6 + i7 + (6 − i8) = 1 + 1 + (6 − 1) = 7 → tramo [7..11] → P50 Medio",
+        "Total = ORG + COM + ADA = 7 + 7 + 7 = 21"
+      ],
+      "esperado": {
+        "items": { "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1, "7": 1, "8": 1 },
+        "dimensiones": {
+          "ORG": { "bruto": 7, "percentil": 50, "descriptor": "Medio" },
+          "COM": { "bruto": 7, "percentil": 50, "descriptor": "Medio" },
+          "ADA": { "bruto": 7, "percentil": 50, "descriptor": "Medio" }
+        },
+        "total": 21
+      }
+    },
+    {
+      "id": "S02",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-SUMA-01",
+      "estrategia": "SUMA_SIMPLE",
+      "prueba": "Todas las respuestas en el máximo; límite superior de tramo",
+      "descripcion": "Las 8 respuestas en la opción de valor 5. Los invertidos aportan 6 − 5 = 1 y cada dimensión cae justo en 11, límite superior del tramo Medio.",
+      "respuestas": [
+        { "item": 1, "opcion": 5 }, { "item": 2, "opcion": 5 }, { "item": 3, "opcion": 5 }, { "item": 4, "opcion": 5 },
+        { "item": 5, "opcion": 5 }, { "item": 6, "opcion": 5 }, { "item": 7, "opcion": 5 }, { "item": 8, "opcion": 5 }
+      ],
+      "derivacion": [
+        "ORG = 5 + 5 + (6 − 5) = 11 → tramo [7..11] (límite superior) → P50 Medio",
+        "COM = 5 + (6 − 5) + 5 = 11 → tramo [7..11] → P50 Medio",
+        "ADA = 5 + 5 + (6 − 5) = 11 → tramo [7..11] → P50 Medio",
+        "Total = 11 + 11 + 11 = 33"
+      ],
+      "esperado": {
+        "items": { "1": 5, "2": 5, "3": 5, "4": 5, "5": 5, "6": 5, "7": 5, "8": 5 },
+        "dimensiones": {
+          "ORG": { "bruto": 11, "percentil": 50, "descriptor": "Medio" },
+          "COM": { "bruto": 11, "percentil": 50, "descriptor": "Medio" },
+          "ADA": { "bruto": 11, "percentil": 50, "descriptor": "Medio" }
+        },
+        "total": 33
+      }
+    },
+    {
+      "id": "S03",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-SUMA-01",
+      "estrategia": "SUMA_SIMPLE",
+      "prueba": "Límites de tramo: mínimo absoluto (3), máximo absoluto (15) y límite inferior de Alto (12)",
+      "descripcion": "ORG en 3 (límite inferior del primer tramo), COM en 15 (límite superior del último) y ADA en 12 (límite inferior de Alto).",
+      "respuestas": [
+        { "item": 1, "opcion": 1 }, { "item": 2, "opcion": 1 }, { "item": 3, "opcion": 5 }, { "item": 4, "opcion": 5 },
+        { "item": 5, "opcion": 1 }, { "item": 6, "opcion": 5 }, { "item": 7, "opcion": 4 }, { "item": 8, "opcion": 3 }
+      ],
+      "derivacion": [
+        "ORG = 1 + 1 + (6 − 5) = 3 → tramo [3..6] (límite inferior) → P15 Bajo",
+        "COM = 5 + (6 − 1) + 5 = 15 → tramo [12..15] (límite superior) → P90 Alto",
+        "ADA = 5 + 4 + (6 − 3) = 12 → tramo [12..15] (límite inferior) → P90 Alto",
+        "Total = 3 + 15 + 12 = 30"
+      ],
+      "esperado": {
+        "items": { "1": 1, "2": 1, "3": 5, "4": 5, "5": 1, "6": 5, "7": 4, "8": 3 },
+        "dimensiones": {
+          "ORG": { "bruto": 3, "percentil": 15, "descriptor": "Bajo" },
+          "COM": { "bruto": 15, "percentil": 90, "descriptor": "Alto" },
+          "ADA": { "bruto": 12, "percentil": 90, "descriptor": "Alto" }
+        },
+        "total": 30
+      }
+    },
+    {
+      "id": "S04",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-SUMA-01",
+      "estrategia": "SUMA_SIMPLE",
+      "prueba": "Límites entre tramos contiguos: 6 (fin de Bajo) y 7 (inicio de Medio)",
+      "descripcion": "ORG en 6, límite superior de Bajo; COM y ADA en 7, límite inferior de Medio.",
+      "respuestas": [
+        { "item": 1, "opcion": 2 }, { "item": 2, "opcion": 3 }, { "item": 3, "opcion": 5 }, { "item": 4, "opcion": 2 },
+        { "item": 5, "opcion": 4 }, { "item": 6, "opcion": 3 }, { "item": 7, "opcion": 2 }, { "item": 8, "opcion": 4 }
+      ],
+      "derivacion": [
+        "ORG = 2 + 3 + (6 − 5) = 6 → tramo [3..6] (límite superior) → P15 Bajo",
+        "COM = 2 + (6 − 4) + 3 = 7 → tramo [7..11] (límite inferior) → P50 Medio",
+        "ADA = 3 + 2 + (6 − 4) = 7 → tramo [7..11] (límite inferior) → P50 Medio",
+        "Total = 6 + 7 + 7 = 20"
+      ],
+      "esperado": {
+        "items": { "1": 2, "2": 3, "3": 5, "4": 2, "5": 4, "6": 3, "7": 2, "8": 4 },
+        "dimensiones": {
+          "ORG": { "bruto": 6, "percentil": 15, "descriptor": "Bajo" },
+          "COM": { "bruto": 7, "percentil": 50, "descriptor": "Medio" },
+          "ADA": { "bruto": 7, "percentil": 50, "descriptor": "Medio" }
+        },
+        "total": 20
+      }
+    },
+    {
+      "id": "S05",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-SUMA-01",
+      "estrategia": "SUMA_SIMPLE",
+      "prueba": "Ítem con claves en 2 dimensiones: el total vigente lo cuenta dos veces",
+      "descripcion": "El ítem 6 aporta a COM y a ADA. El total (31) es la suma de dimensiones, distinta de la suma de valores elegidos (3·7 + 5 = 26).",
+      "respuestas": [
+        { "item": 1, "opcion": 3 }, { "item": 2, "opcion": 3 }, { "item": 3, "opcion": 3 }, { "item": 4, "opcion": 3 },
+        { "item": 5, "opcion": 3 }, { "item": 6, "opcion": 5 }, { "item": 7, "opcion": 3 }, { "item": 8, "opcion": 3 }
+      ],
+      "derivacion": [
+        "ORG = 3 + 3 + (6 − 3) = 9 → tramo [7..11] → P50 Medio",
+        "COM = 3 + (6 − 3) + 5 = 11 → tramo [7..11] → P50 Medio",
+        "ADA = 5 + 3 + (6 − 3) = 11 → tramo [7..11] → P50 Medio",
+        "Total = 9 + 11 + 11 = 31 (el ítem 6, de valor 5, entra en COM y en ADA)"
+      ],
+      "esperado": {
+        "items": { "1": 3, "2": 3, "3": 3, "4": 3, "5": 3, "6": 5, "7": 3, "8": 3 },
+        "dimensiones": {
+          "ORG": { "bruto": 9, "percentil": 50, "descriptor": "Medio" },
+          "COM": { "bruto": 11, "percentil": 50, "descriptor": "Medio" },
+          "ADA": { "bruto": 11, "percentil": 50, "descriptor": "Medio" }
+        },
+        "total": 31
+      }
+    },
+    {
+      "id": "S06",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-SUMA-01",
+      "estrategia": "SUMA_SIMPLE",
+      "prueba": "Respuestas mixtas con invertidos en valores intermedios",
+      "descripcion": "Perfil mixto: el ítem de puntaje 1 en un invertido sube la dimensión y el puntaje de ítem sigue mostrando el valor elegido.",
+      "respuestas": [
+        { "item": 1, "opcion": 4 }, { "item": 2, "opcion": 5 }, { "item": 3, "opcion": 2 }, { "item": 4, "opcion": 1 },
+        { "item": 5, "opcion": 2 }, { "item": 6, "opcion": 2 }, { "item": 7, "opcion": 5 }, { "item": 8, "opcion": 1 }
+      ],
+      "derivacion": [
+        "ORG = 4 + 5 + (6 − 2) = 13 → tramo [12..15] → P90 Alto",
+        "COM = 1 + (6 − 2) + 2 = 7 → tramo [7..11] → P50 Medio",
+        "ADA = 2 + 5 + (6 − 1) = 12 → tramo [12..15] → P90 Alto",
+        "Total = 13 + 7 + 12 = 32"
+      ],
+      "esperado": {
+        "items": { "1": 4, "2": 5, "3": 2, "4": 1, "5": 2, "6": 2, "7": 5, "8": 1 },
+        "dimensiones": {
+          "ORG": { "bruto": 13, "percentil": 90, "descriptor": "Alto" },
+          "COM": { "bruto": 7, "percentil": 50, "descriptor": "Medio" },
+          "ADA": { "bruto": 12, "percentil": 90, "descriptor": "Alto" }
+        },
+        "total": 32
+      }
+    },
+    {
+      "id": "S07",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-SUMA-01",
+      "estrategia": "SUMA_SIMPLE",
+      "prueba": "Protocolo incompleto: ítem omitido",
+      "descripcion": "Falta la respuesta del ítem 5. El motor no debe calcular nada y debe informar el primer ítem faltante.",
+      "respuestas": [
+        { "item": 1, "opcion": 3 }, { "item": 2, "opcion": 3 }, { "item": 3, "opcion": 3 }, { "item": 4, "opcion": 3 },
+        { "item": 6, "opcion": 3 }, { "item": 7, "opcion": 3 }, { "item": 8, "opcion": 3 }
+      ],
+      "derivacion": [
+        "Ítems 1 a 4 respondidos; el 5 no figura → error por el ítem 5, sin puntajes"
+      ],
+      "errorEsperado": "Falta responder el ítem 5 del instrumento 'Cuestionario Ficticio de Suma Simple'."
+    },
+    {
+      "id": "P01",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-POND-01",
+      "estrategia": "SUMA_PONDERADA",
+      "prueba": "Todas las respuestas en el mínimo; pesos distintos e invertidos",
+      "descripcion": "Las 9 respuestas en la opción 1 (valor 0). Solo aportan los invertidos: i3 con peso 1 y i6 con peso 2,5.",
+      "respuestas": [
+        { "item": 1, "opcion": 1 }, { "item": 2, "opcion": 1 }, { "item": 3, "opcion": 1 }, { "item": 4, "opcion": 1 }, { "item": 5, "opcion": 1 },
+        { "item": 6, "opcion": 1 }, { "item": 7, "opcion": 1 }, { "item": 8, "opcion": 1 }, { "item": 9, "opcion": 1 }
+      ],
+      "derivacion": [
+        "Valores elegidos: todos 0",
+        "LID = 0·2 + 0·1,5 + (3 − 0)·1 = 3 → tramo [0..4] → P10 Bajo",
+        "PLA = 0·1 + 0·0,5 + (3 − 0)·2,5 = 7,5 → tramo [4..8] → P50 Medio",
+        "REL = 0·1 + 0·1 + 0·3 = 0 → tramo [0..5] (límite inferior) → P20 Bajo",
+        "Total = 3 + 7,5 + 0 = 10,5"
+      ],
+      "esperado": {
+        "items": { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0 },
+        "dimensiones": {
+          "LID": { "bruto": 3, "percentil": 10, "descriptor": "Bajo" },
+          "PLA": { "bruto": 7.5, "percentil": 50, "descriptor": "Medio" },
+          "REL": { "bruto": 0, "percentil": 20, "descriptor": "Bajo" }
+        },
+        "total": 10.5
+      }
+    },
+    {
+      "id": "P02",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-POND-01",
+      "estrategia": "SUMA_PONDERADA",
+      "prueba": "Todas las respuestas en el máximo; límite superior absoluto de REL",
+      "descripcion": "Las 9 respuestas en la opción 4 (valor 3). Los invertidos aportan 0; REL llega a 15, límite superior de Alto.",
+      "respuestas": [
+        { "item": 1, "opcion": 4 }, { "item": 2, "opcion": 4 }, { "item": 3, "opcion": 4 }, { "item": 4, "opcion": 4 }, { "item": 5, "opcion": 4 },
+        { "item": 6, "opcion": 4 }, { "item": 7, "opcion": 4 }, { "item": 8, "opcion": 4 }, { "item": 9, "opcion": 4 }
+      ],
+      "derivacion": [
+        "Valores elegidos: todos 3",
+        "LID = 3·2 + 3·1,5 + (3 − 3)·1 = 6 + 4,5 + 0 = 10,5 → tramo [9,5..13,5] → P85 Alto",
+        "PLA = 3·1 + 3·0,5 + (3 − 3)·2,5 = 3 + 1,5 + 0 = 4,5 → tramo [4..8] → P50 Medio",
+        "REL = 3·1 + 3·1 + 3·3 = 15 → tramo [11..15] (límite superior) → P80 Alto",
+        "Total = 10,5 + 4,5 + 15 = 30"
+      ],
+      "esperado": {
+        "items": { "1": 3, "2": 3, "3": 3, "4": 3, "5": 3, "6": 3, "7": 3, "8": 3, "9": 3 },
+        "dimensiones": {
+          "LID": { "bruto": 10.5, "percentil": 85, "descriptor": "Alto" },
+          "PLA": { "bruto": 4.5, "percentil": 50, "descriptor": "Medio" },
+          "REL": { "bruto": 15, "percentil": 80, "descriptor": "Alto" }
+        },
+        "total": 30
+      }
+    },
+    {
+      "id": "P03",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-POND-01",
+      "estrategia": "SUMA_PONDERADA",
+      "prueba": "Valores entre tramos: percentil y descriptor null",
+      "descripcion": "LID = 4,5 cae entre [0..4] y [5..9]; PLA = 3,5 cae entre [0..3] y [4..8]. Ninguno tiene tramo. REL = 6 es el límite inferior de Medio.",
+      "respuestas": [
+        { "item": 1, "opcion": 1 }, { "item": 2, "opcion": 4 }, { "item": 3, "opcion": 4 }, { "item": 4, "opcion": 4 }, { "item": 5, "opcion": 2 },
+        { "item": 6, "opcion": 4 }, { "item": 7, "opcion": 3 }, { "item": 8, "opcion": 2 }, { "item": 9, "opcion": 2 }
+      ],
+      "derivacion": [
+        "Valores elegidos (orden − 1): 0, 3, 3, 3, 1, 3, 2, 1, 1",
+        "LID = 0·2 + 3·1,5 + (3 − 3)·1 = 0 + 4,5 + 0 = 4,5 → sin tramo (entre 4 y 5) → percentil null",
+        "PLA = 3·1 + 1·0,5 + (3 − 3)·2,5 = 3 + 0,5 + 0 = 3,5 → sin tramo (entre 3 y 4) → percentil null",
+        "REL = 2·1 + 1·1 + 1·3 = 6 → tramo [6..10] (límite inferior) → P55 Medio",
+        "Total = 4,5 + 3,5 + 6 = 14"
+      ],
+      "esperado": {
+        "items": { "1": 0, "2": 3, "3": 3, "4": 3, "5": 1, "6": 3, "7": 2, "8": 1, "9": 1 },
+        "dimensiones": {
+          "LID": { "bruto": 4.5, "percentil": null, "descriptor": null },
+          "PLA": { "bruto": 3.5, "percentil": null, "descriptor": null },
+          "REL": { "bruto": 6, "percentil": 55, "descriptor": "Medio" }
+        },
+        "total": 14
+      }
+    },
+    {
+      "id": "P04",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-POND-01",
+      "estrategia": "SUMA_PONDERADA",
+      "prueba": "Límite superior de tramo en las tres dimensiones",
+      "descripcion": "LID = 9 (fin de Medio), PLA = 8 (fin de Medio) y REL = 5 (fin de Bajo).",
+      "respuestas": [
+        { "item": 1, "opcion": 4 }, { "item": 2, "opcion": 3 }, { "item": 3, "opcion": 4 }, { "item": 4, "opcion": 4 }, { "item": 5, "opcion": 1 },
+        { "item": 6, "opcion": 2 }, { "item": 7, "opcion": 2 }, { "item": 8, "opcion": 2 }, { "item": 9, "opcion": 2 }
+      ],
+      "derivacion": [
+        "Valores elegidos (orden − 1): 3, 2, 3, 3, 0, 1, 1, 1, 1",
+        "LID = 3·2 + 2·1,5 + (3 − 3)·1 = 6 + 3 + 0 = 9 → tramo [5..9] (límite superior) → P50 Medio",
+        "PLA = 3·1 + 0·0,5 + (3 − 1)·2,5 = 3 + 0 + 5 = 8 → tramo [4..8] (límite superior) → P50 Medio",
+        "REL = 1·1 + 1·1 + 1·3 = 5 → tramo [0..5] (límite superior) → P20 Bajo",
+        "Total = 9 + 8 + 5 = 22"
+      ],
+      "esperado": {
+        "items": { "1": 3, "2": 2, "3": 3, "4": 3, "5": 0, "6": 1, "7": 1, "8": 1, "9": 1 },
+        "dimensiones": {
+          "LID": { "bruto": 9, "percentil": 50, "descriptor": "Medio" },
+          "PLA": { "bruto": 8, "percentil": 50, "descriptor": "Medio" },
+          "REL": { "bruto": 5, "percentil": 20, "descriptor": "Bajo" }
+        },
+        "total": 22
+      }
+    },
+    {
+      "id": "P05",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-POND-01",
+      "estrategia": "SUMA_PONDERADA",
+      "prueba": "Límite inferior de tramo con decimales (9,5 y 8,5) y entero (11)",
+      "descripcion": "LID = 9,5 y PLA = 8,5 son el inicio de Alto, con peso decimal; REL = 11 es el inicio de Alto.",
+      "respuestas": [
+        { "item": 1, "opcion": 4 }, { "item": 2, "opcion": 2 }, { "item": 3, "opcion": 2 }, { "item": 4, "opcion": 2 }, { "item": 5, "opcion": 1 },
+        { "item": 6, "opcion": 1 }, { "item": 7, "opcion": 1 }, { "item": 8, "opcion": 3 }, { "item": 9, "opcion": 4 }
+      ],
+      "derivacion": [
+        "Valores elegidos (orden − 1): 3, 1, 1, 1, 0, 0, 0, 2, 3",
+        "LID = 3·2 + 1·1,5 + (3 − 1)·1 = 6 + 1,5 + 2 = 9,5 → tramo [9,5..13,5] (límite inferior) → P85 Alto",
+        "PLA = 1·1 + 0·0,5 + (3 − 0)·2,5 = 1 + 0 + 7,5 = 8,5 → tramo [8,5..12] (límite inferior) → P90 Alto",
+        "REL = 0·1 + 2·1 + 3·3 = 11 → tramo [11..15] (límite inferior) → P80 Alto",
+        "Total = 9,5 + 8,5 + 11 = 29"
+      ],
+      "esperado": {
+        "items": { "1": 3, "2": 1, "3": 1, "4": 1, "5": 0, "6": 0, "7": 0, "8": 2, "9": 3 },
+        "dimensiones": {
+          "LID": { "bruto": 9.5, "percentil": 85, "descriptor": "Alto" },
+          "PLA": { "bruto": 8.5, "percentil": 90, "descriptor": "Alto" },
+          "REL": { "bruto": 11, "percentil": 80, "descriptor": "Alto" }
+        },
+        "total": 29
+      }
+    },
+    {
+      "id": "P06",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-POND-01",
+      "estrategia": "SUMA_PONDERADA",
+      "prueba": "Pesos distintos con respuestas mixtas y total decimal",
+      "descripcion": "Combina pesos 2; 1,5; 1; 0,5; 2,5 y 3 con valores intermedios. El total queda con decimales.",
+      "respuestas": [
+        { "item": 1, "opcion": 2 }, { "item": 2, "opcion": 2 }, { "item": 3, "opcion": 1 }, { "item": 4, "opcion": 3 }, { "item": 5, "opcion": 4 },
+        { "item": 6, "opcion": 3 }, { "item": 7, "opcion": 4 }, { "item": 8, "opcion": 1 }, { "item": 9, "opcion": 3 }
+      ],
+      "derivacion": [
+        "Valores elegidos (orden − 1): 1, 1, 0, 2, 3, 2, 3, 0, 2",
+        "LID = 1·2 + 1·1,5 + (3 − 0)·1 = 2 + 1,5 + 3 = 6,5 → tramo [5..9] → P50 Medio",
+        "PLA = 2·1 + 3·0,5 + (3 − 2)·2,5 = 2 + 1,5 + 2,5 = 6 → tramo [4..8] → P50 Medio",
+        "REL = 3·1 + 0·1 + 2·3 = 9 → tramo [6..10] → P55 Medio",
+        "Total = 6,5 + 6 + 9 = 21,5"
+      ],
+      "esperado": {
+        "items": { "1": 1, "2": 1, "3": 0, "4": 2, "5": 3, "6": 2, "7": 3, "8": 0, "9": 2 },
+        "dimensiones": {
+          "LID": { "bruto": 6.5, "percentil": 50, "descriptor": "Medio" },
+          "PLA": { "bruto": 6, "percentil": 50, "descriptor": "Medio" },
+          "REL": { "bruto": 9, "percentil": 55, "descriptor": "Medio" }
+        },
+        "total": 21.5
+      }
+    },
+    {
+      "id": "P07",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-POND-01",
+      "estrategia": "SUMA_PONDERADA",
+      "prueba": "Protocolo incompleto: ítem con opción nula",
+      "descripcion": "El ítem 7 figura con 'opcion': null (sin responder). El motor no debe calcular nada.",
+      "respuestas": [
+        { "item": 1, "opcion": 2 }, { "item": 2, "opcion": 2 }, { "item": 3, "opcion": 1 }, { "item": 4, "opcion": 3 }, { "item": 5, "opcion": 4 },
+        { "item": 6, "opcion": 3 }, { "item": 7, "opcion": null }, { "item": 8, "opcion": 1 }, { "item": 9, "opcion": 3 }
+      ],
+      "derivacion": [
+        "Ítems 1 a 6 respondidos; el 7 tiene opción nula → error por el ítem 7, sin puntajes"
+      ],
+      "errorEsperado": "Falta responder el ítem 7 del instrumento 'Cuestionario Ficticio de Suma Ponderada'."
+    },
+    {
+      "id": "M01",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-PROM-01",
+      "estrategia": "PROMEDIO_DIMENSION",
+      "prueba": "Todas las respuestas en el mínimo; invertido con peso 3",
+      "descripcion": "Las 7 respuestas en la opción de valor 1. Los invertidos (i3 e i5) aportan 5 − 1 = 4.",
+      "respuestas": [
+        { "item": 1, "opcion": 1 }, { "item": 2, "opcion": 1 }, { "item": 3, "opcion": 1 }, { "item": 4, "opcion": 1 },
+        { "item": 5, "opcion": 1 }, { "item": 6, "opcion": 1 }, { "item": 7, "opcion": 1 }
+      ],
+      "derivacion": [
+        "EST = (1·1 + 1·1 + (5 − 1)·1) / (1 + 1 + 1) = 6 / 3 = 2 → tramo [2..2,99] (límite inferior) → P40 Medio bajo",
+        "INI = (1·1 + (5 − 1)·3) / (1 + 3) = 13 / 4 = 3,25 → tramo [3..3,49] → P65 Medio alto",
+        "COL = (1·1 + 1·7) / (1 + 7) = 8 / 8 = 1 → tramo [1..1,99] (límite inferior) → P10 Bajo",
+        "Total = 2 + 3,25 + 1 = 6,25"
+      ],
+      "esperado": {
+        "items": { "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1, "7": 1 },
+        "dimensiones": {
+          "EST": { "bruto": 2, "percentil": 40, "descriptor": "Medio bajo" },
+          "INI": { "bruto": 3.25, "percentil": 65, "descriptor": "Medio alto" },
+          "COL": { "bruto": 1, "percentil": 10, "descriptor": "Bajo" }
+        },
+        "total": 6.25
+      }
+    },
+    {
+      "id": "M02",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-PROM-01",
+      "estrategia": "PROMEDIO_DIMENSION",
+      "prueba": "Todas las respuestas en el máximo; límite superior absoluto (4) e inferior de tramo (3)",
+      "descripcion": "Las 7 respuestas en la opción de valor 4. Los invertidos aportan 5 − 4 = 1.",
+      "respuestas": [
+        { "item": 1, "opcion": 4 }, { "item": 2, "opcion": 4 }, { "item": 3, "opcion": 4 }, { "item": 4, "opcion": 4 },
+        { "item": 5, "opcion": 4 }, { "item": 6, "opcion": 4 }, { "item": 7, "opcion": 4 }
+      ],
+      "derivacion": [
+        "EST = (4 + 4 + (5 − 4)) / 3 = 9 / 3 = 3 → tramo [3..3,49] (límite inferior) → P65 Medio alto",
+        "INI = (4·1 + (5 − 4)·3) / 4 = 7 / 4 = 1,75 → tramo [1..1,99] → P10 Bajo",
+        "COL = (4·1 + 4·7) / 8 = 32 / 8 = 4 → tramo [3,5..4] (límite superior) → P90 Alto",
+        "Total = 3 + 1,75 + 4 = 8,75"
+      ],
+      "esperado": {
+        "items": { "1": 4, "2": 4, "3": 4, "4": 4, "5": 4, "6": 4, "7": 4 },
+        "dimensiones": {
+          "EST": { "bruto": 3, "percentil": 65, "descriptor": "Medio alto" },
+          "INI": { "bruto": 1.75, "percentil": 10, "descriptor": "Bajo" },
+          "COL": { "bruto": 4, "percentil": 90, "descriptor": "Alto" }
+        },
+        "total": 8.75
+      }
+    },
+    {
+      "id": "M03",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-PROM-01",
+      "estrategia": "PROMEDIO_DIMENSION",
+      "prueba": "Promedio periódico redondeado hacia abajo (7/3 = 2,333… → 2,33)",
+      "descripcion": "EST da un tercio periódico que se redondea a 2,33; COL cae justo en 2, inicio de Medio bajo.",
+      "respuestas": [
+        { "item": 1, "opcion": 2 }, { "item": 2, "opcion": 4 }, { "item": 3, "opcion": 4 }, { "item": 4, "opcion": 2 },
+        { "item": 5, "opcion": 2 }, { "item": 6, "opcion": 2 }, { "item": 7, "opcion": 2 }
+      ],
+      "derivacion": [
+        "EST = (2 + 4 + (5 − 4)) / 3 = 7 / 3 = 2,3333… → 2,33 → tramo [2..2,99] → P40 Medio bajo",
+        "INI = (2·1 + (5 − 2)·3) / 4 = 11 / 4 = 2,75 → tramo [2..2,99] → P40 Medio bajo",
+        "COL = (2·1 + 2·7) / 8 = 16 / 8 = 2 → tramo [2..2,99] (límite inferior) → P40 Medio bajo",
+        "Total = 2,33 + 2,75 + 2 = 7,08"
+      ],
+      "esperado": {
+        "items": { "1": 2, "2": 4, "3": 4, "4": 2, "5": 2, "6": 2, "7": 2 },
+        "dimensiones": {
+          "EST": { "bruto": 2.33, "percentil": 40, "descriptor": "Medio bajo" },
+          "INI": { "bruto": 2.75, "percentil": 40, "descriptor": "Medio bajo" },
+          "COL": { "bruto": 2, "percentil": 40, "descriptor": "Medio bajo" }
+        },
+        "total": 7.08
+      }
+    },
+    {
+      "id": "M04",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-PROM-01",
+      "estrategia": "PROMEDIO_DIMENSION",
+      "prueba": "Redondeo hacia arriba y en el punto medio (2,125 → 2,13); total con dimensiones ya redondeadas",
+      "descripcion": "EST = 8/3 → 2,67; COL = 17/8 = 2,125 → 2,13 (hacia afuera). El total suma los redondeados: 6,55 (sin redondear daría 6,54).",
+      "respuestas": [
+        { "item": 1, "opcion": 4 }, { "item": 2, "opcion": 3 }, { "item": 3, "opcion": 4 }, { "item": 4, "opcion": 4 },
+        { "item": 5, "opcion": 4 }, { "item": 6, "opcion": 3 }, { "item": 7, "opcion": 2 }
+      ],
+      "derivacion": [
+        "EST = (4 + 3 + (5 − 4)) / 3 = 8 / 3 = 2,6666… → 2,67 → tramo [2..2,99] → P40 Medio bajo",
+        "INI = (4·1 + (5 − 4)·3) / 4 = 7 / 4 = 1,75 → tramo [1..1,99] → P10 Bajo",
+        "COL = (3·1 + 2·7) / 8 = 17 / 8 = 2,125 → 2,13 (punto medio, hacia afuera) → tramo [2..2,99] → P40 Medio bajo",
+        "Total = 2,67 + 1,75 + 2,13 = 6,55"
+      ],
+      "esperado": {
+        "items": { "1": 4, "2": 3, "3": 4, "4": 4, "5": 4, "6": 3, "7": 2 },
+        "dimensiones": {
+          "EST": { "bruto": 2.67, "percentil": 40, "descriptor": "Medio bajo" },
+          "INI": { "bruto": 1.75, "percentil": 10, "descriptor": "Bajo" },
+          "COL": { "bruto": 2.13, "percentil": 40, "descriptor": "Medio bajo" }
+        },
+        "total": 6.55
+      }
+    },
+    {
+      "id": "M05",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-PROM-01",
+      "estrategia": "PROMEDIO_DIMENSION",
+      "prueba": "Límite inferior decimal (3,5) y punto medio (3,125 → 3,13)",
+      "descripcion": "INI = 14/4 = 3,5, inicio de Alto; EST = 10/3 → 3,33; COL = 25/8 = 3,125 → 3,13.",
+      "respuestas": [
+        { "item": 1, "opcion": 4 }, { "item": 2, "opcion": 4 }, { "item": 3, "opcion": 3 }, { "item": 4, "opcion": 2 },
+        { "item": 5, "opcion": 1 }, { "item": 6, "opcion": 4 }, { "item": 7, "opcion": 3 }
+      ],
+      "derivacion": [
+        "EST = (4 + 4 + (5 − 3)) / 3 = 10 / 3 = 3,3333… → 3,33 → tramo [3..3,49] → P65 Medio alto",
+        "INI = (2·1 + (5 − 1)·3) / 4 = 14 / 4 = 3,5 → tramo [3,5..4] (límite inferior) → P90 Alto",
+        "COL = (4·1 + 3·7) / 8 = 25 / 8 = 3,125 → 3,13 (punto medio, hacia afuera) → tramo [3..3,49] → P65 Medio alto",
+        "Total = 3,33 + 3,5 + 3,13 = 9,96"
+      ],
+      "esperado": {
+        "items": { "1": 4, "2": 4, "3": 3, "4": 2, "5": 1, "6": 4, "7": 3 },
+        "dimensiones": {
+          "EST": { "bruto": 3.33, "percentil": 65, "descriptor": "Medio alto" },
+          "INI": { "bruto": 3.5, "percentil": 90, "descriptor": "Alto" },
+          "COL": { "bruto": 3.13, "percentil": 65, "descriptor": "Medio alto" }
+        },
+        "total": 9.96
+      }
+    },
+    {
+      "id": "M06",
+      "origen": "FICTICIO",
+      "instrumento": "FICT-PROM-01",
+      "estrategia": "PROMEDIO_DIMENSION",
+      "prueba": "Protocolo incompleto: primer ítem omitido",
+      "descripcion": "Falta la respuesta del ítem 1; el resto está respondido.",
+      "respuestas": [
+        { "item": 2, "opcion": 2 }, { "item": 3, "opcion": 2 }, { "item": 4, "opcion": 2 },
+        { "item": 5, "opcion": 2 }, { "item": 6, "opcion": 2 }, { "item": 7, "opcion": 2 }
+      ],
+      "derivacion": [
+        "El ítem 1 no figura → error por el ítem 1, sin puntajes"
+      ],
+      "errorEsperado": "Falta responder el ítem 1 del instrumento 'Cuestionario Ficticio de Promedio por Dimensión'."
+    }
+  ]
+}
