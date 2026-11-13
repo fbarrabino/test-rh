@@ -9,6 +9,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using TestRH.Api.Controllers;
 using TestRH.Application.Gestion;
@@ -22,7 +24,6 @@ namespace TestRH.Api.Tests;
 public class SeguridadTransversalTests(TestRHFactory factory) : IClassFixture<TestRHFactory>
 {
     private static readonly string[] TodosLosRoles = [Roles.Administrador, Roles.Empresa, Roles.Reclutador, Roles.Candidato];
-    private const string ClaveTest = "clave-solo-para-tests-de-integracion-0123456789";
 
     private static string CuitUnico() =>
         Empresa.FormatearConDigitoVerificador("30", Random.Shared.Next(10_000_000, 99_999_999).ToString());
@@ -145,7 +146,7 @@ public class SeguridadTransversalTests(TestRHFactory factory) : IClassFixture<Te
     public async Task Jwt_expirado_firma_alterada_y_claims_manipulados_dan_401()
     {
         var url = "/api/puestos";
-        var clave = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(ClaveTest));
+        var clave = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(factory.Services.GetRequiredService<IConfiguration>()["Jwt:Key"]!));
         string Emitir(SecurityKey k, DateTime expira, string rol)
         {
             var t = new JwtSecurityToken("TestRH.Api", "TestRH.Web",
