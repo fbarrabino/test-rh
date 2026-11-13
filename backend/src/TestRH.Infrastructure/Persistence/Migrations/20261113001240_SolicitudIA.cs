@@ -33,6 +33,12 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                 schema: "ia",
                 table: "SolicitudIA",
                 columns: new[] { "EvaluacionId", "FechaHora" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SolicitudIA_FechaHora",
+                schema: "ia",
+                table: "SolicitudIA",
+                column: "FechaHora");
         }
 
         /// <inheritdoc />

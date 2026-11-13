@@ -23,7 +23,7 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                 type: "character varying(40)",
                 maxLength: 40,
                 nullable: false,
-                defaultValue: "InformePerfil"); // hasta IA-04 solo se pedían informes
+                defaultValue: "InformePerfil"); // las solicitudes anteriores a IA-04 eran todas del informe
 
             migrationBuilder.CreateTable(
                 name: "ReporteDevolutivo",

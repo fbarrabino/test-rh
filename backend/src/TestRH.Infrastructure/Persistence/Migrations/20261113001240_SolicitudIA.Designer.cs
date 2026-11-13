@@ -12,8 +12,8 @@ using TestRH.Infrastructure.Persistence;
 namespace TestRH.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261103122610_ReporteDevolutivo")]
-    partial class ReporteDevolutivo
+    [Migration("20261113001240_SolicitudIA")]
+    partial class SolicitudIA
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -329,32 +329,6 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("InformeIA", "ia");
                 });
 
-            modelBuilder.Entity("TestRH.Domain.IA.ReporteDevolutivo", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Contenido")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("EvaluacionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("FechaGeneracion")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("RevisadoPorProfesional")
-                        .HasColumnType("boolean");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("EvaluacionId", "FechaGeneracion");
-
-                    b.ToTable("ReporteDevolutivo", "ia");
-                });
-
             modelBuilder.Entity("TestRH.Domain.IA.SolicitudIA", b =>
                 {
                     b.Property<Guid>("Id")
@@ -379,14 +353,11 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
-                    b.Property<string>("Tipo")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("EvaluacionId", "Tipo", "FechaHora");
+                    b.HasIndex("FechaHora");
+
+                    b.HasIndex("EvaluacionId", "FechaHora");
 
                     b.ToTable("SolicitudIA", "ia");
                 });
@@ -1042,6 +1013,43 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("Respuesta", "psicometria");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Psicometria.ResultadoValidez", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Detalle")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Detector")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("EvaluacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Marcado")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("Umbral")
+                        .HasPrecision(10, 4)
+                        .HasColumnType("numeric(10,4)");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(10, 4)
+                        .HasColumnType("numeric(10,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvaluacionId");
+
+                    b.ToTable("ResultadoValidez", "psicometria");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Psicometria.UmbralValidez", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1310,6 +1318,15 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OpcionRespuestaId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Psicometria.ResultadoValidez", b =>
+                {
+                    b.HasOne("TestRH.Domain.Psicometria.Evaluacion", null)
+                        .WithMany()
+                        .HasForeignKey("EvaluacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TestRH.Domain.Psicometria.UmbralValidez", b =>
