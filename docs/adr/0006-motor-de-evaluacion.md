@@ -1,7 +1,7 @@
 # ADR 0006 — Motor de evaluación
 
 ## Estado
-Propuesto, pendiente de validación. Las reglas marcadas como «regla vigente» describen lo que el código hace hoy y están pendientes de validación con la psicóloga.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
 
 ## Contexto
 - RF-05 exige corregir con las claves del profesional, sin servicios externos y aunque la IA no esté disponible (RNF-04).
@@ -98,8 +98,8 @@ Principio: el sistema **marca el protocolo para revisión profesional**. Nunca l
 - **DI** (`Infrastructure/DependencyInjection.cs`): cada detector se registra como `IDetectorValidez` transitorio (cada eslabón guarda su siguiente); el orden de registro es el orden de la cadena. **Un detector nuevo es una clase que hereda de `DetectorValidezBase` y una línea de registro**, sin tocar los existentes (probado con un detector registrado solo en un test).
 - **El orden de la cadena no cambia los resultados**: cada eslabón es independiente y lee solo el contexto (probado con la cadena invertida y mezclada).
 
-#### Detectores y definiciones provisorias
-Definiciones provisorias, a validar con la psicóloga. «Superar un umbral» es **estrictamente mayor** que el umbral: un valor igual no marca. Sin umbral definido, el detector **no marca** y el detalle lo dice. Valor redondeado a 4 decimales (`AwayFromZero`) antes de comparar; `Valor` y `Umbral` son `numeric(10,4)`.
+#### Detectores y definiciones
+Definiciones vigentes (validadas en VAL-04 con material de prueba). «Superar un umbral» es **estrictamente mayor** que el umbral: un valor igual no marca. Sin umbral definido, el detector **no marca** y el detalle lo dice. Valor redondeado a 4 decimales (`AwayFromZero`) antes de comparar; `Valor` y `Umbral` son `numeric(10,4)`.
 
 | Detector | Valor | Umbral (`UmbralValidez.Tipo`) | Marca si | No evaluable cuando |
 |---|---|---|---|---|

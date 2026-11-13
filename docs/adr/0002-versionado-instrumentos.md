@@ -1,7 +1,7 @@
 # ADR 0002 — Versionado de instrumentos
 
 ## Estado
-Propuesto, pendiente de validación.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
 
 ## Contexto
 Los instrumentos (ítems, claves, baremos) pueden cambiar con el tiempo. Los resultados ya calculados deben seguir siendo reproducibles.

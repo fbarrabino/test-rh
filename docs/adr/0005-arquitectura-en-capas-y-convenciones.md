@@ -1,7 +1,7 @@
 # ADR 0005 — Arquitectura en capas, convenciones REST y modelo de Gestión
 
 ## Estado
-Propuesto, pendiente de validación.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
 
 ## Contexto
 - RNF-06 compromete una arquitectura en cuatro capas (presentación, aplicación, dominio y datos) junto con los patrones Repository, Unit of Work, Specification, Observer, State, Strategy, Factory Method, Template Method, Decorator, Adapter, Facade, DTO con capa de mapeo e Inyección de dependencias.
@@ -59,13 +59,13 @@ Cada proyecto organiza sus tipos en carpetas por módulo: `Auth/`, `Gestion/`, `
   - El usuario `Administrador` inicial puede sembrarse al arranque desde configuración (`AdminInicial:Email` y `AdminInicial:Password` en `user-secrets` o variables de entorno), sin contraseñas en el código.
 - **D-06 (Visibilidad del candidato)**: `Candidato` no pertenece a una única empresa. Un reclutador solo visualiza los candidatos que poseen al menos una `Postulacion` en un puesto de su empresa. Si al dar de alta un candidato su documento (`TipoDocumento` + `NumeroDocumento`) o correo ya existe en el sistema, se vincula a la nueva postulación de la empresa sin exponer procesos ni postulaciones de otras organizaciones.
 
-### 6. Catálogo de valores provisorios de Gestión (D-13)
-Valores propuestos, sujetos a validación final:
+### 6. Catálogo de valores de Gestión (D-13, definitivos)
+Valores implementados en el dominio:
 
 | Entidad.Campo | Valores admitidos | Reglas / Transiciones |
 |---|---|---|
-| `Postulacion.Estado` | `Registrada`, `EnEvaluacion`, `Evaluada`, `EnEntrevista`, `Cerrada` | `Registrada` → `EnEvaluacion` \| `Cerrada`; `EnEvaluacion` → `Evaluada` \| `Cerrada`; `Evaluada` → `EnEntrevista` \| `Cerrada`; `EnEntrevista` → `Cerrada`. `Cerrada` es estado final. |
-| `Reunion.Estado` | `Programada`, `Modificada`, `Cancelada`, `Realizada` | Al crearse nace `Programada`; editar fecha/modalidad pasa a `Modificada`; cancelar pasa a `Cancelada` (final). |
+| `Postulacion.Estado` | `Registrada`, `EnEvaluacion`, `Evaluada`, `EnEntrevista`, `Cerrada` | `Registrada` → `EnEvaluacion` \| `Evaluada` \| `Cerrada`; `EnEvaluacion` → `Evaluada` \| `EnEntrevista` \| `Cerrada`; `Evaluada` → `EnEntrevista` \| `Cerrada`; `EnEntrevista` → `Cerrada`. `Cerrada` es estado final. |
+| `Reunion.Estado` | `Programada`, `Reprogramada`, `Realizada`, `Cancelada` | Al crearse nace `Programada`; editar fecha/modalidad pasa a `Reprogramada`; cancelar pasa a `Cancelada` (final). |
 | `Reunion.Modalidad` | `Virtual`, `Presencial` | Obligatorio al crear o modificar la reunión. |
 | `SolicitudDerechos.Tipo` | `Acceso`, `Rectificacion`, `Supresion` | Según arts. 14 y 16 de la Ley 25.326. |
 | `SolicitudDerechos.Estado` | `Pendiente`, `EnRevision`, `Resuelta`, `Rechazada` | `Pendiente` → `EnRevision` \| `Resuelta` \| `Rechazada`; `EnRevision` → `Resuelta` \| `Rechazada`. |
