@@ -28,8 +28,9 @@ Registro de cada llamada al proveedor de IA.
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador de la solicitud. | RF-10 |
 | EvaluacionId | uuid | No | FK | Evaluación consultada. | RF-10 |
+| Tipo | string | No | — | InformePerfil o ReporteDevolutivo: separa el estado de cada salida. | RF-10 |
 | FechaHora | datetime | No | — | Momento de la llamada. | RF-10 |
-| Resultado | string | No | — | Exitosa, Error, Timeout o ProveedorNoDisponible. | RF-10 |
+| Resultado | string | No | — | Exitosa, Error, Timeout, ProveedorNoDisponible, BloqueadaAnonimizacion o RechazadaGuardarrail (ADR 0007). | RF-10 |
 | ModeloVersion | string | No | — | Versión del modelo. | RF-10 |
 | DuracionMs | int | No | — | Duración en milisegundos. | RF-10 |
 
@@ -41,7 +42,7 @@ Reporte de devolución para el candidato, sujeto a revisión profesional.
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador del reporte. | RF-11 |
 | EvaluacionId | uuid | No | FK | Evaluación de origen. | RF-11 |
-| Contenido | string | No | — | Texto del reporte. | RF-11 |
+| Contenido | string | No | — | JSON de `ContenidoReporte` del contrato C-7 (fortalezas, estilo de trabajo, roles afines). Pasó el guardarraíl del reporte. | RF-11 |
 | FechaGeneracion | datetime | No | — | Momento de la generación. | RF-11 |
 | RevisadoPorProfesional | boolean | No | — | Verdadero si un profesional lo revisó. | RF-11 |
 

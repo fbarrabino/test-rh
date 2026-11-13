@@ -16,6 +16,22 @@ export function errorPasswordNueva(password: string): string | undefined {
   if (!/\d/.test(password)) return 'La contraseña debe incluir al menos un número.'
 }
 
+/** CUIT con guiones, igual que la regla del contrato de Gestión (contratos-gestion.md). */
+export function errorCuit(cuit: string): string | undefined {
+  if (!cuit.trim()) return 'Ingresá el CUIT.'
+  if (!/^\d{2}-\d{8}-\d$/.test(cuit.trim())) return 'El CUIT debe tener el formato 00-00000000-0.'
+}
+
+/** Tipo y número de documento van juntos (UK compuesta del diccionario) o vacíos. */
+export function errorDocumento(tipo: string, numero: string): string | undefined {
+  const t = tipo.trim()
+  const n = numero.trim()
+  if (!t && !n) return undefined
+  if (!t || !n) return 'Completá el tipo y el número de documento, o dejá los dos vacíos.'
+  if (t.toUpperCase() === 'DNI' && !/^\d{7,8}$/.test(n)) return 'El DNI lleva 7 u 8 dígitos, sin puntos.'
+  if (!/^[A-Za-z0-9]{6,20}$/.test(n)) return 'El número de documento admite solo letras y números (6 a 20).'
+}
+
 /** Devuelve solo los campos con error. */
 export function soloErrores<T extends Record<string, string | undefined>>(errores: T): Partial<T> {
   return Object.fromEntries(Object.entries(errores).filter(([, e]) => e)) as Partial<T>

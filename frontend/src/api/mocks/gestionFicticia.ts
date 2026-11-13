@@ -4,6 +4,7 @@ import type {
   EntradaAuditoriaDto,
   ExportacionDatosCandidatoDto,
   FilaTableroDto,
+  InstrumentoCatalogoDto,
   Paginado,
   PostulacionDto,
   PuestoDimensionDto,
@@ -98,12 +99,42 @@ const auditoria: EntradaAuditoriaDto[] = [
   },
 ]
 
+/** Catálogo C-8 FICTICIO: los códigos coinciden con los perfiles de arriba. */
+const catalogo: InstrumentoCatalogoDto[] = [
+  {
+    id: 'i0000000-0000-0000-0000-000000000001',
+    codigo: 'CPS-FICT',
+    nombre: 'Cuestionario de Personalidad Ficticio',
+    version: 1,
+    dimensiones: [
+      { codigo: 'TRAB_EQUIPO', nombre: 'Trabajo en equipo' },
+      { codigo: 'ORIENT_RES', nombre: 'Orientación a resultados' },
+      { codigo: 'ORG', nombre: 'Organización' },
+    ],
+  },
+  {
+    id: 'i0000000-0000-0000-0000-000000000002',
+    codigo: 'APT-FICT',
+    nombre: 'Prueba de Aptitudes Ficticia',
+    version: 2,
+    dimensiones: [
+      { codigo: 'RAZ_VERBAL', nombre: 'Razonamiento verbal' },
+      { codigo: 'RAZ_NUMERICO', nombre: 'Razonamiento numérico' },
+    ],
+  },
+]
+
 const vacio = (v: unknown) => typeof v !== 'string' || v.trim() === ''
 const nuevoId = () => crypto.randomUUID()
 
-function paginar<T>(items: T[], { url }: PedidoFalso): RespuestaFalsa {
+/** Pagina y, con `q`, filtra por cualquier campo de texto sin distinguir mayúsculas. */
+function paginar<T extends object>(todos: T[], { url }: PedidoFalso): RespuestaFalsa {
   const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
   const pageSize = Math.max(1, Number(url.searchParams.get('pageSize') ?? 10))
+  const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+  const items = q
+    ? todos.filter((x) => Object.values(x).some((v) => typeof v === 'string' && v.toLowerCase().includes(q)))
+    : todos
   const cuerpo: Paginado<T> = { items: items.slice((page - 1) * pageSize, page * pageSize), total: items.length, page, pageSize }
   return { cuerpo }
 }
@@ -231,6 +262,8 @@ export const rutasGestion: RutasFalsas = {
       return { cuerpo: filas }
     }),
 
+  'GET /api/instrumentos/catalogo': () => ({ cuerpo: catalogo }),
+
   // Compatibilidad: sin `page` responde como el GET /api/candidatos actual de asignación (contratos-gestion.md, punto 1).
   'GET /api/candidatos': (p) =>
     p.url.searchParams.has('page')
@@ -278,9 +311,16 @@ export const rutasGestion: RutasFalsas = {
   'PUT /api/candidatos/:id': ({ params, cuerpo }) =>
     buscar(candidatos, params.id, (cand) => {
       const c = cuerpo as Cuerpo
-      const error = validar(validarPersona(c))
-      if (error) return error
       const texto = (v: unknown) => (vacio(v) ? null : String(v).trim())
+      const tipo = texto(c.tipoDocumento)
+      const numero = texto(c.numeroDocumento)
+      const error = validar([
+        ...validarPersona(c),
+        [(tipo === null) !== (numero === null), 'numeroDocumento', 'Completá el tipo y el número de documento, o dejá los dos vacíos.'],
+        [numero !== null && candidatos.some((x) => x.id !== cand.id && x.tipoDocumento === tipo && x.numeroDocumento === numero),
+          'numeroDocumento', 'Ya existe un candidato con ese documento.'],
+      ])
+      if (error) return error
       Object.assign(cand, {
         nombre: texto(c.nombre),
         apellido: texto(c.apellido),

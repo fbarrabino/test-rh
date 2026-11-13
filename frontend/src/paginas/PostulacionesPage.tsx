@@ -82,9 +82,9 @@ export function PostulacionesPage() {
       Promise<{ items: PostulacionDto[]; total: number; page: number }>,
       Promise<{ items: CandidatoDto[] }>,
     ] = [
-      listarPuestos(sesion.token, 1, 100),
+      listarPuestos(sesion.token, 1, '', 100),
       listarPostulaciones(sesion.token, 1),
-      puedeElegirCandidato ? listarCandidatos(sesion.token, 1, 100) : Promise.resolve({ items: [] }),
+      puedeElegirCandidato ? listarCandidatos(sesion.token, 1, '', 100) : Promise.resolve({ items: [] }),
     ]
 
     Promise.all(pedidos)
@@ -157,7 +157,7 @@ export function PostulacionesPage() {
         setNuevoNroDoc('')
         setNuevoTelefono('')
         if (puedeElegirCandidato) {
-          const cands = await listarCandidatos(sesion.token, 1, 100)
+          const cands = await listarCandidatos(sesion.token, 1, '', 100)
           setCandidatos(cands.items)
         }
         setMensajeExito('Candidato creado y vinculado al puesto en una misma operación.')

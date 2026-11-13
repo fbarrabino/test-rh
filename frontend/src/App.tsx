@@ -8,6 +8,7 @@ import { LoginPage } from './paginas/LoginPage'
 import { MisDatosPage } from './paginas/MisDatosPage'
 import { MisEvaluacionesPage } from './paginas/MisEvaluacionesPage'
 import { PerfilPuestoPage } from './paginas/PerfilPuestoPage'
+import { PerfilEvaluacionPage } from './paginas/PerfilEvaluacionPage'
 import { PostulacionesPage } from './paginas/PostulacionesPage'
 import { RegistroPage } from './paginas/RegistroPage'
 import { RendirEvaluacionPage } from './paginas/RendirEvaluacionPage'
@@ -97,6 +98,14 @@ export function App() {
         element={
           <RutaProtegida roles={ROLES_ORGANIZACION}>
             <PerfilPuestoPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/evaluaciones/:id/perfil"
+        element={
+          <RutaProtegida roles={ROLES_GESTION}>
+            <PerfilEvaluacionPage />
           </RutaProtegida>
         }
       />

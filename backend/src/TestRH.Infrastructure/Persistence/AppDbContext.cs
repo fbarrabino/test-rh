@@ -50,6 +50,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     // Esquema ia (solo datos anonimizados y metadatos - ADR 0007)
     public DbSet<InformeIA> InformesIA => Set<InformeIA>();
+    public DbSet<SolicitudIA> SolicitudesIA => Set<SolicitudIA>();
+    public DbSet<ReporteDevolutivo> ReportesDevolutivos => Set<ReporteDevolutivo>();
 
     // Esquema auditoria (bitácora de solo inserción - RF-13)
     public DbSet<BitacoraAuditoria> BitacorasAuditoria => Set<BitacoraAuditoria>();
@@ -216,6 +218,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(b => b.FechaHora);
             e.HasIndex(b => b.UsuarioId);
             e.HasIndex(b => b.Entidad);
+        });
+
+        builder.Entity<SolicitudIA>(e =>
+        {
+            e.ToTable("SolicitudIA", IA);
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).ValueGeneratedNever(); // es el id del intento, el mismo que queda en auditoría
+            e.Property(s => s.Tipo).HasMaxLength(40);
+            e.Property(s => s.Resultado).HasMaxLength(40);
+            e.Property(s => s.ModeloVersion).HasMaxLength(100);
+            e.HasIndex(s => new { s.EvaluacionId, s.Tipo, s.FechaHora });
+            e.HasIndex(s => s.FechaHora); // consulta del Administrador por rango de fechas (IA-05)
+        });
+
+        builder.Entity<ReporteDevolutivo>(e =>
+        {
+            e.ToTable("ReporteDevolutivo", IA);
+            e.HasKey(r => r.Id);
+            e.HasIndex(r => new { r.EvaluacionId, r.FechaGeneracion });
         });
     }
 

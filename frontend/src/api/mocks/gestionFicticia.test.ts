@@ -48,4 +48,39 @@ describe('Rutas falsas de Gestión (contratos-gestion.md)', () => {
   it('devuelve 404 para un recurso inexistente', async () => {
     expect((await pedir('/api/puestos/no-existe/estado', 'PATCH', { activo: false })).status).toBe(404)
   })
+
+  it('filtra el listado con q sin distinguir mayúsculas y el total cuenta solo lo filtrado', async () => {
+    const { cuerpo } = await pedir('/api/empresas?page=1&pageSize=10&q=ficticia%20dos')
+
+    expect(cuerpo.total).toBe(1)
+    expect(cuerpo.items[0].razonSocial).toBe('Empresa Ficticia Dos S.R.L.')
+  })
+
+  it('sirve el catálogo C-8 con los códigos que usan los perfiles ficticios', async () => {
+    const { cuerpo } = await pedir('/api/instrumentos/catalogo')
+    const cps = cuerpo.find((i: { codigo: string }) => i.codigo === 'CPS-FICT')
+
+    expect(cps.dimensiones.map((d: { codigo: string }) => d.codigo)).toEqual(
+      expect.arrayContaining(['TRAB_EQUIPO', 'ORIENT_RES']),
+    )
+  })
+
+  it('rechaza un documento repetido o incompleto del candidato junto al campo', async () => {
+    const base = { nombre: 'Candidato', apellido: 'Ficticio', telefono: '' }
+    const repetido = await pedir('/api/candidatos/c0000000-0000-0000-0000-000000000002', 'PUT', {
+      ...base,
+      tipoDocumento: 'DNI',
+      numeroDocumento: '00000001',
+    })
+    const incompleto = await pedir('/api/candidatos/c0000000-0000-0000-0000-000000000002', 'PUT', {
+      ...base,
+      tipoDocumento: 'DNI',
+      numeroDocumento: '',
+    })
+
+    expect(repetido.status).toBe(400)
+    expect(repetido.cuerpo.errors.numeroDocumento).toEqual(['Ya existe un candidato con ese documento.'])
+    expect(incompleto.status).toBe(400)
+    expect(Object.keys(incompleto.cuerpo.errors)).toEqual(['numeroDocumento'])
+  })
 })

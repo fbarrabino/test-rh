@@ -72,7 +72,7 @@ export function TableroPage() {
   useEffect(() => {
     if (!sesion) return
     let vigente = true
-    Promise.all([listarPuestos(sesion.token, 1, 100), consultarTablero(sesion.token, 1)])
+    Promise.all([listarPuestos(sesion.token, 1, '', 100), consultarTablero(sesion.token, 1)])
       .then(([puestosPag, tableroPag]) => {
         if (!vigente) return
         setPuestos(puestosPag.items)

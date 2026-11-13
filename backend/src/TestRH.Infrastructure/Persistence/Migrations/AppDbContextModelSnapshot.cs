@@ -584,6 +584,70 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("InformeIA", "ia");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.IA.ReporteDevolutivo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("EvaluacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaGeneracion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("RevisadoPorProfesional")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvaluacionId", "FechaGeneracion");
+
+                    b.ToTable("ReporteDevolutivo", "ia");
+                });
+
+            modelBuilder.Entity("TestRH.Domain.IA.SolicitudIA", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DuracionMs")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("EvaluacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ModeloVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaHora");
+
+                    b.HasIndex("EvaluacionId", "Tipo", "FechaHora");
+
+                    b.ToTable("SolicitudIA", "ia");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Psicometria.Baremo", b =>
                 {
                     b.Property<Guid>("Id")
