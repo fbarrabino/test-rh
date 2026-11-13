@@ -72,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<IIdentidadService, IdentidadService>();
         services.Configure<AdminInicialOptions>(config.GetSection(AdminInicialOptions.Seccion));
         services.AddHostedService<AdminInicialSeeder>();
+        services.Configure<Persistence.DemoOptions>(config.GetSection(Persistence.DemoOptions.Seccion));
+        services.AddHostedService<Persistence.DemoSeeder>();
 
         // Motor de corrección determinístico (Strategy + Factory Method) y repositorio de psicometría.
         services.AddSingleton<ICorrectorStrategy, CorrectorSumaSimpleStrategy>();

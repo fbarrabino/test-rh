@@ -18,6 +18,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     private const string IA = "ia";
     private const string Auditoria = "auditoria";
 
+    private static readonly Guid EmpresaCatalogoGeneralId = Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000401");
+
     internal bool EnUnidadDeTrabajo { get; set; }
 
     // Esquema gestion
@@ -84,6 +86,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Cuit).HasMaxLength(15);
             e.HasIndex(x => x.Cuit).IsUnique();
             e.HasIndex(x => x.UsuarioId).IsUnique();
+            e.HasQueryFilter(x => x.Id != EmpresaCatalogoGeneralId);
             e.HasOne<Usuario>().WithOne().HasForeignKey<Empresa>(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -106,6 +109,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(p => p.Titulo).HasMaxLength(200);
             e.Property(p => p.Descripcion).HasMaxLength(2000);
             e.HasIndex(p => p.EmpresaId);
+            e.HasQueryFilter(p => p.Id != Bateria.PuestoGeneralId); // fila técnica de la FK de Bateria: invisible para la aplicación
             e.HasOne<Empresa>().WithMany().HasForeignKey(p => p.EmpresaId).OnDelete(DeleteBehavior.Restrict);
 
             e.HasMany(p => p.Dimensiones)
@@ -150,6 +154,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(p => p.CandidatoId);
             e.HasIndex(p => p.ReclutadorId);
             e.HasIndex(p => p.Estado);
+            e.HasIndex(p => new { p.PuestoId, p.Estado }); // tablero: postulaciones por puesto y estado (RF-14, RNF-03)
+            e.HasOne<Candidato>().WithMany().HasForeignKey(p => p.CandidatoId).OnDelete(DeleteBehavior.Restrict);
+            // Sin FK a Puesto ni a Reclutador: el flujo "sin puesto" usa PuestoGeneralId y, en el autodesbloqueo, el usuario del candidato como ReclutadorId.
         });
 
         builder.Entity<ConsentimientoInformado>(e =>
@@ -158,6 +165,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(c => c.Id);
             e.Property(c => c.VersionTexto).HasMaxLength(20);
             e.HasIndex(c => c.CandidatoId);
+            e.HasOne<Candidato>().WithMany().HasForeignKey(c => c.CandidatoId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<SolicitudDerechos>(e =>
@@ -199,13 +207,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         ConfigurarPsicometria(builder);
         SembrarInstrumentoFicticio(builder);
 
-        // ponytail: sin FK a psicometria.Evaluacion; las claves entre esquemas llegan juntas en INT-01.
-        builder.Entity<InformeIA>(e =>
+                builder.Entity<InformeIA>(e =>
         {
             e.ToTable("InformeIA", IA);
             e.HasKey(i => i.Id);
             e.Property(i => i.ModeloVersion).HasMaxLength(100);
             e.HasIndex(i => new { i.EvaluacionId, i.FechaGeneracion });
+            e.HasOne<Evaluacion>().WithMany().HasForeignKey(i => i.EvaluacionId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<BitacoraAuditoria>(e =>
@@ -217,7 +225,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(b => b.Detalle).HasMaxLength(1000);
             e.HasIndex(b => b.FechaHora);
             e.HasIndex(b => b.UsuarioId);
-            e.HasIndex(b => b.Entidad);
+            e.HasIndex(b => new { b.Entidad, b.FechaHora }); // consulta por entidad y rango de fechas (RF-13)
+            // La bitácora sobrevive a la baja del usuario: queda sin autor, nunca se borra.
+            e.HasOne<Usuario>().WithMany().HasForeignKey(b => b.UsuarioId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<SolicitudIA>(e =>
@@ -230,6 +240,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(s => s.ModeloVersion).HasMaxLength(100);
             e.HasIndex(s => new { s.EvaluacionId, s.Tipo, s.FechaHora });
             e.HasIndex(s => s.FechaHora); // consulta del Administrador por rango de fechas (IA-05)
+            e.HasOne<Evaluacion>().WithMany().HasForeignKey(s => s.EvaluacionId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ReporteDevolutivo>(e =>
@@ -237,6 +248,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.ToTable("ReporteDevolutivo", IA);
             e.HasKey(r => r.Id);
             e.HasIndex(r => new { r.EvaluacionId, r.FechaGeneracion });
+            e.HasOne<Evaluacion>().WithMany().HasForeignKey(r => r.EvaluacionId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -348,6 +360,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.ToTable("Bateria", Psicometria);
             e.HasKey(b => b.Id);
             e.Property(b => b.Nombre).HasMaxLength(200);
+            e.HasIndex(b => b.PuestoId);
+            // INT-01: FK entre esquemas. Bateria.PuestoId = Postulacion.PuestoId sigue siendo regla de servicio.
+            e.HasOne<Puesto>().WithMany().HasForeignKey(b => b.PuestoId).OnDelete(DeleteBehavior.Restrict);
 
             e.HasMany(b => b.Instrumentos)
                 .WithOne()
@@ -371,8 +386,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.ToTable("Evaluacion", Psicometria);
             e.HasKey(ev => ev.Id);
             e.Property(ev => ev.Estado).HasMaxLength(40);
-            e.HasIndex(ev => ev.PostulacionId);
+            e.HasIndex(ev => new { ev.PostulacionId, ev.Estado }); // evaluación por postulación y estado
             e.Ignore(ev => ev.EstadoActual);
+            e.HasOne<Postulacion>().WithMany().HasForeignKey(ev => ev.PostulacionId).OnDelete(DeleteBehavior.Restrict);
 
             e.HasOne<Bateria>()
                 .WithMany()
@@ -503,6 +519,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             Baremo.Crear(dimResultadosId, 2m, 4m, 25m, "En desarrollo", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000304")),
             Baremo.Crear(dimResultadosId, 5m, 6m, 60m, "Esperado para el rol", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000305")),
             Baremo.Crear(dimResultadosId, 7m, 8m, 90m, "Destacado", Guid.Parse("7a1d5f0e-2a4b-4c8e-9f10-000000000306")));
+
+        // La batería general apunta a Bateria.PuestoGeneralId: con la FK activa ese puesto debe existir.
+        builder.Entity<Empresa>().HasData(
+            Empresa.Crear("Catálogo general (ficticia)", "30-11111111-8", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                usuarioId: null, id: EmpresaCatalogoGeneralId));
+        builder.Entity<Puesto>().HasData(
+            Puesto.Crear(EmpresaCatalogoGeneralId, "Puesto general (batería sin puesto específico)",
+                "Marcador técnico para baterías generales.", Bateria.PuestoGeneralId));
 
         builder.Entity<Bateria>().HasData(
             Bateria.Crear("Batería Inicial de Competencias (Ficticia)", Bateria.PuestoGeneralId, activa: true, id: batId));

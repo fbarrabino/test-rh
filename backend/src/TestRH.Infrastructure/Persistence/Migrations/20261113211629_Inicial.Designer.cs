@@ -12,8 +12,8 @@ using TestRH.Infrastructure.Persistence;
 namespace TestRH.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261113031710_EvaluacionAutodesbloqueada")]
-    partial class EvaluacionAutodesbloqueada
+    [Migration("20261113211629_Inicial")]
+    partial class Inicial
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -217,11 +217,11 @@ namespace TestRH.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Entidad");
-
                     b.HasIndex("FechaHora");
 
                     b.HasIndex("UsuarioId");
+
+                    b.HasIndex("Entidad", "FechaHora");
 
                     b.ToTable("BitacoraAuditoria", "auditoria");
                 });
@@ -336,6 +336,16 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Empresa", "gestion");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("7a1d5f0e-2a4b-4c8e-9f10-000000000401"),
+                            Activa = true,
+                            Cuit = "30-11111111-8",
+                            FechaAlta = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            RazonSocial = "Catálogo general (ficticia)"
+                        });
                 });
 
             modelBuilder.Entity("TestRH.Domain.Gestion.Postulacion", b =>
@@ -374,6 +384,8 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.HasIndex("PuestoId", "CandidatoId")
                         .IsUnique();
 
+                    b.HasIndex("PuestoId", "Estado");
+
                     b.ToTable("Postulacion", "gestion");
                 });
 
@@ -404,6 +416,16 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.HasIndex("EmpresaId");
 
                     b.ToTable("Puesto", "gestion");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("8b2d5f0e-2a4b-4c8e-9f10-000000000100"),
+                            Activo = true,
+                            Descripcion = "Marcador técnico para baterías generales.",
+                            EmpresaId = new Guid("7a1d5f0e-2a4b-4c8e-9f10-000000000401"),
+                            Titulo = "Puesto general (batería sin puesto específico)"
+                        });
                 });
 
             modelBuilder.Entity("TestRH.Domain.Gestion.PuestoDimension", b =>
@@ -587,6 +609,70 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.ToTable("InformeIA", "ia");
                 });
 
+            modelBuilder.Entity("TestRH.Domain.IA.ReporteDevolutivo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("EvaluacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaGeneracion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("RevisadoPorProfesional")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvaluacionId", "FechaGeneracion");
+
+                    b.ToTable("ReporteDevolutivo", "ia");
+                });
+
+            modelBuilder.Entity("TestRH.Domain.IA.SolicitudIA", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DuracionMs")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("EvaluacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ModeloVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaHora");
+
+                    b.HasIndex("EvaluacionId", "Tipo", "FechaHora");
+
+                    b.ToTable("SolicitudIA", "ia");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Psicometria.Baremo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -694,6 +780,8 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PuestoId");
 
                     b.ToTable("Bateria", "psicometria");
 
@@ -874,7 +962,7 @@ namespace TestRH.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BateriaId");
 
-                    b.HasIndex("PostulacionId");
+                    b.HasIndex("PostulacionId", "Estado");
 
                     b.ToTable("Evaluacion", "psicometria");
                 });
@@ -1420,11 +1508,28 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Auditoria.BitacoraAuditoria", b =>
+                {
+                    b.HasOne("TestRH.Infrastructure.Identity.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("TestRH.Domain.Gestion.Candidato", b =>
                 {
                     b.HasOne("TestRH.Infrastructure.Identity.Usuario", null)
                         .WithOne()
                         .HasForeignKey("TestRH.Domain.Gestion.Candidato", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.ConsentimientoInformado", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Candidato", null)
+                        .WithMany()
+                        .HasForeignKey("CandidatoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1435,6 +1540,15 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .WithOne()
                         .HasForeignKey("TestRH.Domain.Gestion.Empresa", "UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.Postulacion", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Candidato", null)
+                        .WithMany()
+                        .HasForeignKey("CandidatoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TestRH.Domain.Gestion.Puesto", b =>
@@ -1503,12 +1617,48 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TestRH.Domain.IA.InformeIA", b =>
+                {
+                    b.HasOne("TestRH.Domain.Psicometria.Evaluacion", null)
+                        .WithMany()
+                        .HasForeignKey("EvaluacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.IA.ReporteDevolutivo", b =>
+                {
+                    b.HasOne("TestRH.Domain.Psicometria.Evaluacion", null)
+                        .WithMany()
+                        .HasForeignKey("EvaluacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.IA.SolicitudIA", b =>
+                {
+                    b.HasOne("TestRH.Domain.Psicometria.Evaluacion", null)
+                        .WithMany()
+                        .HasForeignKey("EvaluacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TestRH.Domain.Psicometria.Baremo", b =>
                 {
                     b.HasOne("TestRH.Domain.Psicometria.Dimension", null)
                         .WithMany("Baremos")
                         .HasForeignKey("DimensionId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Psicometria.Bateria", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Puesto", null)
+                        .WithMany()
+                        .HasForeignKey("PuestoId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -1556,6 +1706,12 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.HasOne("TestRH.Domain.Psicometria.Bateria", null)
                         .WithMany()
                         .HasForeignKey("BateriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestRH.Domain.Gestion.Postulacion", null)
+                        .WithMany()
+                        .HasForeignKey("PostulacionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

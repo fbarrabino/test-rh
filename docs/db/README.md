@@ -34,3 +34,8 @@ Los archivos `.mmd` son la fuente. Al cambiar el modelo:
 ## Vista general
 
 ![DER general de relaciones entre esquemas](img/der-general.png)
+
+## Migración inicial y datos de demo (INT-01)
+- Una sola migración `Inicial`: 4 esquemas, las 29 tablas del diccionario más 6 tablas auxiliares de ASP.NET Identity (`Rol`, `RolClaim`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioRol`, `UsuarioToken`) en `gestion`.
+- Base vacía: `dotnet ef database update --project src/TestRH.Infrastructure --startup-project src/TestRH.Api` (desde `backend/`).
+- Demo FICTICIA: con `Demo:Sembrar=true` y `Demo:Password` (user-secrets o variables de entorno) se crean una empresa con su reclutador, un puesto con perfil, dos instrumentos de ejemplo y una batería; `CPS-FICT` (tercer instrumento) viene en la migración. El administrador sale de `AdminInicial:Email` y `AdminInicial:Password`. Usuarios demo: `empresa.demo@ejemplo.test` y `reclutador.demo@ejemplo.test`.
