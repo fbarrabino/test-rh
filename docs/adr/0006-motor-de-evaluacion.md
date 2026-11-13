@@ -106,7 +106,7 @@ Definiciones provisorias, a validar con la psicóloga. «Superar un umbral» es 
 | `DESEABILIDAD_SOCIAL` | Promedio, sobre los ítems con `EsDeseabilidadSocial`, de (valor de la opción elegida / valor máximo de las opciones del ítem) | `DESEABILIDAD_SOCIAL` | Valor > umbral | El instrumento no tiene ítems de deseabilidad; no hay respuestas a esos ítems; un ítem tiene valor máximo ≤ 0 |
 | `LATENCIA` | Proporción de ítems respondidos con `LatenciaMs` **menor** que `LATENCIA_MIN_MS` (igual no cuenta) | `LATENCIA_PROP_MAX` (y `LATENCIA_MIN_MS` para calcular) | Valor > `LATENCIA_PROP_MAX` | Falta alguno de los dos umbrales; no hay respuestas |
 | `PATRON_MECANICO` | Mayor longitud entre la racha más larga de la misma opción y la alternancia estricta más larga entre dos opciones (a, b, a, b…), en orden de ítem. El detalle dice cuál patrón | `PATRON_LONGITUD_MAX` | Valor > umbral | No hay respuestas |
-| `CONSISTENCIA_INTERNA` | **Código actual:** — | — | Nunca | **Código actual:** siempre («pendiente de definición profesional»). La definición adoptada está abajo y se implementa en EVA-05 |
+| `CONSISTENCIA_INTERNA` | Mayor diferencia por dimensión entre ítems directos e invertidos (definición abajo) | `CONSISTENCIA_DIF_MAX` | Valor > umbral | Ninguna dimensión tiene ítems directos e invertidos respondidos |
 
 - La «misma opción» es la misma posición en la escala (`OpcionRespuesta.Orden`), porque cada ítem tiene sus propias opciones.
 - Sin umbral (o con dos valores distintos para el mismo `Tipo`): `Marcado = false`, `Umbral = 0` y el detalle termina en «Sin umbral X definido para el instrumento: no se marca.» (o «más de un valor para el umbral X»). En `DESEABILIDAD_SOCIAL` y `PATRON_MECANICO` el valor se calcula igual.
@@ -114,7 +114,7 @@ Definiciones provisorias, a validar con la psicóloga. «Superar un umbral» es 
 - `UmbralValidez.Tipo` se guarda en mayúsculas (`UmbralValidez.Crear`). Los códigos vigentes están en `TiposUmbralValidez`: `DESEABILIDAD_SOCIAL`, `LATENCIA_MIN_MS`, `LATENCIA_PROP_MAX`, `PATRON_LONGITUD_MAX`. Ningún valor de umbral está en el código. `CONSISTENCIA_DIF_MAX` se agrega con la implementación de la consistencia interna. `UmbralValidez.Tipo` es texto libre, así que no hace falta migración.
 
 #### Consistencia interna: definición del equipo, FICTICIA, por criterio de cátedra
-Definición adoptada el 13/11/2026 para cerrar EVA-05 con datos ficticios autorizados por la cátedra. **No es un índice validado por una profesional.** Responde, por decisión del equipo, la pregunta 12. Todavía no está implementada: `DetectorConsistenciaInterna` (`Domain/Psicometria/DetectoresValidez.cs`) devuelve «No evaluable» hasta EVA-05.
+Definición adoptada el 13/11/2026 para cerrar EVA-05 con datos ficticios autorizados por la cátedra. **No es un índice validado por una profesional.** Responde, por decisión del equipo, la pregunta 12. Implementada en `DetectorConsistenciaInterna` (`Domain/Psicometria/DetectoresValidez.cs`); las plantillas predeterminadas traen `CONSISTENCIA_DIF_MAX = 0.50` (ficticio).
 
 - **Alcance:** por instrumento, como los demás detectores, sin cambios de esquema. Usa solo `ClaveCorreccion.Invertido` y las opciones del ítem.
 - **Ítems de cada dimensión:** los ítems respondidos con una `ClaveCorreccion` hacia esa dimensión. Son **directos** si la clave tiene `Invertido = false` e **invertidos** si tiene `Invertido = true`. Un ítem con claves en dos dimensiones cuenta en cada una. El `Peso` no interviene.

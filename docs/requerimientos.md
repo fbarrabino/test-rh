@@ -66,8 +66,8 @@ Dueño: Barrabino · Tareas: T3.5 · Patrón: Chain of Responsibility · BD: Res
 > Deseabilidad social, consistencia interna, latencia por ítem y patrones mecánicos; marca el protocolo para revisión al superar los umbrales del profesional.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-08 — Anonimización previa al envío a la IA
 Dueño: Oporto · Tareas: T4.1 · Patrón: Decorator · BD: no aplica (código)

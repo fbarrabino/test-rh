@@ -174,7 +174,7 @@ public static class PlantillasPredeterminadasPsicometria
                     ],
                     Claves: [new ClaveEntradaDto("AUTON", 1m, false)]),
             ],
-            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m)]);
+            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m), new UmbralValidezDto(TiposUmbralValidez.ConsistenciaDifMax, 0.50m)]);
 
         return new PlantillaPredeterminadaDto(
             Codigo: def.Codigo,
@@ -283,7 +283,7 @@ public static class PlantillasPredeterminadasPsicometria
                     ],
                     Claves: [new ClaveEntradaDto("DELEG", 1m, false)]),
             ],
-            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m)]);
+            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m), new UmbralValidezDto(TiposUmbralValidez.ConsistenciaDifMax, 0.50m)]);
 
         return new PlantillaPredeterminadaDto(
             Codigo: def.Codigo,
@@ -366,7 +366,7 @@ public static class PlantillasPredeterminadasPsicometria
                     ],
                     Claves: [new ClaveEntradaDto("TEMPL", 1m, false)]),
             ],
-            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m)]);
+            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m), new UmbralValidezDto(TiposUmbralValidez.ConsistenciaDifMax, 0.50m)]);
 
         return new PlantillaPredeterminadaDto(
             Codigo: def.Codigo,
@@ -449,7 +449,7 @@ public static class PlantillasPredeterminadasPsicometria
                     ],
                     Claves: [new ClaveEntradaDto("PLANIF", 1m, false)]),
             ],
-            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m)]);
+            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m), new UmbralValidezDto(TiposUmbralValidez.ConsistenciaDifMax, 0.50m)]);
 
         return new PlantillaPredeterminadaDto(
             Codigo: def.Codigo,
