@@ -140,7 +140,7 @@ Dueño: Equipo · Tareas: T2.1, T3.7, T5.2
 - [x] Separación identidad/psicometría en el diseño de BD (ADR 0001)
 - [x] Contraseñas con hash y sal (Identity)
 - [ ] Separación verificada en código y tests
-- [ ] Autorización validada en servidor en cada solicitud
+- [x] Autorización validada en servidor en cada solicitud
 
 ### RNF-02 — Marco legal (Leyes 25.326 y 23.592)
 Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
