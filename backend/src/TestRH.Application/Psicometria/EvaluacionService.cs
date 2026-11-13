@@ -81,12 +81,23 @@ public sealed class EvaluacionService(
             return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La batería contiene instrumentos inactivos o inexistentes.");
 
         var ahora = reloj.GetUtcNow().UtcDateTime;
-        var postulacion = await repo.ObtenerOCrearPostulacionAsync(
-            bateria.PuestoId,
-            candidato.Id,
-            reclutadorUsuarioId,
-            ahora,
-            ct);
+        Postulacion postulacion;
+        if (req.PostulacionId is { } pid && pid != Guid.Empty)
+        {
+            var existente = await repo.ObtenerPostulacionAsync(pid, ct);
+            if (existente is null || existente.CandidatoId != candidato.Id)
+                return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La postulación seleccionada no existe o no pertenece al candidato.");
+            postulacion = existente;
+        }
+        else
+        {
+            postulacion = await repo.ObtenerOCrearPostulacionAsync(
+                bateria.PuestoId,
+                candidato.Id,
+                reclutadorUsuarioId,
+                ahora,
+                ct);
+        }
 
         var snapshotVersiones = bateria.Instrumentos
             .Select(bi => (bi.InstrumentoId, bi.Orden))

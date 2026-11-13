@@ -118,12 +118,20 @@ public sealed class IntegracionGestionEvaluacionTests(TestRHFactory factory) : I
             Assert.Equal("ORDEN", perfilLeido[0].DimensionCodigo);
         }
 
-        // 5. Reclutador A asigna evaluacion al candidato A (postulacion ya inicia en EnEvaluacion)
+        // 5. Reclutador A crea bateria para puesto A y asigna evaluacion vinculada a postA
+        var batResp = await recA.PostAsJsonAsync("/api/baterias", new CrearBateriaRequest(
+            $"Bateria {codigoInst}",
+            puestoA.Id,
+            [new BateriaInstrumentoEntradaDto(inst.Id, 1)]));
+        Assert.Equal(HttpStatusCode.Created, batResp.StatusCode);
+        var bateriaA = (await batResp.Content.ReadFromJsonAsync<BateriaDto>())!;
+
         Assert.Equal(Postulacion.EnEvaluacion, postA.Estado);
         var evResp = await recA.PostAsJsonAsync("/api/evaluaciones", new AsignarEvaluacionRequest(
-            candA.Id, InstrumentoId: inst.Id));
+            candA.Id, BateriaId: bateriaA.Id, PostulacionId: postA.Id));
         Assert.Equal(HttpStatusCode.Created, evResp.StatusCode);
         var evAsignada = (await evResp.Content.ReadFromJsonAsync<EvaluacionResumenReclutadorDto>())!;
+        Assert.Equal(postA.Id, evAsignada.PostulacionId);
 
         // 6. Candidato A inicia sesion, registra consentimiento informado (C-4), rinde y envia la evaluacion
         using var clienteCandA = await LoginComoAsync(emailCandA, passCandA);
@@ -147,14 +155,14 @@ public sealed class IntegracionGestionEvaluacionTests(TestRHFactory factory) : I
         Assert.Equal(HttpStatusCode.OK, enviarResp.StatusCode);
 
         var estPostResp = await recA.PatchAsJsonAsync($"/api/postulaciones/{postA.Id}/estado",
-            new CambiarEstadoPostulacionRequest(Postulacion.Evaluada));
+            new CambiarEstadoPostulacionRequest(Postulacion.EnEntrevista));
         Assert.Equal(HttpStatusCode.OK, estPostResp.StatusCode);
 
         // 7. Tablero del reclutador A refleja etapa + evaluacion corregida (C-10)
         var tableroA = await recA.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>($"/api/tablero?puestoId={puestoA.Id}");
         var filaTablero = Assert.Single(tableroA!.Items);
         Assert.Equal(postA.Id, filaTablero.PostulacionId);
-        Assert.Equal(Postulacion.Evaluada, filaTablero.Etapa);
+        Assert.Equal(Postulacion.EnEntrevista, filaTablero.Etapa);
         Assert.Equal(1, filaTablero.EvaluacionesTotal);
         Assert.Equal(1, filaTablero.EvaluacionesCorregidas);
 
