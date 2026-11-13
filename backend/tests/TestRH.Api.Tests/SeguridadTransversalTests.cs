@@ -146,10 +146,11 @@ public class SeguridadTransversalTests(TestRHFactory factory) : IClassFixture<Te
     public async Task Jwt_expirado_firma_alterada_y_claims_manipulados_dan_401()
     {
         var url = "/api/puestos";
-        var clave = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(factory.Services.GetRequiredService<IConfiguration>()["Jwt:Key"]!));
+        var cfg = factory.Services.GetRequiredService<IConfiguration>();
+        var clave = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(cfg["Jwt:Key"]!));
         string Emitir(SecurityKey k, DateTime expira, string rol)
         {
-            var t = new JwtSecurityToken("TestRH.Api", "TestRH.Web",
+            var t = new JwtSecurityToken(cfg["Jwt:Issuer"], cfg["Jwt:Audience"],
                 [new Claim("sub", Guid.NewGuid().ToString()), new Claim("role", rol)],
                 expires: expira, signingCredentials: new SigningCredentials(k, SecurityAlgorithms.HmacSha256));
             return new JwtSecurityTokenHandler().WriteToken(t);
