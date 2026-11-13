@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TestRH.Application.Gestion;
 using TestRH.Application.IA;
+using TestRH.Domain.Especificaciones;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.Psicometria;
 
@@ -506,6 +507,53 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
     {
         db.Consentimientos.Add(consentimiento);
         return Task.CompletedTask;
+    }
+
+    // ---------- Tablero del Reclutador (GES-07) ----------
+
+    public async Task<PaginadoDto<FilaTableroConsulta>> ConsultarTableroAsync(
+        ISpecification<FilaTableroConsulta>? especificacion,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        var query = from post in db.Postulaciones.AsNoTracking()
+                    join puesto in db.Puestos.AsNoTracking() on post.PuestoId equals puesto.Id into puestoJoin
+                    from puesto in puestoJoin.DefaultIfEmpty()
+                    join emp in db.Empresas.AsNoTracking() on puesto.EmpresaId equals emp.Id into empJoin
+                    from emp in empJoin.DefaultIfEmpty()
+                    join cand in db.Candidatos.AsNoTracking() on post.CandidatoId equals cand.Id
+                    join u in db.Users.AsNoTracking() on cand.UsuarioId equals u.Id
+                    select new FilaTableroConsulta
+                    {
+                        PostulacionId = post.Id,
+                        PuestoId = post.PuestoId,
+                        PuestoTitulo = puesto != null ? puesto.Titulo : "Puesto general",
+                        EmpresaId = puesto != null ? puesto.EmpresaId : Guid.Empty,
+                        EmpresaRazonSocial = emp != null ? emp.RazonSocial : "",
+                        CandidatoId = post.CandidatoId,
+                        CandidatoNombre = cand.Nombre ?? "Anonimizado",
+                        CandidatoApellido = cand.Apellido ?? "",
+                        CandidatoEmail = u.Email ?? "",
+                        CandidatoDocumento = cand.NumeroDocumento ?? "",
+                        ReclutadorId = post.ReclutadorId,
+                        EstadoPostulacion = post.Estado,
+                        FechaAlta = post.FechaAlta,
+                    };
+
+        if (especificacion is not null)
+        {
+            query = query.Where(especificacion.Criterio);
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(f => f.FechaAlta)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return new PaginadoDto<FilaTableroConsulta>(items, total, page, pageSize);
     }
 
     public Task GuardarCambiosAsync(CancellationToken ct = default) =>

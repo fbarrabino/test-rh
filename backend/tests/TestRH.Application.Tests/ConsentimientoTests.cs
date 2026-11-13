@@ -139,6 +139,7 @@ public sealed class ConsentimientoTests
         public Task AgregarCandidatoAsync(Candidato candidato, CancellationToken ct = default) => throw new NotImplementedException();
         public Task DescartarCandidatoEnMemoriaAsync(Candidato candidato, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AsegurarVinculoCandidatoEmpresaAsync(Guid candidatoId, Guid reclutadorId, Guid? puestoId, DateTime fechaUtc, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginadoDto<TestRH.Domain.Especificaciones.FilaTableroConsulta>> ConsultarTableroAsync(TestRH.Domain.Especificaciones.ISpecification<TestRH.Domain.Especificaciones.FilaTableroConsulta>? especificacion, int page, int pageSize, CancellationToken ct = default) => throw new NotImplementedException();
         public Task GuardarCambiosAsync(CancellationToken ct = default) => Task.CompletedTask;
     }
 }

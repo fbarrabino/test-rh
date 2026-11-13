@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<ConsentimientoOptions>(sp => sp.GetRequiredService<IOptions<ConsentimientoOptions>>().Value);
         services.AddScoped<ConsentimientoService>();
         services.AddScoped<IConsentimientoVerificador>(sp => sp.GetRequiredService<ConsentimientoService>());
+        services.AddScoped<TableroService>();
 
         // Cadena de detectores de validez (Chain of Responsibility, RF-07): el orden de registro es el orden de la cadena.
         // Transitorios porque cada eslabón guarda su siguiente. Un detector nuevo es una clase y una línea más.

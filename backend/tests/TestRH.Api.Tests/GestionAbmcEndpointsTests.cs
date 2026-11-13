@@ -423,4 +423,70 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
             Assert.True(await db.BitacorasAuditoria.AnyAsync(b => b.Entidad == "ConsentimientoInformado"));
         }
     }
+
+    [Fact]
+    public async Task Tablero_reclutador_aislamiento_entre_empresas_filtros_combinados_y_rendimiento_menor_a_2s()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+
+        var empA = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa Tablero A S.A.", CuitUnico()))).Content.ReadFromJsonAsync<EmpresaDto>();
+        var empB = await (await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest(
+            "Empresa Tablero B S.A.", CuitUnico()))).Content.ReadFromJsonAsync<EmpresaDto>();
+
+        var recA = await (await admin.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            empA!.Id, "Clara", "Mora", $"clara-{Guid.NewGuid():N}@empa.com", "ClaveSegura123"))).Content.ReadFromJsonAsync<ReclutadorDto>();
+        var recB = await (await admin.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            empB!.Id, "Bruno", "Lagos", $"bruno-{Guid.NewGuid():N}@empb.com", "ClaveSegura123"))).Content.ReadFromJsonAsync<ReclutadorDto>();
+
+        using var clienteRecA = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Reclutador, empresaId: empA.Id, reclutadorId: recA!.Id);
+        using var clienteRecB = EscenarioEvaluaciones.ClienteConRol(
+            factory, Roles.Reclutador, empresaId: empB.Id, reclutadorId: recB!.Id);
+
+        var puestoA1 = await (await clienteRecA.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(
+            null, "Ingeniero de Datos", "Pipelines y ETL"))).Content.ReadFromJsonAsync<PuestoDto>();
+        var puestoA2 = await (await clienteRecA.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(
+            null, "Analista Funcional", "Relevamiento"))).Content.ReadFromJsonAsync<PuestoDto>();
+        var puestoB1 = await (await clienteRecB.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(
+            null, "Puesto Ajeno B", "Confidencial B"))).Content.ReadFromJsonAsync<PuestoDto>();
+
+        // Sembrar conjunto representativo de candidatos y postulaciones en Empresa A y Empresa B
+        for (var i = 1; i <= 15; i++)
+        {
+            var dniA = Random.Shared.Next(20_000_000, 49_999_999).ToString();
+            var puestoDestino = i % 2 == 0 ? puestoA1!.Id : puestoA2!.Id;
+            await clienteRecA.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest(
+                $"CandidatoA{i}", $"ApellidoA{i}", $"canda-{i}-{Guid.NewGuid():N}@test.com",
+                "Clave1234", "DNI", dniA, null, puestoDestino));
+        }
+
+        var dniB = Random.Shared.Next(20_000_000, 49_999_999).ToString();
+        await clienteRecB.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest(
+            "CandidatoB", "ApellidoB", $"candb-{Guid.NewGuid():N}@test.com",
+            "Clave1234", "DNI", dniB, null, puestoB1!.Id));
+
+        // 1. Consulta paginada con medición de rendimiento (< 2 s, RNF-04)
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var paginaA = await clienteRecA.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>("/api/tablero?page=1&pageSize=10");
+        sw.Stop();
+
+        Assert.NotNull(paginaA);
+        Assert.Equal(15, paginaA!.Total);
+        Assert.Equal(10, paginaA.Items.Count);
+        Assert.All(paginaA.Items, f => Assert.Equal(empA.Id, f.EmpresaId));
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2), $"El tablero tardó {sw.Elapsed.TotalMilliseconds:F0} ms (máximo 2000 ms).");
+
+        // 2. Filtro combinado por puesto y texto de candidato
+        var filtrado = await clienteRecA.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>(
+            $"/api/tablero?puestoId={puestoA1!.Id}&candidato=CandidatoA2");
+        Assert.Single(filtrado!.Items);
+        Assert.Equal("CandidatoA2", filtrado.Items[0].CandidatoNombre);
+
+        // 3. Aislamiento estricto: Reclutador A pasa el puestoId de Empresa B y recibe 0 filas
+        var intentoCruzarEmpresa = await clienteRecA.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>(
+            $"/api/tablero?puestoId={puestoB1.Id}");
+        Assert.Empty(intentoCruzarEmpresa!.Items);
+        Assert.Equal(0, intentoCruzarEmpresa.Total);
+    }
 }

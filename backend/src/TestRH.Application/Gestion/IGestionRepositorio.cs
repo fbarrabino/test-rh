@@ -1,4 +1,5 @@
 using TestRH.Application.IA;
+using TestRH.Domain.Especificaciones;
 using TestRH.Domain.Gestion;
 
 namespace TestRH.Application.Gestion;
@@ -60,6 +61,13 @@ public interface IGestionRepositorio
     // Consentimiento Informado (GES-05)
     Task<ConsentimientoInformado?> ObtenerConsentimientoVigenteAsync(Guid candidatoId, string versionTexto, CancellationToken ct = default);
     Task AgregarConsentimientoAsync(ConsentimientoInformado consentimiento, CancellationToken ct = default);
+
+    // Tablero del Reclutador (GES-07)
+    Task<PaginadoDto<FilaTableroConsulta>> ConsultarTableroAsync(
+        ISpecification<FilaTableroConsulta>? especificacion,
+        int page,
+        int pageSize,
+        CancellationToken ct = default);
 
     Task GuardarCambiosAsync(CancellationToken ct = default);
 }
