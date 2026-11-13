@@ -52,6 +52,21 @@ public sealed class EvaluacionesController(EvaluacionService servicio) : Control
         return dto is null ? NotFound() : Ok(dto);
     }
 
+    /// <summary>Contraste del perfil calculado contra el requerido del puesto (RF-06). Se calcula, no se guarda.</summary>
+    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
+    [HttpGet("evaluaciones/{id:guid}/perfil")]
+    [ProducesResponseType<PerfilEvaluacionDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ObtenerPerfil(Guid id, CancellationToken ct)
+    {
+        if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
+
+        var (perfil, noCorregida) = await servicio.ObtenerPerfilAsync(usuarioId, User.IsInRole(Roles.Administrador), id, ct);
+        if (noCorregida) return Conflict();
+        return perfil is null ? NotFound() : Ok(perfil);
+    }
+
     // ---------- Rendición por Candidato ----------
 
     [Authorize(Roles = Roles.Candidato)]

@@ -42,7 +42,6 @@ public static class RegistroClienteIA
                     $"IA:Proveedor '{opciones.Proveedor}' no existe. Valores: {OpcionesIA.ProveedorGemini}, {OpcionesIA.ProveedorFake}.");
         }
 
-        services.TryAddScoped<IPerfilCalculadoLectura, PerfilCalculadoProvisorio>();
         services.TryAddScoped<IPostulacionLectura, PostulacionLecturaProvisoria>();
         services.TryAddScoped<ICandidatoDelUsuarioLectura, CandidatoDelUsuarioProvisorio>();
         services.TryAddScoped<IAuditoriaRegistro, AuditoriaProvisoria>();

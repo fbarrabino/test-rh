@@ -58,7 +58,7 @@ Dueño: Barrabino · Tareas: T3.6 · Patrón: — · BD: PuestoDimension, Puntaj
 > Coincidencias, brechas y aspectos a profundizar en entrevista, en forma gráfica.
 
 - [x] Diseño BD
-- [ ] Implementación
+- [x] Implementación
 - [ ] Tests
 
 ### RF-07 — Escalas de validez y detección de sesgo
