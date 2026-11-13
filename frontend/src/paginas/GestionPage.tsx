@@ -23,6 +23,7 @@ import {
 import { Abm, type CampoAbm } from '../componentes/Abm'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
 import { useSesion } from '../sesion/Sesion'
+import { errorCuit, errorDocumento, errorEmail, errorPasswordNueva } from './validacion'
 
 type Seccion = 'empresas' | 'reclutadores' | 'puestos' | 'candidatos'
 
@@ -36,21 +37,36 @@ const SECCIONES: { id: Seccion; titulo: string; roles: string[] }[] = [
 
 const formatoFecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' })
 
+// Ayudas inmediatas en el cliente; la validación que vale es la del servidor (ProblemDetails junto al campo).
+const obligatorio = (mensaje: string) => (v: string) => (v.trim() ? undefined : mensaje)
+const correo = (v: string) => (v.trim() ? errorEmail(v) : 'Ingresá el correo.')
+const documento = (_: string, v: Record<string, string>) => errorDocumento(v.tipoDocumento ?? '', v.numeroDocumento ?? '')
+
 /** Empresas activas para el selector del Administrador. El rol Empresa no elige: la toma el servidor de C-1. */
 function useOpcionesEmpresa(token: string, habilitado: boolean) {
   const [opciones, setOpciones] = useState<{ valor: string; texto: string }[]>([])
   useEffect(() => {
     if (!habilitado) return
     // ponytail: una sola página de 100; paginar el selector si alguna vez hay más empresas.
-    listarEmpresas(token, 1, 100)
+    listarEmpresas(token, 1, '', 100)
       .then((d) => setOpciones(d.items.filter((e) => e.activa).map((e) => ({ valor: e.id, texto: e.razonSocial }))))
       .catch(() => setOpciones([]))
   }, [token, habilitado])
   return opciones
 }
 
+/** Selector de empresa del alta (solo Administrador): obligatorio, porque sin empresas activas no hay opciones. */
+const campoEmpresa = (opciones: { valor: string; texto: string }[]): CampoAbm => ({
+  nombre: 'empresaId',
+  etiqueta: 'Empresa',
+  tipo: 'select',
+  opciones,
+  soloAlta: true,
+  validar: obligatorio('Elegí la empresa.'),
+})
+
 function SeccionEmpresas({ token }: { token: string }) {
-  const listar = useCallback((p: number) => listarEmpresas(token, p), [token])
+  const listar = useCallback((p: number, q: string) => listarEmpresas(token, p, q), [token])
   const datos = (v: Record<string, string>) => ({ razonSocial: v.razonSocial, cuit: v.cuit })
   return (
     <Abm<EmpresaDto>
@@ -63,9 +79,10 @@ function SeccionEmpresas({ token }: { token: string }) {
         { titulo: 'Alta', valor: (e) => formatoFecha.format(new Date(e.fechaAlta)) },
       ]}
       campos={[
-        { nombre: 'razonSocial', etiqueta: 'Razón social' },
-        { nombre: 'cuit', etiqueta: 'CUIT (00-00000000-0)' },
+        { nombre: 'razonSocial', etiqueta: 'Razón social', validar: obligatorio('Ingresá la razón social.') },
+        { nombre: 'cuit', etiqueta: 'CUIT (00-00000000-0)', validar: errorCuit },
       ]}
+      describir={(e) => e.razonSocial}
       crear={(v) => crearEmpresa(token, datos(v))}
       editar={(e, v) => editarEmpresa(token, e.id, datos(v))}
       aFormulario={(e) => ({ razonSocial: e.razonSocial, cuit: e.cuit })}
@@ -76,14 +93,14 @@ function SeccionEmpresas({ token }: { token: string }) {
 }
 
 function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boolean }) {
-  const listar = useCallback((p: number) => listarReclutadores(token, p), [token])
+  const listar = useCallback((p: number, q: string) => listarReclutadores(token, p, q), [token])
   const empresas = useOpcionesEmpresa(token, esAdmin)
   const campos: CampoAbm[] = [
-    ...(esAdmin ? [{ nombre: 'empresaId', etiqueta: 'Empresa', tipo: 'select' as const, opciones: empresas, soloAlta: true }] : []),
-    { nombre: 'nombre', etiqueta: 'Nombre' },
-    { nombre: 'apellido', etiqueta: 'Apellido' },
-    { nombre: 'email', etiqueta: 'Correo', tipo: 'email', soloAlta: true },
-    { nombre: 'password', etiqueta: 'Contraseña inicial', tipo: 'password', soloAlta: true },
+    ...(esAdmin ? [campoEmpresa(empresas)] : []),
+    { nombre: 'nombre', etiqueta: 'Nombre', validar: obligatorio('Ingresá el nombre.') },
+    { nombre: 'apellido', etiqueta: 'Apellido', validar: obligatorio('Ingresá el apellido.') },
+    { nombre: 'email', etiqueta: 'Correo', tipo: 'email', soloAlta: true, validar: correo },
+    { nombre: 'password', etiqueta: 'Contraseña inicial', tipo: 'password', soloAlta: true, validar: errorPasswordNueva },
   ]
   return (
     <Abm<ReclutadorDto>
@@ -109,12 +126,13 @@ function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boole
       aFormulario={(r) => ({ nombre: r.nombre, apellido: r.apellido })}
       activo={(r) => r.activo}
       cambiarEstado={(r, activo) => cambiarEstadoReclutador(token, r.id, activo)}
+      describir={(r) => `${r.nombre} ${r.apellido}`}
     />
   )
 }
 
 function SeccionPuestos({ token, esAdmin }: { token: string; esAdmin: boolean }) {
-  const listar = useCallback((p: number) => listarPuestos(token, p), [token])
+  const listar = useCallback((p: number, q: string) => listarPuestos(token, p, q), [token])
   const empresas = useOpcionesEmpresa(token, esAdmin)
   return (
     <Abm<PuestoDto>
@@ -130,10 +148,11 @@ function SeccionPuestos({ token, esAdmin }: { token: string; esAdmin: boolean })
         },
       ]}
       campos={[
-        ...(esAdmin ? [{ nombre: 'empresaId', etiqueta: 'Empresa', tipo: 'select' as const, opciones: empresas, soloAlta: true }] : []),
-        { nombre: 'titulo', etiqueta: 'Título' },
-        { nombre: 'descripcion', etiqueta: 'Descripción', tipo: 'textarea' },
+        ...(esAdmin ? [campoEmpresa(empresas)] : []),
+        { nombre: 'titulo', etiqueta: 'Título', validar: obligatorio('Ingresá el título.') },
+        { nombre: 'descripcion', etiqueta: 'Descripción', tipo: 'textarea', validar: obligatorio('Ingresá la descripción.') },
       ]}
+      describir={(p) => p.titulo}
       crear={(v) =>
         crearPuesto(token, { empresaId: esAdmin ? v.empresaId : undefined, titulo: v.titulo, descripcion: v.descripcion })
       }
@@ -151,7 +170,7 @@ function SeccionPuestos({ token, esAdmin }: { token: string; esAdmin: boolean })
 }
 
 function SeccionCandidatos({ token, puedeEditar }: { token: string; puedeEditar: boolean }) {
-  const listar = useCallback((p: number) => listarCandidatos(token, p), [token])
+  const listar = useCallback((p: number, q: string) => listarCandidatos(token, p, q), [token])
   const texto = (v: string | null) => v ?? ''
   return (
     <Abm<CandidatoDto>
@@ -167,10 +186,10 @@ function SeccionCandidatos({ token, puedeEditar }: { token: string; puedeEditar:
         { titulo: 'Teléfono', valor: (c) => c.telefono ?? '—' },
       ]}
       campos={[
-        { nombre: 'nombre', etiqueta: 'Nombre' },
-        { nombre: 'apellido', etiqueta: 'Apellido' },
+        { nombre: 'nombre', etiqueta: 'Nombre', validar: obligatorio('Ingresá el nombre.') },
+        { nombre: 'apellido', etiqueta: 'Apellido', validar: obligatorio('Ingresá el apellido.') },
         { nombre: 'tipoDocumento', etiqueta: 'Tipo de documento' },
-        { nombre: 'numeroDocumento', etiqueta: 'Número de documento' },
+        { nombre: 'numeroDocumento', etiqueta: 'Número de documento', validar: documento },
         { nombre: 'telefono', etiqueta: 'Teléfono' },
       ]}
       editar={

@@ -6,7 +6,7 @@ Sigue C-9: recursos en plural, JWT Bearer, errores con ProblemDetails (validaci�
 
 ## Listados paginados (C-9)
 
-`GET /{recurso}?page=1&pageSize=10` → `{ items: T[], total: number, page: number, pageSize: number }`. Empresa y Reclutador reciben solo lo de su empresa.
+`GET /{recurso}?page=1&pageSize=10&q=texto` → `{ items: T[], total: number, page: number, pageSize: number }`. Empresa y Reclutador reciben solo lo de su empresa. `q` es opcional: filtra por los campos de texto del recurso sin distinguir mayúsculas, y `total` cuenta solo lo filtrado.
 
 ## Bajas
 
@@ -37,7 +37,7 @@ Bajas lógicas con `PATCH /{recurso}/{id}/estado`, igual que `PATCH /instrumento
 
 **Alta de reclutador:** crea la cuenta (rol Reclutador) con una contraseña inicial que define quien da el alta. Es la alternativa al registro público con rol Reclutador que hoy acepta `POST /auth/registro` (hallazgo de seguridad a resolver en GES-01).
 
-**Perfil del puesto (RF-02, RF-06):** `instrumentoCodigo` y `dimensionCodigo` se validan contra C-8 (`ICatalogoInstrumentos`); `valorMin <= valorMax`. La escala es la misma que use el contraste de EVA-06 (propuesta: percentil 0 a 100, ver `contratos-evaluacion.md`).
+**Perfil del puesto (RF-02, RF-06):** `instrumentoCodigo` y `dimensionCodigo` se validan contra C-8 (`ICatalogoInstrumentos`); `valorMin <= valorMax`. El editor toma las opciones de `GET /instrumentos/catalogo` (C-8) y valida en el cliente rango 0 a 100, mínimo no mayor que máximo y dimensión no repetida (PK compuesta); los errores del servidor con clave `perfil[i]` se muestran en la fila `i`. La escala es la misma que use el contraste de EVA-06 (propuesta: percentil 0 a 100, ver `contratos-evaluacion.md`).
 
 ```ts
 type Paginado<T> = { items: T[]; total: number; page: number; pageSize: number }
@@ -59,5 +59,7 @@ type CandidatoDto = {
 1. **`GET /candidatos` ya existe** (asignación de evaluaciones, Facundo) y devuelve un arreglo sin paginar de `CandidatoAsignableDto`. La propuesta pagina el recurso según C-9; hay que acordar si la asignación pasa a `GET /candidatos/asignables` o si consume la versión paginada. Mientras tanto, la ruta falsa responde paginado solo cuando el pedido trae `page`.
 2. `ReclutadorDto.email` y `CandidatoDto.email` salen del `Usuario` asociado.
 3. `PuestoDto.dimensionesPerfil` (cantidad de filas de `PuestoDimension`) es un campo calculado para la grilla.
+4. `GET /instrumentos/catalogo` hoy solo admite Reclutador y Administrador; el rol Empresa, que edita el perfil del puesto, recibiría 403. Hay que sumarlo a ese endpoint o exponer el catálogo desde Gestión.
+5. Las claves de `errors` en ProblemDetails deben coincidir con el nombre del campo del cuerpo (se comparan sin distinguir mayúsculas) para que el frontend las muestre junto al control; las que no coinciden van al aviso general.
 
-Datos FICTICIOS y rutas falsas: `frontend/src/api/mocks/gestionFicticia.ts`, activas con `VITE_API_MOCKS=true`. Se quitan en la integración (INT-03).
+Datos FICTICIOS y rutas falsas: `frontend/src/api/mocks/gestionFicticia.ts` (incluye un catálogo C-8 ficticio), activas con `VITE_API_MOCKS=true`. Se quitan en la integración (INT-03).

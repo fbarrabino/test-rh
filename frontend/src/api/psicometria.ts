@@ -262,14 +262,17 @@ export async function pedirAuth<T>(token: string, url: string, init?: RequestIni
   if (respuesta.ok) return (await respuesta.json()) as T
 
   let mensajes: string[] = [ERROR_INESPERADO]
+  let errores: Record<string, string[]> = {}
   try {
     const cuerpo = await respuesta.json()
-    if (cuerpo?.errors) mensajes = Object.values(cuerpo.errors as Record<string, string[]>).flat()
-    else if (cuerpo?.detail) mensajes = [cuerpo.detail as string]
+    if (cuerpo?.errors) {
+      errores = cuerpo.errors as Record<string, string[]>
+      mensajes = Object.values(errores).flat()
+    } else if (cuerpo?.detail) mensajes = [cuerpo.detail as string]
   } catch {
     // cuerpo sin JSON
   }
-  throw new ApiError(respuesta.status, mensajes)
+  throw new ApiError(respuesta.status, mensajes, errores)
 }
 
 // Instrumentos y baterías
