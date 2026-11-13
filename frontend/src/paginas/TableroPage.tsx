@@ -248,6 +248,12 @@ export function TableroPage() {
                       <td>
                         <div className="abm-acciones">
                           <Link
+                            to="/evaluaciones"
+                            className="boton-secundario boton-chico"
+                          >
+                            Evaluaciones
+                          </Link>
+                          <Link
                             to={`/reuniones?postulacionId=${f.postulacionId}`}
                             className="boton-secundario boton-chico"
                           >
