@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TEST RH — Infografía de Arquitectura, Flujo y Evidencias</title>
+  <style>
+    :root {
+      --teal-deep: #0f3840;
+      --teal-mid: #18515c;
+      --teal-bright: #0d9488;
+      --indigo: #4f46e5;
+      --amber: #e2a93b;
+      --emerald: #059669;
+      --bg-canvas: #f4f7f8;
+      --surface: #ffffff;
+      --ink: #102a30;
+      --muted: #4b6369;
+      --border: #d5e0e2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--ink);
+      line-height: 1.42;
+      padding: 20px;
+    }
+
+    .poster {
+      max-width: 1480px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(15, 56, 64, 0.12);
+    }
+
+    .hero {
+      background: linear-gradient(125deg, var(--teal-deep) 0%, var(--teal-mid) 62%, #1d4d58 100%);
+      color: #ffffff;
+      padding: 24px 32px;
+      display: grid;
+      grid-template-columns: 1.7fr 1fr;
+      gap: 24px;
+      align-items: center;
+      border-bottom: 5px solid var(--amber);
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .badge.amber {
+      background: var(--amber);
+      color: #152528;
+      border-color: var(--amber);
+    }
+
+    .hero h1 {
+      font-size: 30px;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .hero p.subtitle {
+      font-size: 14px;
+      color: #d6eaed;
+      max-width: 72ch;
+    }
+
+    .principle-box {
+      background: rgba(255, 255, 255, 0.1);
+      border-left: 5px solid var(--amber);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .principle-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #f9d98c;
+      margin-bottom: 4px;
+    }
+
+    .principle-text {
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 32px;
+      background: #eef4f5;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .print-btn {
+      background: var(--teal-deep);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .print-btn:hover {
+      background: var(--teal-mid);
+    }
+
+    .grid-body {
+      padding: 22px 28px 26px;
+      display: grid;
+      grid-template-columns: 1.05fr 1.25fr 1fr;
+      gap: 18px;
+    }
+
+    .section-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--teal-deep);
+      padding-bottom: 7px;
+      border-bottom: 2px solid #e6eff0;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .problem-item {
+      border-left: 4px solid var(--indigo);
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .problem-item strong {
+      display: block;
+      font-size: 12.5px;
+      color: var(--teal-deep);
+    }
+
+    .problem-item span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .module-box {
+      border-radius: 10px;
+      padding: 10px 11px;
+      border: 1px solid var(--border);
+      background: #fafcfd;
+      border-top: 4px solid var(--teal-bright);
+    }
+
+    .module-box.m2 {
+      border-top-color: var(--indigo);
+    }
+
+    .module-box.m3 {
+      border-top-color: var(--emerald);
+    }
+
+    .module-box h3 {
+      font-size: 12.5px;
+      color: var(--teal-deep);
+      margin-bottom: 4px;
+    }
+
+    .schema-pill {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #e6f4f3;
+      color: var(--teal-deep);
+      margin-bottom: 5px;
+    }
+
+    .module-box.m2 .schema-pill {
+      background: #ebeafe;
+      color: #3730a3;
+    }
+
+    .module-box.m3 .schema-pill {
+      background: #e6f7ef;
+      color: #065f46;
+    }
+
+    .module-box p {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .flow-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .flow-step {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 10px;
+      align-items: start;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: #f7fafb;
+      border: 1px solid #e3ecef;
+    }
+
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--teal-deep);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    .flow-step.ia .step-num {
+      background: var(--indigo);
+    }
+
+    .flow-step.ok .step-num {
+      background: var(--emerald);
+    }
+
+    .flow-step strong {
+      font-size: 12.5px;
+      color: var(--teal-deep);
+      display: block;
+    }
+
+    .flow-step span {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    .kpi {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--emerald);
+      border-radius: 9px;
+      padding: 9px 10px;
+      background: #f9fcfb;
+    }
+
+    .kpi.indigo {
+      border-left-color: var(--indigo);
+      background: #f8f8fe;
+    }
+
+    .kpi.amber {
+      border-left-color: var(--amber);
+      background: #fefcf6;
+    }
+
+    .kpi.teal {
+      border-left-color: var(--teal-bright);
+      background: #f5fbfa;
+    }
+
+    .kpi-val {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--teal-deep);
+      line-height: 1.1;
+    }
+
+    .kpi-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .stack-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: #eef5f6;
+      color: var(--teal-deep);
+      border: 1px solid #d7e5e7;
+    }
+
+    .patterns-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: #f7fafb;
+      border: 1px dashed #c8d9dc;
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+
+    .footer-band {
+      background: var(--teal-deep);
+      color: #d6eaed;
+      padding: 11px 28px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11.5px;
+    }
+
+    @media (max-width: 1120px) {
+      .hero, .grid-body, .modules-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      @page {
+        size: A3 landscape;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .poster {
+        box-shadow: none;
+        border: 1px solid #cfdadd;
+      }
+      .toolbar {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <header class="hero">
+      <div>
+        <div class="badge-row">
+          <span class="badge amber">Trabajo Final Integrador · TUP</span>
+          <span class="badge">Arquitectura en 4 Capas</span>
+          <span class="badge">PostgreSQL · 4 Esquemas</span>
+          <span class="badge">14 Patrones de Diseño</span>
+        </div>
+        <h1>TEST RH — Evaluación Psicométrica Laboral Asistida</h1>
+        <p class="subtitle">
+          Plataforma multi-empresa para administrar puestos, baterías psicométricas, consentimientos informados,
+          corrección determinística con detección de validez e informes explicativos redactados sin exposición de datos personales.
+        </p>
+      </div>
+      <div class="principle-box">
+        <div class="principle-label">Principio Rector Ético y Funcional</div>
+        <div class="principle-text">
+          «El sistema evidencia y explica; decide el reclutador. Ninguna salida emite un veredicto apto / no apto.»
+        </div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <span>Vista optimizada para formato 16:9 e impresión en hoja A3 apaisada (`DOC-11`).</span>
+      <button class="print-btn" type="button" onclick="window.print()">Imprimir / Exportar PDF (A3)</button>
+    </div>
+
+    <div class="grid-body">
+      <!-- COLUMNA 1: 5 PROBLEMAS + STACK -->
+      <section class="section-card">
+        <h2 class="section-title"><span class="dot" style="background: var(--indigo);"></span>5 Problemas que resuelve</h2>
+
+        <div class="problem-item">
+          <strong>1. Corrección manual lenta y propensa a error</strong>
+          <span>Motor determinístico por clave (Suma Simple, Ponderada y Promedio por Dimensión) con cálculo reproducible de baremos.</span>
+        </div>
+        <div class="problem-item">
+          <strong>2. Falta de criterios homogéneos por puesto</strong>
+          <span>Perfil dimensional esperado en percentiles (1–99) contrastado en tablero comparativo sin decisiones automáticas.</span>
+        </div>
+        <div class="problem-item">
+          <strong>3. Exposición de identidad hacia IA externa</strong>
+          <span>Separación física en esquemas y paso obligatorio por el Decorator <code>ClienteIAAnonimizador</code> antes de salir al proveedor.</span>
+        </div>
+        <div class="problem-item">
+          <strong>4. Protocolos respondidos sin revisión de validez</strong>
+          <span>Chain of Responsibility con 4 detectores (deseabilidad social, consistencia interna, latencia y patrón mecánico).</span>
+        </div>
+        <div class="problem-item">
+          <strong>5. Trazabilidad y derechos de privacidad débiles</strong>
+          <span>Consentimiento informado versionado, bitácora de auditoría anti-PII y supresión transaccional por anonimización irreversible.</span>
+        </div>
+
+        <h2 class="section-title" style="margin-top: 4px;"><span class="dot" style="background: var(--teal-bright);"></span>Stack tecnológico</h2>
+        <div class="stack-tags">
+          <span class="tag">.NET 10 / ASP.NET Core</span>
+          <span class="tag">EF Core + Npgsql</span>
+          <span class="tag">PostgreSQL 17</span>
+          <span class="tag">ASP.NET Identity + JWT</span>
+          <span class="tag">React 19 + TypeScript</span>
+          <span class="tag">Vite + React Router</span>
+          <span class="tag">xUnit + Vitest</span>
+          <span class="tag">GitHub Actions CI</span>
+        </div>
+      </section>
+
+      <!-- COLUMNA 2: 3 MÓDULOS / 4 ESQUEMAS + FLUJO -->
+      <section class="section-card">
+        <h2 class="section-title"><span class="dot" style="background: var(--teal-mid);"></span>3 Módulos y 4 Esquemas en PostgreSQL</h2>
+
+        <div class="modules-grid">
+          <div class="module-box">
+            <h3>M1 · Gestión</h3>
+            <span class="schema-pill">auth · gestion</span>
+            <p>Empresas, reclutadores, puestos, perfiles, candidatos, postulaciones, tablero, reuniones, auditoría y derechos.</p>
+          </div>
+          <div class="module-box m2">
+            <h3>M2 · Evaluación</h3>
+            <span class="schema-pill">psicometria</span>
+            <p>Instrumentos versionados, baterías, motor de corrección, baremos, latencias y detectores de validez (sin PII).</p>
+          </div>
+          <div class="module-box m3">
+            <h3>M3 · Análisis IA</h3>
+            <span class="schema-pill">ia</span>
+            <p>Anonimizador estricto, adaptador Gemini/Fake, informes explicativos para reclutador y devolutivos al candidato.</p>
+          </div>
+        </div>
+
+        <h2 class="section-title" style="margin-top: 2px;"><span class="dot" style="background: var(--emerald);"></span>Flujo completo: Candidato → Informe</h2>
+
+        <div class="flow-list">
+          <div class="flow-step">
+            <div class="step-num">1</div>
+            <div>
+              <strong>Postulación y perfil del puesto</strong>
+              <span>La empresa define dimensiones en percentiles; el reclutador vincula candidato y asigna batería (`C-2`, `C-3`).</span>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="step-num">2</div>
+            <div>
+              <strong>Consentimiento informado y rendición (`C-4`)</strong>
+              <span>El candidato acepta la versión vigente del consentimiento, responde ítems y registra tiempos reales.</span>
+            </div>
+          </div>
+          <div class="flow-step ok">
+            <div class="step-num">3</div>
+            <div>
+              <strong>Corrección determinística + Cadena de validez</strong>
+              <span>`CorrectorFactory` + `Strategy` + `Template` calculan puntajes y percentiles sin IA; 4 detectores marcan alertas.</span>
+            </div>
+          </div>
+          <div class="flow-step ia">
+            <div class="step-num">4</div>
+            <div>
+              <strong>Tablero comparativo + Redacción IA anonimizada</strong>
+              <span>`Specification` consulta puestos/etapas; `ServicioAnalisisIA` redacta vía `ClienteIAAnonimizador` + `Adapter`.</span>
+            </div>
+          </div>
+          <div class="flow-step ok">
+            <div class="step-num">5</div>
+            <div>
+              <strong>Entrevista y devolución (`Observer` + `C-5`)</strong>
+              <span>El reclutador programa reuniones notificadas automáticamente y todo evento crítico queda auditado.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COLUMNA 3: MÉTRICAS Y EVIDENCIA -->
+      <section class="section-card">
+        <h2 class="section-title"><span class="dot" style="background: var(--amber);"></span>Métricas verificadas de calidad</h2>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-val">315</div>
+            <div class="kpi-lbl">Pruebas backend (214 unitarias + 101 API/E2E)</div>
+          </div>
+          <div class="kpi indigo">
+            <div class="kpi-val">58</div>
+            <div class="kpi-lbl">Pruebas frontend en 8 suites (Vitest + ESLint)</div>
+          </div>
+          <div class="kpi teal">
+            <div class="kpi-val">83,8 %</div>
+            <div class="kpi-lbl">Cobertura de líneas en `TestRH.Domain`</div>
+          </div>
+          <div class="kpi teal">
+            <div class="kpi-val">85,2 %</div>
+            <div class="kpi-lbl">Cobertura de líneas en `TestRH.Application`</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val">92,2 %</div>
+            <div class="kpi-lbl">Cobertura en repositorios Gestión / Auditoría</div>
+          </div>
+          <div class="kpi amber">
+            <div class="kpi-val">20 / 20</div>
+            <div class="kpi-lbl">Casos de validación del motor (0 discrepancias)</div>
+          </div>
+          <div class="kpi indigo">
+            <div class="kpi-val">14</div>
+            <div class="kpi-lbl">Patrones de diseño implementados y testeados</div>
+          </div>
+          <div class="kpi amber">
+            <div class="kpi-val">&lt; 2 s</div>
+            <div class="kpi-lbl">Objetivo de respuesta en tablero con Specification SQL</div>
+          </div>
+        </div>
+
+        <h2 class="section-title" style="margin-top: 2px;"><span class="dot" style="background: var(--teal-deep);"></span>Garantías verificadas por código</h2>
+        <div class="patterns-note">
+          <strong>Reglas arquitectónicas bajo test automático:</strong>
+          <br />• `ArquitecturaIATests`: reflexión garantiza cero dependencias directas a adaptadores IA concretos fuera de `TestRH.Infrastructure.IA`.
+          <br />• `IntegracionGestionEvaluacionTests`: valida aislamiento multi-empresa (`404`/vacío) y matriz de roles (`401`/`403`).
+          <br />• `ADR 0001`–`0007`: decisiones registradas junto a contratos explícitos `C-1` a `C-12`.
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer-band">
+      <span><strong>TEST RH</strong> · TFI Tecnicatura Universitaria en Programación</span>
+      <span>Fuentes verificadas: `docs/calidad/cobertura-gestion.md`, `docs/validacion/motor.md`, `docs/arquitectura/arquitectura-y-patrones.md`</span>
+    </footer>
+  </main>
+</body>
+</html>
