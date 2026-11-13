@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using TestRH.Application.Auth;
 using TestRH.Application.Psicometria;
 using TestRH.Domain.Psicometria;
@@ -21,6 +22,31 @@ internal static class EscenarioEvaluaciones
         var sesion = (await resp.Content.ReadFromJsonAsync<AuthResponse>())!;
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sesion.Token);
         return (c, sesion);
+    }
+
+    public static HttpClient ClienteConRol(
+        TestRHFactory factory,
+        string rol,
+        Guid? usuarioId = null,
+        Guid? empresaId = null,
+        Guid? reclutadorId = null,
+        Guid? candidatoId = null)
+    {
+        using var scope = factory.Services.CreateScope();
+        var tokens = scope.ServiceProvider.GetRequiredService<ITokenService>();
+        var id = usuarioId ?? Guid.NewGuid();
+        var token = tokens.Emitir(new UsuarioDto(
+            id,
+            $"{rol.ToLowerInvariant()}-{id:N}@example.com",
+            rol,
+            "Ficticio",
+            EmpresaId: empresaId,
+            ReclutadorId: reclutadorId,
+            CandidatoId: candidatoId));
+
+        var cliente = factory.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        return cliente;
     }
 
     public static GuardarInstrumentoRequest InstrumentoFicticio(string codigo) =>

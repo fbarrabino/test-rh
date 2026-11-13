@@ -36,10 +36,16 @@ public sealed record DimensionReporteIA(string Codigo, string Nombre, decimal Va
 public interface IPostulacionLectura
 {
     Task<PostulacionLecturaDto?> ObtenerAsync(Guid postulacionId, CancellationToken ct = default);
+
+    Task<PuestoLecturaDto?> ObtenerPuestoAsync(Guid puestoId, CancellationToken ct = default) =>
+        Task.FromResult<PuestoLecturaDto?>(null);
 }
 
 /// <summary>EmpresaId es null mientras Gestión no tenga empresas (GES-03).</summary>
 public sealed record PostulacionLecturaDto(Guid Id, Guid PuestoId, Guid? EmpresaId, Guid CandidatoId, Guid ReclutadorId, string Estado);
+
+/// <summary>Datos mínimos de un puesto expuestos por el contrato C-2 (GES-03).</summary>
+public sealed record PuestoLecturaDto(Guid PuestoId, Guid EmpresaId, bool Activo);
 
 /// <summary>Persistencia del informe (InformeIA): guarda cada generación y devuelve la más reciente.</summary>
 public interface IInformeIARepositorio

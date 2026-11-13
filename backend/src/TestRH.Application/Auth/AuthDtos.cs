@@ -14,7 +14,14 @@ public sealed record LoginRequest(
     [Required(ErrorMessage = "El correo es obligatorio."), EmailAddress(ErrorMessage = "El correo no es válido.")] string Email,
     [Required(ErrorMessage = "La contraseña es obligatoria.")] string Password);
 
-public sealed record UsuarioDto(Guid Id, string Email, string Rol, string? Nombre);
+public sealed record UsuarioDto(
+    Guid Id,
+    string Email,
+    string Rol,
+    string? Nombre,
+    Guid? EmpresaId = null,
+    Guid? ReclutadorId = null,
+    Guid? CandidatoId = null);
 
 public sealed record AuthResponse(string Token, DateTime ExpiraEn, UsuarioDto Usuario);
 

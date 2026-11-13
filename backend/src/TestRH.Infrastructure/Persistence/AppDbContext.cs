@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using AppRoles = TestRH.Domain.Roles;
+using TestRH.Domain.Auditoria;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.IA;
 using TestRH.Domain.Psicometria;
@@ -15,11 +16,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     private const string Gestion = "gestion";
     private const string Psicometria = "psicometria";
     private const string IA = "ia";
+    private const string Auditoria = "auditoria";
+
+    internal bool EnUnidadDeTrabajo { get; set; }
 
     // Esquema gestion
+    public DbSet<Empresa> Empresas => Set<Empresa>();
+    public DbSet<Reclutador> Reclutadores => Set<Reclutador>();
+    public DbSet<Puesto> Puestos => Set<Puesto>();
+    public DbSet<PuestoDimension> PuestosDimensiones => Set<PuestoDimension>();
     public DbSet<Candidato> Candidatos => Set<Candidato>();
     public DbSet<Postulacion> Postulaciones => Set<Postulacion>();
     public DbSet<ConsentimientoInformado> Consentimientos => Set<ConsentimientoInformado>();
+    public DbSet<SolicitudDerechos> SolicitudesDerechos => Set<SolicitudDerechos>();
+    public DbSet<Reunion> Reuniones => Set<Reunion>();
+    public DbSet<ReunionParticipante> ReunionesParticipantes => Set<ReunionParticipante>();
 
     // Esquema psicometria (sin columnas de identificación - ADR 0001)
     public DbSet<Instrumento> Instrumentos => Set<Instrumento>();
@@ -42,6 +53,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SolicitudIA> SolicitudesIA => Set<SolicitudIA>();
     public DbSet<ReporteDevolutivo> ReportesDevolutivos => Set<ReporteDevolutivo>();
 
+    // Esquema auditoria (bitácora de solo inserción - RF-13)
+    public DbSet<BitacoraAuditoria> BitacorasAuditoria => Set<BitacoraAuditoria>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -61,6 +75,56 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             Rol("6c1d5f0e-2a4b-4c8e-9f10-000000000002", AppRoles.Empresa),
             Rol("6c1d5f0e-2a4b-4c8e-9f10-000000000003", AppRoles.Reclutador),
             Rol("6c1d5f0e-2a4b-4c8e-9f10-000000000004", AppRoles.Candidato));
+
+        builder.Entity<Empresa>(e =>
+        {
+            e.ToTable("Empresa", Gestion);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.RazonSocial).HasMaxLength(200);
+            e.Property(x => x.Cuit).HasMaxLength(15);
+            e.HasIndex(x => x.Cuit).IsUnique();
+            e.HasIndex(x => x.UsuarioId).IsUnique();
+            e.HasOne<Usuario>().WithOne().HasForeignKey<Empresa>(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Reclutador>(e =>
+        {
+            e.ToTable("Reclutador", Gestion);
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Nombre).HasMaxLength(100);
+            e.Property(r => r.Apellido).HasMaxLength(100);
+            e.HasIndex(r => r.UsuarioId).IsUnique();
+            e.HasIndex(r => r.EmpresaId);
+            e.HasOne<Usuario>().WithOne().HasForeignKey<Reclutador>(r => r.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Empresa>().WithMany().HasForeignKey(r => r.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Puesto>(e =>
+        {
+            e.ToTable("Puesto", Gestion);
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Titulo).HasMaxLength(200);
+            e.Property(p => p.Descripcion).HasMaxLength(2000);
+            e.HasIndex(p => p.EmpresaId);
+            e.HasOne<Empresa>().WithMany().HasForeignKey(p => p.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasMany(p => p.Dimensiones)
+                .WithOne()
+                .HasForeignKey(d => d.PuestoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(p => p.Dimensiones).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<PuestoDimension>(e =>
+        {
+            // ADR 0002: se vincula por código (sin FK a psicometria.Dimension) para sobrevivir a nuevas versiones del instrumento.
+            e.ToTable("PuestoDimension", Gestion);
+            e.HasKey(d => new { d.PuestoId, d.InstrumentoCodigo, d.DimensionCodigo });
+            e.Property(d => d.InstrumentoCodigo).HasMaxLength(40);
+            e.Property(d => d.DimensionCodigo).HasMaxLength(40);
+            e.Property(d => d.ValorMin).HasPrecision(10, 2);
+            e.Property(d => d.ValorMax).HasPrecision(10, 2);
+        });
 
         builder.Entity<Candidato>(e =>
         {
@@ -82,7 +146,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(p => p.Id);
             e.Property(p => p.Estado).HasMaxLength(40);
             e.HasIndex(p => new { p.PuestoId, p.CandidatoId }).IsUnique();
+            e.HasIndex(p => p.PuestoId);
             e.HasIndex(p => p.CandidatoId);
+            e.HasIndex(p => p.ReclutadorId);
+            e.HasIndex(p => p.Estado);
         });
 
         builder.Entity<ConsentimientoInformado>(e =>
@@ -91,6 +158,42 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(c => c.Id);
             e.Property(c => c.VersionTexto).HasMaxLength(20);
             e.HasIndex(c => c.CandidatoId);
+        });
+
+        builder.Entity<SolicitudDerechos>(e =>
+        {
+            e.ToTable("SolicitudDerechos", Gestion);
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Tipo).HasMaxLength(30);
+            e.Property(s => s.Estado).HasMaxLength(30);
+            e.Property(s => s.Observaciones).HasMaxLength(1000);
+            e.HasIndex(s => s.CandidatoId);
+            e.HasIndex(s => s.Estado);
+            e.HasOne<Candidato>().WithMany().HasForeignKey(s => s.CandidatoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Reunion>(e =>
+        {
+            e.ToTable("Reunion", Gestion);
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Modalidad).HasMaxLength(30);
+            e.Property(r => r.Estado).HasMaxLength(30);
+            e.HasIndex(r => r.PostulacionId);
+            e.HasIndex(r => r.FechaHora);
+            e.HasOne<Postulacion>().WithMany().HasForeignKey(r => r.PostulacionId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasMany(r => r.Participantes)
+                .WithOne()
+                .HasForeignKey(rp => rp.ReunionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(r => r.Participantes).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<ReunionParticipante>(e =>
+        {
+            e.ToTable("ReunionParticipante", Gestion);
+            e.HasKey(rp => new { rp.ReunionId, rp.UsuarioId });
+            e.HasOne<Usuario>().WithMany().HasForeignKey(rp => rp.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 
         ConfigurarPsicometria(builder);
@@ -103,6 +206,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(i => i.Id);
             e.Property(i => i.ModeloVersion).HasMaxLength(100);
             e.HasIndex(i => new { i.EvaluacionId, i.FechaGeneracion });
+        });
+
+        builder.Entity<BitacoraAuditoria>(e =>
+        {
+            e.ToTable("BitacoraAuditoria", Auditoria);
+            e.HasKey(b => b.Id);
+            e.Property(b => b.Accion).HasMaxLength(100);
+            e.Property(b => b.Entidad).HasMaxLength(100);
+            e.Property(b => b.Detalle).HasMaxLength(1000);
+            e.HasIndex(b => b.FechaHora);
+            e.HasIndex(b => b.UsuarioId);
+            e.HasIndex(b => b.Entidad);
         });
 
         builder.Entity<SolicitudIA>(e =>

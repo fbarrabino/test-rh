@@ -28,12 +28,26 @@ public sealed class JwtOptions
 public sealed class JwtTokenService(IOptions<JwtOptions> opciones, TimeProvider reloj) : ITokenService
 {
     public const string ClaimRol = "role";
+    public const string ClaimEmpresaId = "empresa_id";
+    public const string ClaimReclutadorId = "reclutador_id";
+    public const string ClaimCandidatoId = "candidato_id";
 
     public TokenEmitido Emitir(UsuarioDto usuario)
     {
         var o = opciones.Value;
         var ahora = reloj.GetUtcNow().UtcDateTime;
         var expira = ahora.AddMinutes(o.ExpiraMinutos);
+
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
+            new(JwtRegisteredClaimNames.Email, usuario.Email),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(ClaimRol, usuario.Rol),
+        };
+        if (usuario.EmpresaId is { } empId) claims.Add(new Claim(ClaimEmpresaId, empId.ToString()));
+        if (usuario.ReclutadorId is { } recId) claims.Add(new Claim(ClaimReclutadorId, recId.ToString()));
+        if (usuario.CandidatoId is { } candId) claims.Add(new Claim(ClaimCandidatoId, candId.ToString()));
 
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
@@ -43,13 +57,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> opciones, TimeProvider 
             NotBefore = ahora,
             Expires = expira,
             SigningCredentials = new SigningCredentials(o.ClaveFirma(), SecurityAlgorithms.HmacSha256),
-            Subject = new ClaimsIdentity(
-            [
-                new Claim(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
-                new Claim(JwtRegisteredClaimNames.Email, usuario.Email),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim(ClaimRol, usuario.Rol),
-            ]),
+            Subject = new ClaimsIdentity(claims),
         });
 
         return new TokenEmitido(token, expira);

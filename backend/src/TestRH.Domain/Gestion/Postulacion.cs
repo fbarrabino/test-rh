@@ -12,6 +12,15 @@ public class Postulacion
     public const string EnEntrevista = "EnEntrevista";
     public const string Cerrada = "Cerrada";
 
+    public static readonly IReadOnlyList<string> EstadosValidos =
+    [
+        Registrada,
+        EnEvaluacion,
+        Evaluada,
+        EnEntrevista,
+        Cerrada,
+    ];
+
     public Guid Id { get; private set; }
     public Guid PuestoId { get; private set; }
     public Guid CandidatoId { get; private set; }
@@ -38,7 +47,49 @@ public class Postulacion
         };
     }
 
+    public static Postulacion Registrar(Guid puestoId, Guid candidatoId, Guid reclutadorId, DateTime fechaAlta)
+    {
+        if (puestoId == Guid.Empty) throw new ArgumentException("El puesto es obligatorio.", nameof(puestoId));
+        if (candidatoId == Guid.Empty) throw new ArgumentException("El candidato es obligatorio.", nameof(candidatoId));
+        if (reclutadorId == Guid.Empty) throw new ArgumentException("El reclutador es obligatorio.", nameof(reclutadorId));
+
+        return new Postulacion
+        {
+            Id = Guid.NewGuid(),
+            PuestoId = puestoId,
+            CandidatoId = candidatoId,
+            ReclutadorId = reclutadorId,
+            Estado = Registrada,
+            FechaAlta = fechaAlta,
+        };
+    }
+
     public void MarcarEvaluada() => Estado = Evaluada;
+
+    public void CambiarEstado(string nuevoEstado)
+    {
+        if (string.IsNullOrWhiteSpace(nuevoEstado))
+            throw new ArgumentException("El estado es obligatorio.", nameof(nuevoEstado));
+
+        var destino = nuevoEstado.Trim();
+        if (!EstadosValidos.Contains(destino, StringComparer.Ordinal))
+            throw new ArgumentException($"El estado '{destino}' no es válido.", nameof(nuevoEstado));
+
+        if (!EsTransicionValida(Estado, destino))
+            throw new InvalidOperationException($"No se puede pasar una postulación del estado '{Estado}' al estado '{destino}'.");
+
+        Estado = destino;
+    }
+
+    public static bool EsTransicionValida(string estadoActual, string nuevoEstado) =>
+        (estadoActual, nuevoEstado) switch
+        {
+            (Registrada, EnEvaluacion or Evaluada or Cerrada) => true,
+            (EnEvaluacion, Evaluada or EnEntrevista or Cerrada) => true,
+            (Evaluada, EnEntrevista or Cerrada) => true,
+            (EnEntrevista, Cerrada) => true,
+            _ => false,
+        };
 }
 
 /// <summary>

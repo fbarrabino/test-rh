@@ -14,12 +14,6 @@ public sealed class EvaluacionesController(EvaluacionService servicio) : Control
     // ---------- Gestión por Reclutador / Administrador ----------
 
     [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
-    [HttpGet("candidatos")]
-    [ProducesResponseType<IReadOnlyList<CandidatoAsignableDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListarCandidatos(CancellationToken ct) =>
-        Ok(await servicio.ListarCandidatosAsignablesAsync(ct));
-
-    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
     [HttpGet("evaluaciones")]
     [ProducesResponseType<IReadOnlyList<EvaluacionResumenReclutadorDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListarEvaluaciones(CancellationToken ct)

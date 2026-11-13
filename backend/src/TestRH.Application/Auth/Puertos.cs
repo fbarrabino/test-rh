@@ -9,6 +9,9 @@ public interface IIdentidadService
     /// <summary>Crea el usuario con rol Reclutador y registra su nombre en la identidad.</summary>
     Task<ResultadoCreacion> RegistrarReclutadorAsync(string email, string password, string nombre, string apellido, CancellationToken ct);
 
+    /// <summary>Crea una cuenta de acceso con el rol indicado (usado en altas de Gestión: Empresa, Reclutador, Candidato).</summary>
+    Task<ResultadoCreacion> CrearCuentaConRolAsync(string email, string password, string rol, CancellationToken ct);
+
     /// <summary>Devuelve el usuario si las credenciales son válidas; null si no (o si la cuenta está bloqueada).</summary>
     Task<UsuarioDto?> ValidarCredencialesAsync(string email, string password, CancellationToken ct);
 
@@ -18,4 +21,17 @@ public interface IIdentidadService
 public interface ITokenService
 {
     TokenEmitido Emitir(UsuarioDto usuario);
+}
+
+/// <summary>
+/// Contrato C-1 (GES-01): expone la identidad y el alcance organizacional del usuario autenticado actual.
+/// </summary>
+public interface ICurrentUser
+{
+    Guid? UsuarioId { get; }
+    string? Rol { get; }
+    Guid? EmpresaId { get; }
+    Guid? ReclutadorId { get; }
+    Guid? CandidatoId { get; }
+    bool EstaAutenticado { get; }
 }

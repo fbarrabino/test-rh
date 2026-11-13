@@ -1,4 +1,7 @@
 using TestRH.Application.Auditoria;
+using TestRH.Application.Auth;
+using TestRH.Application.Gestion;
+using TestRH.Application.IA;
 using TestRH.Application.Persistencia;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.Psicometria;
@@ -15,7 +18,10 @@ public sealed class EvaluacionService(
     IUnidadDeTrabajo unidadDeTrabajo,
     IAuditoriaRegistro auditoria,
     ServicioValidez validez,
-    TimeProvider reloj) : IEstadoEvaluacionLectura
+    TimeProvider reloj,
+    IConsentimientoVerificador? consentimientoVerificador = null,
+    ICurrentUser? currentUser = null,
+    IPostulacionLectura? postulacionLectura = null) : IEstadoEvaluacionLectura
 {
     /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
     public const string AccionEnvioDefinitivo = "EvaluacionEnviadaYCorregida";
@@ -79,12 +85,23 @@ public sealed class EvaluacionService(
             return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La batería contiene instrumentos inactivos o inexistentes.");
 
         var ahora = reloj.GetUtcNow().UtcDateTime;
-        var postulacion = await repo.ObtenerOCrearPostulacionAsync(
-            bateria.PuestoId,
-            candidato.Id,
-            reclutadorUsuarioId,
-            ahora,
-            ct);
+        Postulacion postulacion;
+        if (req.PostulacionId is { } pid && pid != Guid.Empty)
+        {
+            var existente = await repo.ObtenerPostulacionAsync(pid, ct);
+            if (existente is null || existente.CandidatoId != candidato.Id)
+                return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La postulación seleccionada no existe o no pertenece al candidato.");
+            postulacion = existente;
+        }
+        else
+        {
+            postulacion = await repo.ObtenerOCrearPostulacionAsync(
+                bateria.PuestoId,
+                candidato.Id,
+                reclutadorUsuarioId,
+                ahora,
+                ct);
+        }
 
         var snapshotVersiones = bateria.Instrumentos
             .Select(bi => (bi.InstrumentoId, bi.Orden))
@@ -103,8 +120,8 @@ public sealed class EvaluacionService(
     }
 
     /// <summary>
-    /// Aislamiento provisorio hasta que Gestión tenga empresas: el Administrador ve todas; cualquier otro usuario,
-    /// solo las evaluaciones cuya postulación tiene <c>ReclutadorId</c> igual a su Id de usuario.
+    /// El Administrador ve todas; los reclutadores ven las propias (por UsuarioId o ReclutadorId),
+    /// las de su misma empresa (C-2) y las autodesbloqueadas por código sin reclutador asignado.
     /// </summary>
     public async Task<IReadOnlyList<EvaluacionResumenReclutadorDto>> ListarParaReclutadorAsync(
         Guid usuarioId,
@@ -123,9 +140,11 @@ public sealed class EvaluacionService(
         {
             var postulacion = await repo.ObtenerPostulacionAsync(ev.PostulacionId, ct);
             if (postulacion is null) continue;
-            if (!esAdministrador && postulacion.ReclutadorId != usuarioId) continue;
 
             candidatos.TryGetValue(postulacion.CandidatoId, out var cand);
+            if (!await PuedeAccederReclutadorAsync(ev, postulacion, cand?.UsuarioId, usuarioId, esAdministrador, ct))
+                continue;
+
             baterias.TryGetValue(ev.BateriaId, out var bat);
             resultado.Add(AResumenReclutador(ev, postulacion, cand, bat, instrumentos));
         }
@@ -240,7 +259,7 @@ public sealed class EvaluacionService(
             .Select(bi => (bi.InstrumentoId, bi.Orden))
             .ToList();
 
-        var nuevaEvaluacion = Evaluacion.Asignar(postulacion.Id, bateria.Id, snapshotVersiones, ahora);
+        var nuevaEvaluacion = Evaluacion.Asignar(postulacion.Id, bateria.Id, snapshotVersiones, ahora, autodesbloqueada: true);
         await repo.AgregarEvaluacionAsync(nuevaEvaluacion, ct);
         await repo.GuardarCambiosAsync(ct);
 
@@ -259,7 +278,9 @@ public sealed class EvaluacionService(
         var bateria = await repo.ObtenerBateriaAsync(evaluacion.BateriaId, ct);
         var idsInst = evaluacion.Instrumentos.OrderBy(i => i.Orden).Select(i => i.InstrumentoId).ToList();
         var instrumentos = (await repo.ObtenerInstrumentosCompletosAsync(idsInst, ct)).ToDictionary(i => i.Id);
-        var consentimiento = await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
+        var consentimiento = consentimientoVerificador is not null
+            ? await consentimientoVerificador.TieneConsentimientoVigenteAsync(candidato.Id, ct)
+            : await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
 
         var itemsParaRendir = new List<ItemParaRendirDto>();
         var ordenGlobal = 1;
@@ -312,7 +333,9 @@ public sealed class EvaluacionService(
         if (evaluacion is null || candidato is null) return null;
 
         var ahora = reloj.GetUtcNow().UtcDateTime;
-        var yaConsintio = await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
+        var yaConsintio = consentimientoVerificador is not null
+            ? await consentimientoVerificador.TieneConsentimientoVigenteAsync(candidato.Id, ct)
+            : await repo.TieneConsentimientoVigenteAsync(candidato.Id, ct);
 
         if (!yaConsintio)
         {
@@ -478,7 +501,10 @@ public sealed class EvaluacionService(
 
         var postulacion = await repo.ObtenerPostulacionAsync(evaluacion.PostulacionId, ct);
         if (postulacion is null) return null;
-        if (!esAdministrador && postulacion.ReclutadorId != usuarioId) return null;
+
+        var candidato = await repo.ObtenerCandidatoPorIdAsync(postulacion.CandidatoId, ct);
+        if (!await PuedeAccederReclutadorAsync(evaluacion, postulacion, candidato?.UsuarioId, usuarioId, esAdministrador, ct))
+            return null;
 
         var resultados = await validez.ListarAsync(evaluacion.Id, ct);
         return new ValidezEvaluacionDto(
@@ -516,7 +542,45 @@ public sealed class EvaluacionService(
         return ev?.PostulacionId;
     }
 
+    public async Task<bool> EsAutodesbloqueadaAsync(Guid evaluacionId, CancellationToken ct = default)
+    {
+        var ev = await repo.ObtenerEvaluacionCompletaAsync(evaluacionId, ct);
+        return ev?.Autodesbloqueada ?? false;
+    }
+
     // ---------- Auxiliares privados ----------
+
+    private async Task<bool> PuedeAccederReclutadorAsync(
+        Evaluacion evaluacion,
+        Postulacion postulacion,
+        Guid? candidatoUsuarioId,
+        Guid usuarioId,
+        bool esAdministrador,
+        CancellationToken ct)
+    {
+        if (esAdministrador) return true;
+        if (postulacion.ReclutadorId == usuarioId) return true;
+        if (currentUser?.ReclutadorId is { } recId && recId != Guid.Empty && postulacion.ReclutadorId == recId)
+            return true;
+
+        Guid? postulacionEmpresaId = null;
+        if (postulacionLectura is not null)
+        {
+            var lectura = await postulacionLectura.ObtenerAsync(postulacion.Id, ct);
+            postulacionEmpresaId = lectura?.EmpresaId;
+        }
+
+        if (currentUser?.EmpresaId is { } empUsuario && empUsuario != Guid.Empty && postulacionEmpresaId == empUsuario)
+            return true;
+
+        // Autodesbloqueo por código en puesto general (sin empresa): visible para cualquier reclutador,
+        // incluso si el candidato ya tenía una postulación general previa con otro reclutador.
+        var sinEmpresa = postulacionEmpresaId is null || postulacionEmpresaId == Guid.Empty;
+        if (sinEmpresa && (evaluacion.Autodesbloqueada || (candidatoUsuarioId is { } candUserId && postulacion.ReclutadorId == candUserId)))
+            return true;
+
+        return false;
+    }
 
     private async Task<(Evaluacion? Evaluacion, Candidato? Candidato, Postulacion? Postulacion)> ObtenerEvaluacionPropiaAsync(
         Guid usuarioId,

@@ -491,7 +491,9 @@ describe('Candidatos (datos de identificación)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(numero).toHaveAccessibleDescription('El DNI lleva 7 u 8 dígitos, sin puntos.')
 
-    await usuario.clear(screen.getByLabelText('Tipo de documento'))
+    const tipo = screen.getByLabelText('Tipo de documento')
+    expect(within(tipo).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['', 'DNI', 'CUIL'])
+    await usuario.selectOptions(tipo, '')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(numero).toHaveAccessibleDescription('Completá el tipo y el número de documento, o dejá los dos vacíos.')
     expect(fetchFalso).toHaveBeenCalledTimes(1)

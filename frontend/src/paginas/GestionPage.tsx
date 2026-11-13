@@ -41,7 +41,6 @@ const formatoFecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' })
 const obligatorio = (mensaje: string) => (v: string) => (v.trim() ? undefined : mensaje)
 const correo = (v: string) => (v.trim() ? errorEmail(v) : 'Ingresá el correo.')
 const documento = (_: string, v: Record<string, string>) => errorDocumento(v.tipoDocumento ?? '', v.numeroDocumento ?? '')
-
 /** Empresas activas para el selector del Administrador. El rol Empresa no elige: la toma el servidor de C-1. */
 function useOpcionesEmpresa(token: string, habilitado: boolean) {
   const [opciones, setOpciones] = useState<{ valor: string; texto: string }[]>([])
@@ -188,7 +187,16 @@ function SeccionCandidatos({ token, puedeEditar }: { token: string; puedeEditar:
       campos={[
         { nombre: 'nombre', etiqueta: 'Nombre', validar: obligatorio('Ingresá el nombre.') },
         { nombre: 'apellido', etiqueta: 'Apellido', validar: obligatorio('Ingresá el apellido.') },
-        { nombre: 'tipoDocumento', etiqueta: 'Tipo de documento' },
+        {
+          nombre: 'tipoDocumento',
+          etiqueta: 'Tipo de documento',
+          tipo: 'select',
+          opciones: [
+            { valor: '', texto: 'Sin especificar' },
+            { valor: 'DNI', texto: 'DNI' },
+            { valor: 'CUIL', texto: 'CUIL' },
+          ],
+        },
         { nombre: 'numeroDocumento', etiqueta: 'Número de documento', validar: documento },
         { nombre: 'telefono', etiqueta: 'Teléfono' },
       ]}

@@ -194,7 +194,8 @@ public sealed record CandidatoAsignableDto(
 public sealed record AsignarEvaluacionRequest(
     Guid CandidatoId,
     Guid? BateriaId = null,
-    Guid? InstrumentoId = null);
+    Guid? InstrumentoId = null,
+    Guid? PostulacionId = null);
 
 public sealed record DesbloquearEvaluacionRequest(
     [Required(ErrorMessage = "Ingresá el código de acceso del cuestionario o batería.")] string Codigo);

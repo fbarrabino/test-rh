@@ -8,6 +8,7 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
   const { pathname } = useLocation()
   const esGestion =
     usuario.rol === 'Reclutador' || usuario.rol === 'Empresa' || usuario.rol === 'Administrador'
+  const esAdmin = usuario.rol === 'Administrador'
 
   return (
     <header className="inicio-barra">
@@ -24,6 +25,18 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
           </Link>
           {esGestion ? (
             <>
+              <Link
+                to="/tablero"
+                className={pathname.startsWith('/tablero') ? 'barra-enlace activo' : 'barra-enlace'}
+              >
+                Tablero
+              </Link>
+              <Link
+                to="/postulaciones"
+                className={pathname.startsWith('/postulaciones') ? 'barra-enlace activo' : 'barra-enlace'}
+              >
+                Postulaciones
+              </Link>
               <Link
                 to="/instrumentos"
                 className={
@@ -46,7 +59,13 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
                   pathname.startsWith('/evaluaciones') ? 'barra-enlace activo' : 'barra-enlace'
                 }
               >
-                Evaluaciones y asignaciones
+                Evaluaciones
+              </Link>
+              <Link
+                to="/reuniones"
+                className={pathname.startsWith('/reuniones') ? 'barra-enlace activo' : 'barra-enlace'}
+              >
+                Reuniones
               </Link>
               <Link
                 to="/gestion"
@@ -54,16 +73,48 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
               >
                 Gestión
               </Link>
+              {esAdmin && (
+                <>
+                  <Link
+                    to="/solicitudes-derechos"
+                    className={
+                      pathname.startsWith('/solicitudes-derechos') ? 'barra-enlace activo' : 'barra-enlace'
+                    }
+                  >
+                    Solicitudes
+                  </Link>
+                  <Link
+                    to="/auditoria"
+                    className={pathname.startsWith('/auditoria') ? 'barra-enlace activo' : 'barra-enlace'}
+                  >
+                    Auditoría
+                  </Link>
+                </>
+              )}
             </>
           ) : (
-            <Link
-              to="/mis-evaluaciones"
-              className={
-                pathname.startsWith('/mis-evaluaciones') ? 'barra-enlace activo' : 'barra-enlace'
-              }
-            >
-              Mis evaluaciones
-            </Link>
+            <>
+              <Link
+                to="/mis-evaluaciones"
+                className={
+                  pathname.startsWith('/mis-evaluaciones') ? 'barra-enlace activo' : 'barra-enlace'
+                }
+              >
+                Mis evaluaciones
+              </Link>
+              <Link
+                to="/reuniones"
+                className={pathname.startsWith('/reuniones') ? 'barra-enlace activo' : 'barra-enlace'}
+              >
+                Mis reuniones
+              </Link>
+              <Link
+                to="/mis-datos"
+                className={pathname.startsWith('/mis-datos') ? 'barra-enlace activo' : 'barra-enlace'}
+              >
+                Privacidad y datos
+              </Link>
+            </>
           )}
         </nav>
       </div>

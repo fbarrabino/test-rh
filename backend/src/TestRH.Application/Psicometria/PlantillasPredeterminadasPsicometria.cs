@@ -165,7 +165,7 @@ public static class PlantillasPredeterminadasPsicometria
                 new ItemEntradaDto(
                     Orden: 8,
                     Enunciado: "Se envía a G... a abrir relaciones comerciales en una región nueva que aún no conoce. ¿Cuál será su actitud inicial?",
-                    EsDeseabilidadSocial: false,
+                    EsDeseabilidadSocial: true,
                     Opciones:
                     [
                         new OpcionEntradaDto(1, "A. Investigar las costumbres comerciales locales y generar una red propia de contactos.", 3m),
@@ -174,7 +174,7 @@ public static class PlantillasPredeterminadasPsicometria
                     ],
                     Claves: [new ClaveEntradaDto("AUTON", 1m, false)]),
             ],
-            Umbrales: [new UmbralValidezDto("DeseabilidadSocialMax", 0.80m)]);
+            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m)]);
 
         return new PlantillaPredeterminadaDto(
             Codigo: def.Codigo,
@@ -274,7 +274,7 @@ public static class PlantillasPredeterminadasPsicometria
                 new ItemEntradaDto(
                     Orden: 6,
                     Enunciado: "Cuando un integrante nuevo del equipo comete un error operativo durante su etapa de aprendizaje, ¿cuál es, a su modo de ver, la mejor reacción del coordinador?",
-                    EsDeseabilidadSocial: false,
+                    EsDeseabilidadSocial: true,
                     Opciones:
                     [
                         new OpcionEntradaDto(1, "A. Sancionarlo severamente sin explicarle la causa del problema.", 1m),
@@ -283,7 +283,7 @@ public static class PlantillasPredeterminadasPsicometria
                     ],
                     Claves: [new ClaveEntradaDto("DELEG", 1m, false)]),
             ],
-            Umbrales: [new UmbralValidezDto("DeseabilidadSocialMax", 0.80m)]);
+            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m)]);
 
         return new PlantillaPredeterminadaDto(
             Codigo: def.Codigo,
@@ -357,7 +357,7 @@ public static class PlantillasPredeterminadasPsicometria
                 new ItemEntradaDto(
                     Orden: 4,
                     Enunciado: "F... recibe un producto o expediente con un error de carga proveniente de otra sucursal y debe gestionarlo antes del cierre. ¿De qué forma se comportará?",
-                    EsDeseabilidadSocial: false,
+                    EsDeseabilidadSocial: true,
                     Opciones:
                     [
                         new OpcionEntradaDto(1, "A. Dejará constancia clara del caso y se comunicará con el área correspondiente para destrabarlo a tiempo.", 3m),
@@ -366,7 +366,7 @@ public static class PlantillasPredeterminadasPsicometria
                     ],
                     Claves: [new ClaveEntradaDto("TEMPL", 1m, false)]),
             ],
-            Umbrales: [new UmbralValidezDto("DeseabilidadSocialMax", 0.80m)]);
+            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m)]);
 
         return new PlantillaPredeterminadaDto(
             Codigo: def.Codigo,
@@ -440,7 +440,7 @@ public static class PlantillasPredeterminadasPsicometria
                 new ItemEntradaDto(
                     Orden: 4,
                     Enunciado: "El responsable de un área técnica dispone de recursos acotados para lanzar una mejora operativa. ¿En cuál de los siguientes aspectos priorizará el esfuerzo inicial?",
-                    EsDeseabilidadSocial: false,
+                    EsDeseabilidadSocial: true,
                     Opciones:
                     [
                         new OpcionEntradaDto(1, "A. En relevar las necesidades reales de los usuarios y validar el funcionamiento del proceso crítico.", 3m),
@@ -449,7 +449,7 @@ public static class PlantillasPredeterminadasPsicometria
                     ],
                     Claves: [new ClaveEntradaDto("PLANIF", 1m, false)]),
             ],
-            Umbrales: [new UmbralValidezDto("DeseabilidadSocialMax", 0.80m)]);
+            Umbrales: [new UmbralValidezDto(TiposUmbralValidez.DeseabilidadSocial, 0.80m)]);
 
         return new PlantillaPredeterminadaDto(
             Codigo: def.Codigo,

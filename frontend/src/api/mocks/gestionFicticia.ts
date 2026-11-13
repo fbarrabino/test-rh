@@ -1,15 +1,21 @@
 import type {
   CandidatoDto,
   EmpresaDto,
+  EntradaAuditoriaDto,
+  ExportacionDatosCandidatoDto,
+  FilaTableroDto,
   InstrumentoCatalogoDto,
   Paginado,
+  PostulacionDto,
   PuestoDimensionDto,
   PuestoDto,
   ReclutadorDto,
+  ReunionDto,
+  SolicitudDerechosDto,
 } from '../gestion'
 import type { PedidoFalso, RespuestaFalsa, RutasFalsas } from './servidorFalso'
 
-// Datos FICTICIOS en memoria para GES-11 contra docs/arquitectura/contratos-gestion.md (hasta GES-01 a GES-04).
+// Datos FICTICIOS en memoria para GES-11 y módulos de Gestión contra docs/arquitectura/contratos-gestion.md.
 // ponytail: un solo store para todos los roles; el filtrado por empresa lo hace el servidor real con C-1.
 
 const empresas: EmpresaDto[] = [
@@ -36,6 +42,61 @@ const perfiles: Record<string, PuestoDimensionDto[]> = {
 const candidatos: CandidatoDto[] = [
   { id: 'c0000000-0000-0000-0000-000000000001', usuarioId: 'u0000000-0000-0000-0000-000000000001', email: 'candidata@example.com', nombre: 'Candidata', apellido: 'Ficticia', tipoDocumento: 'DNI', numeroDocumento: '00000001', telefono: '000-0000', anonimizado: false },
   { id: 'c0000000-0000-0000-0000-000000000002', usuarioId: 'u0000000-0000-0000-0000-000000000002', email: 'candidato@example.com', nombre: 'Candidato', apellido: 'Ficticio', tipoDocumento: null, numeroDocumento: null, telefono: null, anonimizado: false },
+]
+
+const postulaciones: PostulacionDto[] = [
+  {
+    id: 'a0000000-0000-0000-0000-000000000001',
+    puestoId: puestos[0].id,
+    puestoTitulo: puestos[0].titulo,
+    empresaId: empresas[0].id,
+    empresaRazonSocial: empresas[0].razonSocial,
+    candidatoId: candidatos[0].id,
+    candidatoNombre: candidatos[0].nombre ?? '',
+    candidatoApellido: candidatos[0].apellido ?? '',
+    candidatoEmail: candidatos[0].email,
+    reclutadorId: reclutadores[0].id,
+    estado: 'EnEvaluacion',
+    fechaAlta: '2026-10-10T14:00:00Z',
+  },
+]
+
+const reuniones: ReunionDto[] = [
+  {
+    id: 'm0000000-0000-0000-0000-000000000001',
+    postulacionId: postulaciones[0].id,
+    puestoTitulo: postulaciones[0].puestoTitulo,
+    candidatoNombreCompleto: 'Ficticia, Candidata',
+    fechaHora: '2026-11-20T15:00:00Z',
+    modalidad: 'VIRTUAL',
+    estado: 'Creada',
+    participantesUsuarioIds: [candidatos[0].usuarioId],
+  },
+]
+
+const solicitudesDerechos: SolicitudDerechosDto[] = [
+  {
+    id: 's0000000-0000-0000-0000-000000000001',
+    candidatoId: candidatos[0].id,
+    tipo: 'Acceso',
+    estado: 'Pendiente',
+    fechaSolicitud: '2026-11-01T10:00:00Z',
+    fechaVencimientoLegal: '2026-11-11T10:00:00Z',
+    fechaResolucion: null,
+    observaciones: 'Solicitud ficticia de consulta de datos.',
+  },
+]
+
+const auditoria: EntradaAuditoriaDto[] = [
+  {
+    id: 'b0000000-0000-0000-0000-000000000001',
+    usuarioId: 'u0000000-0000-0000-0000-000000000099',
+    fechaHora: '2026-11-01T09:30:00Z',
+    accion: 'CREACION',
+    entidad: 'Postulacion',
+    entidadId: postulaciones[0].id,
+    detalle: 'Alta de postulacion en puesto activo.',
+  },
 ]
 
 /** Catálogo C-8 FICTICIO: los códigos coinciden con los perfiles de arriba. */
@@ -208,6 +269,45 @@ export const rutasGestion: RutasFalsas = {
     p.url.searchParams.has('page')
       ? paginar(candidatos, p)
       : { cuerpo: candidatos.map(({ id, usuarioId, nombre, apellido, email }) => ({ id, usuarioId, nombre, apellido, email })) },
+  'POST /api/candidatos': ({ cuerpo }) => {
+    const c = cuerpo as Cuerpo
+    const error = validar([
+      ...validarPersona(c),
+      [!String(c.email ?? '').includes('@'), 'email', 'El correo no es válido.'],
+    ])
+    if (error) return error
+    const texto = (v: unknown) => (vacio(v) ? null : String(v).trim())
+    const nuevo: CandidatoDto = {
+      id: nuevoId(),
+      usuarioId: nuevoId(),
+      email: String(c.email).trim(),
+      nombre: texto(c.nombre),
+      apellido: texto(c.apellido),
+      tipoDocumento: texto(c.tipoDocumento),
+      numeroDocumento: texto(c.numeroDocumento),
+      telefono: texto(c.telefono),
+      anonimizado: false,
+    }
+    candidatos.push(nuevo)
+    if (!vacio(c.puestoId)) {
+      const pto = puestos.find((p) => p.id === c.puestoId) ?? puestos[0]
+      postulaciones.push({
+        id: nuevoId(),
+        puestoId: pto.id,
+        puestoTitulo: pto.titulo,
+        empresaId: pto.empresaId,
+        empresaRazonSocial: pto.empresaRazonSocial,
+        candidatoId: nuevo.id,
+        candidatoNombre: nuevo.nombre ?? '',
+        candidatoApellido: nuevo.apellido ?? '',
+        candidatoEmail: nuevo.email,
+        reclutadorId: reclutadores[0].id,
+        estado: 'Registrada',
+        fechaAlta: new Date().toISOString(),
+      })
+    }
+    return { status: 201, cuerpo: nuevo }
+  },
   'PUT /api/candidatos/:id': ({ params, cuerpo }) =>
     buscar(candidatos, params.id, (cand) => {
       const c = cuerpo as Cuerpo
@@ -229,4 +329,207 @@ export const rutasGestion: RutasFalsas = {
         telefono: texto(c.telefono),
       })
     }),
+
+  'GET /api/postulaciones': (p) => {
+    const puestoId = p.url.searchParams.get('puestoId')
+    const candidatoId = p.url.searchParams.get('candidatoId')
+    const estado = p.url.searchParams.get('estado')
+    const filtradas = postulaciones.filter(
+      (x) =>
+        (!puestoId || x.puestoId === puestoId) &&
+        (!candidatoId || x.candidatoId === candidatoId) &&
+        (!estado || x.estado === estado),
+    )
+    return paginar(filtradas, p)
+  },
+  'POST /api/postulaciones': ({ cuerpo }) => {
+    const c = cuerpo as Cuerpo
+    const pto = puestos.find((x) => x.id === c.puestoId)
+    const cand = candidatos.find((x) => x.id === c.candidatoId)
+    const error = validar([
+      [!pto, 'puestoId', 'Seleccioná un puesto válido.'],
+      [!cand, 'candidatoId', 'Seleccioná un candidato válido.'],
+      [
+        Boolean(pto && cand && postulaciones.some((x) => x.puestoId === pto.id && x.candidatoId === cand.id)),
+        'candidatoId',
+        'El candidato ya está postulado a este puesto.',
+      ],
+    ])
+    if (error || !pto || !cand) return error!
+    const nueva: PostulacionDto = {
+      id: nuevoId(),
+      puestoId: pto.id,
+      puestoTitulo: pto.titulo,
+      empresaId: pto.empresaId,
+      empresaRazonSocial: pto.empresaRazonSocial,
+      candidatoId: cand.id,
+      candidatoNombre: cand.nombre ?? '',
+      candidatoApellido: cand.apellido ?? '',
+      candidatoEmail: cand.email,
+      reclutadorId: reclutadores[0].id,
+      estado: 'Registrada',
+      fechaAlta: new Date().toISOString(),
+    }
+    postulaciones.push(nueva)
+    return { status: 201, cuerpo: nueva }
+  },
+  'PATCH /api/postulaciones/:id/estado': ({ params, cuerpo }) =>
+    buscar(postulaciones, params.id, (post) => {
+      const c = cuerpo as Cuerpo
+      if (vacio(c.estado)) return validar([[true, 'estado', 'El estado es obligatorio.']])!
+      post.estado = String(c.estado)
+    }),
+
+  'GET /api/tablero': (p) => {
+    const puestoId = p.url.searchParams.get('puestoId')
+    const candQ = (p.url.searchParams.get('candidato') ?? '').trim().toLowerCase()
+    const etapa = p.url.searchParams.get('etapa')
+    const filas: FilaTableroDto[] = postulaciones
+      .map((post) => {
+        const cand = candidatos.find((c) => c.id === post.candidatoId)
+        return {
+          postulacionId: post.id,
+          puestoId: post.puestoId,
+          puestoTitulo: post.puestoTitulo,
+          empresaId: post.empresaId,
+          empresaRazonSocial: post.empresaRazonSocial,
+          candidatoId: post.candidatoId,
+          candidatoNombre: post.candidatoNombre,
+          candidatoApellido: post.candidatoApellido,
+          candidatoEmail: post.candidatoEmail,
+          candidatoDocumento: [cand?.tipoDocumento, cand?.numeroDocumento].filter(Boolean).join(' '),
+          etapa: post.estado,
+          fechaPostulacion: post.fechaAlta,
+          evaluacionesTotal: 1,
+          evaluacionesAsignadas: post.estado === 'Registrada' ? 1 : 0,
+          evaluacionesEnCurso: post.estado === 'EnEvaluacion' ? 1 : 0,
+          evaluacionesCorregidas: post.estado === 'Evaluada' || post.estado === 'EnEntrevista' ? 1 : 0,
+          ultimaEvaluacionId: 'f0000000-0000-0000-0000-000000000001',
+        }
+      })
+      .filter(
+        (f) =>
+          (!puestoId || f.puestoId === puestoId) &&
+          (!etapa || f.etapa === etapa) &&
+          (!candQ ||
+            f.candidatoNombre.toLowerCase().includes(candQ) ||
+            f.candidatoApellido.toLowerCase().includes(candQ) ||
+            f.candidatoEmail.toLowerCase().includes(candQ)),
+      )
+    return paginar(filas, p)
+  },
+
+  'GET /api/reuniones': (p) => {
+    const postulacionId = p.url.searchParams.get('postulacionId')
+    const lista = postulacionId ? reuniones.filter((r) => r.postulacionId === postulacionId) : reuniones
+    return { cuerpo: lista }
+  },
+  'POST /api/reuniones': ({ cuerpo }) => {
+    const c = cuerpo as Cuerpo
+    const post = postulaciones.find((x) => x.id === c.postulacionId) ?? postulaciones[0]
+    const error = validar([
+      [!post, 'postulacionId', 'Seleccioná una postulación.'],
+      [vacio(c.fechaHora), 'fechaHora', 'La fecha y hora son obligatorias.'],
+      [vacio(c.modalidad), 'modalidad', 'La modalidad es obligatoria.'],
+    ])
+    if (error || !post) return error!
+    const nueva: ReunionDto = {
+      id: nuevoId(),
+      postulacionId: post.id,
+      puestoTitulo: post.puestoTitulo,
+      candidatoNombreCompleto: `${post.candidatoApellido}, ${post.candidatoNombre}`,
+      fechaHora: String(c.fechaHora),
+      modalidad: String(c.modalidad),
+      estado: 'Creada',
+      participantesUsuarioIds: [],
+    }
+    reuniones.push(nueva)
+    return { status: 201, cuerpo: nueva }
+  },
+  'PUT /api/reuniones/:id': ({ params, cuerpo }) =>
+    buscar(reuniones, params.id, (r) => {
+      const c = cuerpo as Cuerpo
+      r.fechaHora = String(c.fechaHora ?? r.fechaHora)
+      r.modalidad = String(c.modalidad ?? r.modalidad)
+      r.estado = 'Modificada'
+    }),
+  'DELETE /api/reuniones/:id': ({ params }) =>
+    buscar(reuniones, params.id, (r) => {
+      r.estado = 'Cancelada'
+    }),
+
+  'GET /api/solicitudes-derechos': (p) => {
+    const estado = p.url.searchParams.get('estado')
+    const tipo = p.url.searchParams.get('tipo')
+    const filtradas = solicitudesDerechos.filter(
+      (s) => (!estado || s.estado === estado) && (!tipo || s.tipo === tipo),
+    )
+    return paginar(filtradas, p)
+  },
+  'POST /api/solicitudes-derechos': ({ cuerpo }) => {
+    const c = cuerpo as Cuerpo
+    const error = validar([[vacio(c.tipo), 'tipo', 'El tipo de solicitud es obligatorio.']])
+    if (error) return error
+    const ahora = new Date()
+    const venc = new Date(ahora.getTime() + 10 * 86400000)
+    const nueva: SolicitudDerechosDto = {
+      id: nuevoId(),
+      candidatoId: candidatos[0].id,
+      tipo: String(c.tipo),
+      estado: 'Pendiente',
+      fechaSolicitud: ahora.toISOString(),
+      fechaVencimientoLegal: venc.toISOString(),
+      fechaResolucion: null,
+      observaciones: String(c.observaciones ?? ''),
+    }
+    solicitudesDerechos.unshift(nueva)
+    return { status: 201, cuerpo: nueva }
+  },
+  'PATCH /api/solicitudes-derechos/:id': ({ params, cuerpo }) =>
+    buscar(solicitudesDerechos, params.id, (s) => {
+      const c = cuerpo as Cuerpo
+      s.estado = String(c.estado ?? 'Resuelta')
+      s.observaciones = String(c.observaciones ?? s.observaciones)
+      s.fechaResolucion = new Date().toISOString()
+    }),
+  'GET /api/mis-datos/exportar': () => {
+    const cand = candidatos[0]
+    const exp: ExportacionDatosCandidatoDto = {
+      candidatoId: cand.id,
+      email: cand.email,
+      nombre: cand.nombre,
+      apellido: cand.apellido,
+      tipoDocumento: cand.tipoDocumento,
+      numeroDocumento: cand.numeroDocumento,
+      telefono: cand.telefono,
+      anonimizado: cand.anonimizado,
+      fechaExportacion: new Date().toISOString(),
+      consentimientos: [
+        {
+          id: 'con-01',
+          versionTexto: '2026.1',
+          aceptaTratamientoDatos: true,
+          aceptaUsoIA: true,
+          fechaHora: '2026-10-10T13:55:00Z',
+        },
+      ],
+      postulaciones: postulaciones
+        .filter((p) => p.candidatoId === cand.id)
+        .map((p) => ({
+          postulacionId: p.id,
+          puestoId: p.puestoId,
+          puestoTitulo: p.puestoTitulo,
+          estado: p.estado,
+          fechaAlta: p.fechaAlta,
+        })),
+      evaluaciones: [],
+    }
+    return { cuerpo: exp }
+  },
+
+  'GET /api/auditoria': (p) => {
+    const entidad = p.url.searchParams.get('entidad')
+    const filtradas = entidad ? auditoria.filter((a) => a.entidad.toLowerCase().includes(entidad.toLowerCase())) : auditoria
+    return paginar(filtradas, p)
+  },
 }

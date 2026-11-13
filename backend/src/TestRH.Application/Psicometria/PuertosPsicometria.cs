@@ -15,6 +15,7 @@ public interface IEstadoEvaluacionLectura
 {
     Task<IReadOnlyList<EstadoEvaluacionPostulacionDto>> ObtenerPorPostulacionAsync(Guid postulacionId, CancellationToken ct = default);
     Task<Guid?> ObtenerPostulacionDeEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default);
+    Task<bool> EsAutodesbloqueadaAsync(Guid evaluacionId, CancellationToken ct = default) => Task.FromResult(false);
 }
 
 /// <summary>Repositorio del módulo de Psicometría y vínculo con Gestión. La atomicidad la da IUnidadDeTrabajo.</summary>

@@ -6,13 +6,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using TestRH.Application.Auditoria;
 using TestRH.Application.Auth;
+using TestRH.Application.Gestion;
+using TestRH.Application.IA;
 using TestRH.Application.Persistencia;
 using TestRH.Application.Psicometria;
 using TestRH.Domain.Psicometria;
 using TestRH.Infrastructure.Auth;
 using TestRH.Infrastructure.IA;
 using TestRH.Infrastructure.Identity;
+using TestRH.Infrastructure.Notificaciones;
 using TestRH.Infrastructure.Persistence;
 
 namespace TestRH.Infrastructure;
@@ -62,8 +66,12 @@ public static class DependencyInjection
             });
 
         services.AddSingleton(TimeProvider.System);
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddScoped<IIdentidadService, IdentidadService>();
+        services.Configure<AdminInicialOptions>(config.GetSection(AdminInicialOptions.Seccion));
+        services.AddHostedService<AdminInicialSeeder>();
 
         // Motor de corrección determinístico (Strategy + Factory Method) y repositorio de psicometría.
         services.AddSingleton<ICorrectorStrategy, CorrectorSumaSimpleStrategy>();
@@ -72,6 +80,24 @@ public static class DependencyInjection
         services.AddSingleton<ICorrectorFactory, CorrectorFactory>();
         services.AddScoped<IPsicometriaRepositorio, PsicometriaRepositorio>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+        services.AddScoped<IAuditoriaRepositorio, AuditoriaRepositorio>();
+        services.AddScoped<AuditoriaService>();
+        services.AddScoped<IAuditoriaRegistro>(sp => sp.GetRequiredService<AuditoriaService>());
+        services.AddScoped<IGestionRepositorio, GestionRepositorio>();
+        services.AddScoped<GestionService>();
+        services.AddScoped<IPerfilRequeridoLectura>(sp => sp.GetRequiredService<GestionService>());
+        services.AddScoped<IPostulacionLectura>(sp => sp.GetRequiredService<GestionService>());
+        services.Configure<ConsentimientoOptions>(config.GetSection(ConsentimientoOptions.Seccion));
+        services.AddScoped<ConsentimientoOptions>(sp => sp.GetRequiredService<IOptions<ConsentimientoOptions>>().Value);
+        services.AddScoped<ConsentimientoService>();
+        services.AddScoped<IConsentimientoVerificador>(sp => sp.GetRequiredService<ConsentimientoService>());
+        services.AddScoped<TableroService>();
+        services.AddScoped<DerechosDatosService>();
+        services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.Seccion));
+        services.AddScoped<IObservadorReunion, NotificadorCorreoReunion>();
+        services.AddScoped<IObservadorReunion, RegistradorBitacoraReunion>();
+        services.AddScoped<PublicadorEventosReunion>();
+        services.AddScoped<ReunionesService>();
 
         // Cadena de detectores de validez (Chain of Responsibility, RF-07): el orden de registro es el orden de la cadena.
         // Transitorios porque cada eslabón guarda su siguiente. Un detector nuevo es una clase y una línea más.

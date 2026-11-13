@@ -26,8 +26,10 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
     estado: 'Activo',
     acento: 'ambar',
     etiquetaCategoria: 'Seguimiento',
-    ruta: '/evaluaciones',
-    accion: 'Asignar y ver evaluaciones',
+    ruta: '/tablero',
+    accion: 'Abrir tablero',
+    rutaSecundaria: '/postulaciones',
+    accionSecundaria: 'Postulaciones',
   },
   {
     titulo: 'Instrumentos y baterías',
@@ -44,7 +46,7 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
   {
     titulo: 'Empresas y puestos',
     descripcion:
-      'Definición de puestos de trabajo y rangos requeridos por dimensión psicológica.',
+      'Definición de puestos de trabajo, reclutadores y rangos requeridos por dimensión psicológica.',
     estado: 'Activo',
     acento: 'indigo',
     etiquetaCategoria: 'Organización',
@@ -52,28 +54,36 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
     accion: 'Abrir gestión',
   },
   {
-    titulo: 'Perfil e informes asistidos por IA',
+    titulo: 'Evaluaciones y asignaciones',
     descripcion:
-      'Corrección determinística, contraste gráfico con el puesto y guía de entrevista sobre datos anonimizados.',
-    estado: 'Próxima etapa',
+      'Asignación de cuestionarios o baterías a postulantes, monitoreo de avance y acceso por código.',
+    estado: 'Activo',
     acento: 'cielo',
-    etiquetaCategoria: 'Análisis e IA',
+    etiquetaCategoria: 'Evaluación',
+    ruta: '/evaluaciones',
+    accion: 'Asignar evaluaciones',
   },
   {
     titulo: 'Agenda de reuniones',
     descripcion:
       'Programación de entrevistas con candidatos y notificaciones automáticas ante cambios.',
-    estado: 'Próxima etapa',
+    estado: 'Activo',
     acento: 'coral',
     etiquetaCategoria: 'Entrevistas',
+    ruta: '/reuniones',
+    accion: 'Ver agenda',
   },
   {
-    titulo: 'Validez y bitácora de auditoría',
+    titulo: 'Privacidad y auditoría',
     descripcion:
-      'Indicadores de consistencia y deseabilidad social de los protocolos y trazabilidad de accesos.',
+      'Gestión de solicitudes sobre datos personales y bitácora auditable de accesos y operaciones.',
     estado: 'Auditable',
     acento: 'esmeralda',
     etiquetaCategoria: 'Trazabilidad',
+    ruta: '/auditoria',
+    accion: 'Bitácora',
+    rutaSecundaria: '/solicitudes-derechos',
+    accionSecundaria: 'Solicitudes',
   },
 ]
 
@@ -92,9 +102,11 @@ const MODULOS_CANDIDATO: TarjetaModulo[] = [
     titulo: 'Próximas reuniones',
     descripcion:
       'Consultá la fecha, hora y modalidad de las entrevistas agendadas con el equipo de selección.',
-    estado: 'Sin entrevistas programadas',
+    estado: 'Activo',
     acento: 'coral',
     etiquetaCategoria: 'Agenda',
+    ruta: '/reuniones',
+    accion: 'Ver mis reuniones',
   },
   {
     titulo: 'Reporte devolutivo',
@@ -107,10 +119,12 @@ const MODULOS_CANDIDATO: TarjetaModulo[] = [
   {
     titulo: 'Privacidad y datos personales',
     descripcion:
-      'Tus datos identificatorios se separan de las respuestas psicométricas. Podés solicitar acceso, rectificación o supresión.',
-    estado: 'Consentimiento activo',
+      'Descargá tus datos o solicitá acceso, rectificación o supresión por anonimización en cualquier momento.',
+    estado: 'Activo',
     acento: 'esmeralda',
     etiquetaCategoria: 'Confidencialidad',
+    ruta: '/mis-datos',
+    accion: 'Gestionar mis datos',
   },
 ]
 
@@ -136,7 +150,9 @@ export function InicioPage() {
 
   const esGestion =
     usuario.rol === 'Reclutador' || usuario.rol === 'Empresa' || usuario.rol === 'Administrador'
-  const modulos = esGestion ? MODULOS_RECLUTADOR : MODULOS_CANDIDATO
+  const modulos = esGestion
+    ? MODULOS_RECLUTADOR.filter((m) => m.ruta !== '/auditoria' || usuario.rol === 'Administrador')
+    : MODULOS_CANDIDATO
 
   return (
     <div className="inicio">
@@ -153,14 +169,14 @@ export function InicioPage() {
               Ingresaste como <strong>{usuario.rol}</strong> con {usuario.email}.{' '}
               {esGestion
                 ? 'Desde este panel gestionás los procesos de selección, los cuestionarios situacionales y las baterías psicométricas.'
-                : 'Desde este espacio podés desbloquear y completar tus evaluaciones asignadas, ver tus entrevistas y descargar tu reporte devolutivo.'}
+                : 'Desde este espacio podés desbloquear y completar tus evaluaciones asignadas, ver tus entrevistas y gestionar tus datos personales.'}
             </p>
           </div>
           <div className="hero-acciones">
             {esGestion ? (
               <>
-                <Link to="/instrumentos" className="boton-hero-primario">
-                  Gestionar cuestionarios
+                <Link to="/tablero" className="boton-hero-primario">
+                  Abrir tablero
                 </Link>
                 <Link to="/evaluaciones" className="boton-hero-secundario">
                   Asignar evaluaciones
