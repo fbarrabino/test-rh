@@ -121,9 +121,12 @@ public sealed class ServicioAnalisisIA(
         if (!await PuedeAccederAsync(evaluacionId, usuarioId, rol, ct)) return new(ResultadoPedidoIA.NoEncontrada);
         if (await perfiles.ObtenerAsync(evaluacionId, ct) is null) return new(ResultadoPedidoIA.NoEncontrada);
 
-        // ponytail: NoDisponible en la consulta necesita el registro de solicitudes de IA-05; hasta entonces, Pendiente.
-        var informe = await informes.ObtenerAsync(evaluacionId, ct);
-        return new(ResultadoPedidoIA.Ok, informe is null ? SinContenido(evaluacionId, EstadosInformeIA.Pendiente) : ADto(informe));
+        // Un informe guardado gana aunque un intento posterior haya fallado (C-7, Estados).
+        if (await informes.ObtenerAsync(evaluacionId, ct) is { } informe) return new(ResultadoPedidoIA.Ok, ADto(informe));
+
+        var ultimo = await registro.ObtenerUltimoResultadoAsync(evaluacionId, ct);
+        var estado = ultimo is null or ResultadosSolicitudIA.Exitosa ? EstadosInformeIA.Pendiente : EstadosInformeIA.NoDisponible;
+        return new(ResultadoPedidoIA.Ok, SinContenido(evaluacionId, estado));
     }
 
     /// <summary>

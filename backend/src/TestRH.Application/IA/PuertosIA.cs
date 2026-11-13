@@ -36,13 +36,35 @@ public sealed record InformeIAGuardado(
     int DuracionMs,
     DateTime FechaGeneracion);
 
-/// <summary>Registro de cada llamada al proveedor (SolicitudIA): solo metadatos. Se completa en IA-05.</summary>
+/// <summary>Registro de cada llamada al proveedor (SolicitudIA): solo metadatos, nunca el contenido.</summary>
 public interface IRegistroSolicitudesIA
 {
+    /// <summary>
+    /// No lanza (salvo cancelación): si el registro no se puede guardar, la implementación lo deja en el log y sigue,
+    /// porque la generación del informe no depende de su registro (IA-05).
+    /// </summary>
     Task RegistrarAsync(SolicitudIARegistro solicitud, CancellationToken ct = default);
+
+    /// <summary>Resultado de la solicitud más reciente de la evaluación, o null si nunca se pidió.</summary>
+    Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, CancellationToken ct = default);
 }
 
 public sealed record SolicitudIARegistro(Guid Id, Guid EvaluacionId, DateTime FechaHora, string Resultado, string ModeloVersion, int DuracionMs);
+
+/// <summary>Lectura de SolicitudIA para el Administrador (IA-05): una página filtrada y los totales del mismo filtro.</summary>
+public interface ISolicitudesIALectura
+{
+    /// <summary>Página ordenada de la más reciente a la más antigua. <paramref name="pagina"/> empieza en 1.</summary>
+    Task<PaginaSolicitudesIA> ConsultarAsync(FiltroSolicitudesIA filtro, int pagina, int tamanioPagina, CancellationToken ct = default);
+}
+
+/// <summary>Fechas en UTC: <see cref="Desde"/> inclusive, <see cref="Hasta"/> exclusiva. Null: sin ese límite o todos los resultados.</summary>
+public sealed record FiltroSolicitudesIA(DateTime? Desde, DateTime? Hasta, string? Resultado);
+
+/// <summary>Las solicitudes de la página y, sobre todo el filtro, la cantidad y la duración sumada por resultado.</summary>
+public sealed record PaginaSolicitudesIA(IReadOnlyList<SolicitudIARegistro> Items, IReadOnlyList<TotalResultadoSolicitudIA> Totales);
+
+public sealed record TotalResultadoSolicitudIA(string Resultado, int Cantidad, long DuracionTotalMs);
 
 /// <summary>Valores de SolicitudIA.Resultado (ADR 0007).</summary>
 public static class ResultadosSolicitudIA
@@ -53,6 +75,9 @@ public static class ResultadosSolicitudIA
     public const string ProveedorNoDisponible = "ProveedorNoDisponible";
     public const string BloqueadaAnonimizacion = "BloqueadaAnonimizacion";
     public const string RechazadaGuardarrail = "RechazadaGuardarrail";
+
+    public static readonly IReadOnlyList<string> Todos =
+        [Exitosa, Error, Timeout, ProveedorNoDisponible, BloqueadaAnonimizacion, RechazadaGuardarrail];
 }
 
 /// <summary>Fallo del proveedor ya clasificado por el adaptador. El mensaje nunca incluye la clave ni el contenido.</summary>

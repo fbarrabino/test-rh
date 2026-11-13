@@ -29,7 +29,7 @@ Registro de cada llamada al proveedor de IA.
 | Id | uuid | No | PK | Identificador de la solicitud. | RF-10 |
 | EvaluacionId | uuid | No | FK | Evaluación consultada. | RF-10 |
 | FechaHora | datetime | No | — | Momento de la llamada. | RF-10 |
-| Resultado | string | No | — | Exitosa, Error, Timeout o ProveedorNoDisponible. | RF-10 |
+| Resultado | string | No | — | Exitosa, Error, Timeout, ProveedorNoDisponible, BloqueadaAnonimizacion o RechazadaGuardarrail (ADR 0007). | RF-10 |
 | ModeloVersion | string | No | — | Versión del modelo. | RF-10 |
 | DuracionMs | int | No | — | Duración en milisegundos. | RF-10 |
 

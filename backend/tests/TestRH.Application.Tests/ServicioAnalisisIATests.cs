@@ -215,9 +215,39 @@ public class ServicioAnalisisIATests
         Assert.NotEqual(registro.Solicitudes[0].Id, registro.Solicitudes[1].Id);
     }
 
+    [Fact]
+    public async Task La_duracion_de_cada_solicitud_y_del_informe_se_mide_con_el_reloj_inyectado()
+    {
+        var reloj = new RelojControlable(Ahora);
+        proveedor.AlLlamar = () => reloj.Avanzar(TimeSpan.FromMilliseconds(1500));
+        proveedor.Siguientes.Enqueue(RespuestaConVeredicto); // un rechazo y una regeneración: dos solicitudes
+        servicio = new(evaluaciones, postulaciones, perfiles, new ClienteIAAnonimizador(proveedor, new AuditoriaNula()),
+            informes, registro, reloj);
+
+        await GenerarComoReclutador();
+
+        Assert.Equal([1500, 1500], registro.Solicitudes.Select(s => s.DuracionMs)); // cada intento, por separado
+        Assert.Equal(3000, (await informes.ObtenerAsync(EvaluacionId))!.DuracionMs); // el informe, de punta a punta
+    }
+
+    [Fact]
+    public async Task Un_fallo_del_proveedor_queda_registrado_con_la_duracion_hasta_el_fallo()
+    {
+        var reloj = new RelojControlable(Ahora);
+        proveedor.AlLlamar = () => reloj.Avanzar(TimeSpan.FromMilliseconds(30000));
+        proveedor.Fallo = ResultadosSolicitudIA.Timeout;
+        servicio = new(evaluaciones, postulaciones, perfiles, new ClienteIAAnonimizador(proveedor, new AuditoriaNula()),
+            informes, registro, reloj);
+
+        await GenerarComoReclutador();
+
+        var solicitud = Assert.Single(registro.Solicitudes);
+        Assert.Equal((ResultadosSolicitudIA.Timeout, 30000, "sin-respuesta"), (solicitud.Resultado, solicitud.DuracionMs, solicitud.ModeloVersion));
+    }
+
     [Theory]
     [InlineData(RespuestaConVeredicto)]
-    [InlineData("""{ "resumen": "Perfil FICTICIO.", "guiaEntrevista": ["¿Por qué deberías ser seleccionado o descartado? Se recomienda contratar."] }""")]
+    [InlineData("""{ "resumen": "Perfil FICTICIO.", "guiaEntrevista":["¿Por qué deberías ser seleccionado o descartado? Se recomienda contratar."] }""")]
     public async Task Si_el_lenguaje_prohibido_persiste_el_texto_no_se_guarda_y_queda_no_disponible(string texto)
     {
         proveedor.Texto = texto;
@@ -255,6 +285,32 @@ public class ServicioAnalisisIATests
         Assert.Equal(ResultadoPedidoIA.NoDisponible, regenerado.Resultado);
         Assert.Equal(EstadosInformeIA.Generado, consultado.Informe!.Estado);
         Assert.Equal("Perfil FICTICIO con organización consolidada.", consultado.Informe.Contenido!.Resumen);
+    }
+
+    [Theory]
+    [InlineData(ResultadosSolicitudIA.Timeout)]
+    [InlineData(ResultadosSolicitudIA.ProveedorNoDisponible)]
+    public async Task Obtener_despues_de_un_intento_fallido_sin_informe_previo_devuelve_no_disponible(string fallo)
+    {
+        proveedor.Fallo = fallo;
+        await GenerarComoReclutador();
+
+        var consultado = await servicio.ObtenerInformeAsync(EvaluacionId, ReclutadorId, Roles.Reclutador);
+
+        Assert.Equal((ResultadoPedidoIA.Ok, EstadosInformeIA.NoDisponible), (consultado.Resultado, consultado.Informe!.Estado));
+        Assert.Null(consultado.Informe.Contenido);
+    }
+
+    [Fact]
+    public async Task Obtener_despues_de_un_intento_fallido_con_informe_previo_devuelve_el_anterior()
+    {
+        await GenerarComoReclutador();
+        proveedor.Fallo = ResultadosSolicitudIA.Timeout;
+        await GenerarComoReclutador();
+
+        var consultado = await servicio.ObtenerInformeAsync(EvaluacionId, ReclutadorId, Roles.Reclutador);
+
+        Assert.Equal(EstadosInformeIA.Generado, consultado.Informe!.Estado);
     }
 
     // ---------- Fakes de los contratos ----------
@@ -295,11 +351,13 @@ public class ServicioAnalisisIATests
         public string Texto { get; set; } = "";
         public Queue<string> Siguientes { get; } = []; // se usan antes que Texto, una por llamada
         public string? Fallo { get; set; }
+        public Action? AlLlamar { get; set; } // por ejemplo, avanzar el reloj lo que "tarda" el proveedor
 
         public Task<RespuestaClienteIA> GenerarAsync(SolicitudAnonimaIA solicitud, CancellationToken ct = default)
         {
             pasos.Add("proveedor");
             Recibidas.Add(solicitud);
+            AlLlamar?.Invoke();
             if (Fallo is not null) throw new FalloProveedorIAException(Fallo, "fallo simulado");
             return Task.FromResult(new RespuestaClienteIA(Siguientes.TryDequeue(out var t) ? t : Texto, "modelo-ficticio"));
         }
@@ -330,6 +388,9 @@ public class ServicioAnalisisIATests
             Solicitudes.Add(solicitud);
             return Task.CompletedTask;
         }
+
+        public Task<string?> ObtenerUltimoResultadoAsync(Guid evaluacionId, CancellationToken ct = default) =>
+            Task.FromResult(Solicitudes.LastOrDefault(s => s.EvaluacionId == evaluacionId)?.Resultado);
     }
 
     private sealed class AuditoriaNula : IAuditoriaRegistro
@@ -341,5 +402,15 @@ public class ServicioAnalisisIATests
     private sealed class RelojFijo(DateTime ahora) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => ahora;
+    }
+
+    /// <summary>Cronómetro manual: el tiempo solo pasa con <see cref="Avanzar"/>. Un tick = 1 ms.</summary>
+    private sealed class RelojControlable(DateTime ahora) : TimeProvider
+    {
+        private long milisegundos;
+        public void Avanzar(TimeSpan lapso) => milisegundos += (long)lapso.TotalMilliseconds;
+        public override DateTimeOffset GetUtcNow() => ahora.AddMilliseconds(milisegundos);
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => milisegundos;
     }
 }

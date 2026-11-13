@@ -89,8 +89,8 @@ Dueño: Oporto · Tareas: T4.2, T4.5 · Patrón: Adapter, Facade · BD: Solicitu
 > Proveedor sustituible sin tocar la lógica de negocio; ninguna salida expresa veredicto de aptitud ni recomendación de contratación; registro de cada solicitud (fecha, resultado, versión del modelo).
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-11 — Reporte devolutivo al candidato
 Dueño: Oporto · Tareas: T4.4 · Patrón: — · BD: ReporteDevolutivo
