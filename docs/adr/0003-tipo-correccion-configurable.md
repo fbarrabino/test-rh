@@ -1,7 +1,7 @@
 # ADR 0003 — Tipo de corrección configurable
 
 ## Estado
-Propuesto, pendiente de validación.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
 
 ## Contexto
 Se necesita agregar instrumentos sin reescribir el motor de corrección, que debe seguir siendo determinístico.

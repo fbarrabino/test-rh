@@ -2,17 +2,17 @@
 
 Esquema con identidad, empresas, puestos, postulaciones, consentimientos y derechos. Entidades: 11. Diagrama: [der-gestion.mmd](der-gestion.mmd).
 
-Convenciones: tipos lógicos uuid, string, int, decimal, boolean, datetime. Los valores de estados y tipos marcados como provisorios se definen en la implementación. La columna Req. indica los RF/RNF de docs/requerimientos.md que cubre cada campo.
+Convenciones: tipos lógicos uuid, string, int, decimal, boolean, datetime. Los valores de estados y tipos son los definitivos implementados en el dominio. La columna Req. indica los RF/RNF de docs/requerimientos.md que cubre cada campo.
 
 ### Usuario
 
-Cuenta de acceso. Abstrae ASP.NET Core Identity; no se modelan hash ni sal.
+Cuenta de acceso (tabla `Usuario` de ASP.NET Core Identity). Además de los campos de negocio, la tabla real tiene las columnas estándar de Identity (`UserName`, `NormalizedUserName`, `NormalizedEmail`, `EmailConfirmed`, `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`, `PhoneNumber`, `PhoneNumberConfirmed`, `TwoFactorEnabled`, `LockoutEnd`, `LockoutEnabled`, `AccessFailedCount`) y seis tablas auxiliares en el mismo esquema (`Rol`, `RolClaim`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioRol`, `UsuarioToken`). Los roles se guardan en `Rol`/`UsuarioRol`.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador del usuario. | RF-01, RNF-01 |
-| Email | string | No | UK | Correo de acceso, único. | RF-01, RNF-01 |
-| Rol | string | No | — | Administrador, Empresa, Reclutador o Candidato (provisorio). | RF-01, RNF-01 |
+| Email | string | No | UK | Correo de acceso, único. Al anonimizar al candidato (D-09) se reemplaza por `anonimizado-{candidatoId}@suprimido.local`, y se anula `PasswordHash` y se bloquea la cuenta. | RF-01, RNF-01 |
+| Rol | string | No | — | Administrador, Empresa, Reclutador o Candidato (vía `UsuarioRol`). | RF-01, RNF-01 |
 
 ### Empresa
 
@@ -25,7 +25,7 @@ Empresa cliente que publica puestos.
 | Cuit | string | No | — | CUIT de la empresa. | RF-02 |
 | Activa | boolean | No | — | Indica si la empresa está habilitada. | RF-02 |
 | FechaAlta | datetime | No | — | Fecha de alta. | RF-02 |
-| UsuarioId | uuid | Sí | FK, UK | Cuenta de acceso de la empresa (rol Empresa). Propuesto, a validar con el equipo. | RF-01 |
+| UsuarioId | uuid | Sí | FK, UK | Cuenta de acceso de la empresa (rol Empresa). Opcional, única cuando no es nula (D-04, ADR 0005). | RF-01 |
 
 ### Reclutador
 
@@ -94,7 +94,7 @@ Vínculo entre un candidato y un puesto. De ella cuelgan las evaluaciones.
 | PuestoId | uuid | No | FK, UK compuesta | Puesto al que se postula. | RF-02 |
 | CandidatoId | uuid | No | FK, UK compuesta | Candidato que se postula. | RF-02 |
 | ReclutadorId | uuid | No | FK | Reclutador responsable. | RF-02 |
-| Estado | string | No | — | Estado de la postulación (provisorio). | RF-02 |
+| Estado | string | No | — | `Registrada`, `EnEvaluacion`, `Evaluada`, `EnEntrevista` o `Cerrada` (ADR 0005 §6). | RF-02 |
 | FechaAlta | datetime | No | — | Fecha de la postulación. | RF-02 |
 
 Restricción: UK compuesta (PuestoId, CandidatoId).
@@ -108,8 +108,8 @@ Reunión asociada a una postulación.
 | Id | uuid | No | PK | Identificador de la reunión. | RF-12 |
 | PostulacionId | uuid | No | FK | Postulación a la que pertenece. | RF-12 |
 | FechaHora | datetime | No | — | Fecha y hora programadas. | RF-12 |
-| Modalidad | string | No | — | Modalidad de la reunión (provisorio). | RF-12 |
-| Estado | string | No | — | Estado de la reunión (provisorio). | RF-12 |
+| Modalidad | string | No | — | `Presencial` o `Virtual`. | RF-12 |
+| Estado | string | No | — | `Programada`, `Reprogramada`, `Realizada` o `Cancelada`. | RF-12 |
 
 ### ReunionParticipante
 
@@ -144,7 +144,7 @@ Solicitud del candidato sobre sus datos (acceso, rectificación o supresión).
 | Id | uuid | No | PK | Identificador de la solicitud. | RF-15 |
 | CandidatoId | uuid | No | FK | Candidato solicitante. | RF-15 |
 | Tipo | string | No | — | Acceso, Rectificacion o Supresion. | RF-15 |
-| Estado | string | No | — | Estado de la solicitud (provisorio). | RF-15 |
+| Estado | string | No | — | `Pendiente`, `EnRevision`, `Resuelta` o `Rechazada`. | RF-15 |
 | FechaSolicitud | datetime | No | — | Fecha de presentación. | RF-15 |
 | FechaResolucion | datetime | Sí | — | Fecha de resolución. | RF-15 |
 | Observaciones | string | No | — | Observaciones del resolutor. Sin datos personales innecesarios. | RF-15 |

@@ -1,6 +1,6 @@
 %% DER del esquema psicometria (T1.2). Sin columnas de identificacion (ADR 0001).
 %% Puesto y Postulacion son stubs del esquema gestion.
-%% ClaveCorreccion y Baremo: provisorios hasta T1.1.
+%% ClaveCorreccion y Baremo: valores cargados por instrumento (datos).
 erDiagram
     Puesto {
         uuid Id PK
@@ -40,21 +40,21 @@ erDiagram
         uuid Id PK
         uuid ItemId FK
         uuid DimensionId FK
-        decimal Peso "provisorio hasta T1.1"
-        boolean Invertido "provisorio hasta T1.1"
+        decimal Peso
+        boolean Invertido
     }
     Baremo {
         uuid Id PK
         uuid DimensionId FK
-        decimal PuntajeDesde "provisorio hasta T1.1"
-        decimal PuntajeHasta "provisorio hasta T1.1"
-        decimal Percentil "provisorio hasta T1.1"
-        string Descriptor "provisorio hasta T1.1"
+        decimal PuntajeDesde
+        decimal PuntajeHasta
+        decimal Percentil
+        string Descriptor
     }
     UmbralValidez {
         uuid Id PK
         uuid InstrumentoId FK
-        string Tipo "provisorio"
+        string Tipo "DESEABILIDAD_SOCIAL, LATENCIA_MIN_MS, LATENCIA_PROP_MAX, PATRON_LONGITUD_MAX, CONSISTENCIA_DIF_MAX"
         decimal Valor "definido por el profesional"
     }
     Bateria {
@@ -77,6 +77,7 @@ erDiagram
         datetime FechaInicio "null"
         datetime FechaEnvio "null"
         datetime FechaCorreccion "null"
+        boolean Autodesbloqueada
     }
     EvaluacionInstrumento {
         uuid EvaluacionId PK, FK
@@ -106,7 +107,7 @@ erDiagram
     ResultadoValidez {
         uuid Id PK
         uuid EvaluacionId FK
-        string Detector "provisorio"
+        string Detector "DESEABILIDAD_SOCIAL, LATENCIA, PATRON_MECANICO, CONSISTENCIA_INTERNA"
         decimal Valor
         decimal Umbral
         boolean Marcado

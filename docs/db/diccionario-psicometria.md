@@ -2,7 +2,7 @@
 
 Esquema con instrumentos, evaluaciones, respuestas y puntajes. No contiene columnas de identificación (ADR 0001). Entidades: 14. Diagrama: [der-psicometria.mmd](der-psicometria.mmd).
 
-Convenciones: tipos lógicos uuid, string, int, decimal, boolean, datetime. Los valores de estados y tipos marcados como provisorios se definen en la implementación. La columna Req. indica los RF/RNF de docs/requerimientos.md que cubre cada campo.
+Convenciones: tipos lógicos uuid, string, int, decimal, boolean, datetime. Los valores de estados y tipos son los definitivos implementados en el dominio. La columna Req. indica los RF/RNF de docs/requerimientos.md que cubre cada campo.
 
 ### Instrumento
 
@@ -60,28 +60,28 @@ Opción de respuesta de un ítem.
 
 ### ClaveCorreccion
 
-Clave que vincula un ítem con una dimensión. Provisoria hasta T1.1.
+Clave que vincula un ítem con una dimensión. Valores cargados por instrumento como datos (ficticios, aprobados por la cátedra): en la plantilla `INST-01-FICT` todos los pesos son 1 y los ítems inversos tienen `Invertido = true`.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador de la clave. | RF-03 |
 | ItemId | uuid | No | FK | Ítem corregido. | RF-03 |
 | DimensionId | uuid | No | FK | Dimensión a la que aporta. | RF-03 |
-| Peso | decimal | No | — | Peso del ítem (provisorio). | RF-03 |
-| Invertido | boolean | No | — | Indica si se puntúa de forma invertida (provisorio). | RF-03 |
+| Peso | decimal | No | — | Peso del ítem en la dimensión (1 en la plantilla). | RF-03 |
+| Invertido | boolean | No | — | Indica si se puntúa de forma invertida. | RF-03 |
 
 ### Baremo
 
-Tabla de interpretación de puntajes de una dimensión. Provisoria hasta T1.1.
+Tabla de interpretación de puntajes de una dimensión. Tramos ficticios por dimensión (en `INST-01-FICT`: Bajo = percentil 15, Medio = 50, Alto = 90).
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador del baremo. | RF-03 |
 | DimensionId | uuid | No | FK | Dimensión interpretada. | RF-03 |
-| PuntajeDesde | decimal | No | — | Límite inferior del tramo (provisorio). | RF-03 |
-| PuntajeHasta | decimal | No | — | Límite superior del tramo (provisorio). | RF-03 |
-| Percentil | decimal | No | — | Percentil asignado al tramo (provisorio). | RF-03 |
-| Descriptor | string | No | — | Descriptor del tramo (provisorio). | RF-03 |
+| PuntajeDesde | decimal | No | — | Límite inferior del tramo. | RF-03 |
+| PuntajeHasta | decimal | No | — | Límite superior del tramo. | RF-03 |
+| Percentil | decimal | No | — | Percentil asignado al tramo. | RF-03 |
+| Descriptor | string | No | — | Descriptor del tramo (`Bajo`, `Medio`, `Alto`). | RF-03 |
 
 ### UmbralValidez
 
@@ -91,8 +91,8 @@ Umbral de validez definido por el profesional para un instrumento.
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador del umbral. | RF-03, RF-07 |
 | InstrumentoId | uuid | No | FK | Instrumento al que aplica. | RF-03, RF-07 |
-| Tipo | string | No | — | Tipo de umbral (provisorio). | RF-03, RF-07 |
-| Valor | decimal | No | — | Valor del umbral definido por el profesional. | RF-03, RF-07 |
+| Tipo | string | No | — | `DESEABILIDAD_SOCIAL`, `LATENCIA_MIN_MS`, `LATENCIA_PROP_MAX`, `PATRON_LONGITUD_MAX` o `CONSISTENCIA_DIF_MAX`. | RF-03, RF-07 |
+| Valor | decimal | No | — | Valor del umbral. En las plantillas: `LATENCIA_MIN_MS` = 1500, `LATENCIA_PROP_MAX` = 0,30, `PATRON_LONGITUD_MAX` = 5 (VAL-04). | RF-03, RF-07 |
 
 ### Bateria
 
@@ -131,6 +131,7 @@ Evaluación asignada a una postulación. No contiene datos de identificación (A
 | FechaInicio | datetime | Sí | — | Inicio de la resolución. | RF-04 |
 | FechaEnvio | datetime | Sí | — | Envío de las respuestas. | RF-04 |
 | FechaCorreccion | datetime | Sí | — | Momento de la corrección. | RF-04 |
+| Autodesbloqueada | boolean | No | — | Indica que el reclutador evaluado por sí mismo (su propio candidato) habilitó la evaluación; el tablero la señala. | RF-04, RF-14 |
 
 ### EvaluacionInstrumento
 
@@ -184,7 +185,7 @@ Resultado de un detector de validez sobre una evaluación.
 |---|---|---|---|---|---|
 | Id | uuid | No | PK | Identificador del resultado. | RF-07 |
 | EvaluacionId | uuid | No | FK | Evaluación analizada. | RF-07 |
-| Detector | string | No | — | Detector aplicado (provisorio). | RF-07 |
+| Detector | string | No | — | `DESEABILIDAD_SOCIAL`, `LATENCIA`, `PATRON_MECANICO` o `CONSISTENCIA_INTERNA`. | RF-07 |
 | Valor | decimal | No | — | Valor obtenido. | RF-07 |
 | Umbral | decimal | No | — | Umbral con el que se comparó. | RF-07 |
 | Marcado | boolean | No | — | Verdadero si superó el umbral. | RF-07 |
