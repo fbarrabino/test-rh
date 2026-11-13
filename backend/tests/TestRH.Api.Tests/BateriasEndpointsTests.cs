@@ -200,4 +200,19 @@ public class BateriasEndpointsTests(TestRHFactory factory) : IClassFixture<TestR
         Assert.Equal(HttpStatusCode.Forbidden, (await CambiarEstadoAsync(otro, bateria.Id, false)).StatusCode);
         Assert.True((await LeerAsync(gestion, bateria.Id)).Activa);
     }
+
+    [Fact]
+    public async Task Reclutador_no_escribe_catalogo_403_y_puesto_inexistente_400_D07_C2()
+    {
+        var (rec, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
+        rec.DefaultRequestHeaders.Add("NoElevar", "1");
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await rec.PostAsJsonAsync("/api/instrumentos", EscenarioEvaluaciones.InstrumentoFicticio("D07-X"))).StatusCode);
+
+        var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+        var inst = await CrearInstrumentoAsync(admin);
+        var r = await admin.PostAsJsonAsync("/api/baterias", new CrearBateriaRequest(
+            "Batería puesto inexistente", Guid.NewGuid(), [new BateriaInstrumentoEntradaDto(inst.Id, 1)]));
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
 }

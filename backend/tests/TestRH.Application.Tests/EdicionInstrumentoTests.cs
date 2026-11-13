@@ -18,7 +18,7 @@ public class EdicionInstrumentoTests
     {
         repo = new RepositorioFalso(pasos);
         unidad = new UnidadDeTrabajoEspia(pasos, repo);
-        servicio = new InstrumentoService(repo, unidad);
+        servicio = new InstrumentoService(repo, unidad, new PuestosFake());
     }
 
     private static GuardarInstrumentoRequest Solicitud(string nombre, string enunciado, bool ordenOpcionRepetido = false, int items = 2) =>

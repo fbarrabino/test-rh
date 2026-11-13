@@ -34,8 +34,8 @@ Dueño: Barrabino · Tareas: T3.1 · Patrón: Factory Method · BD: Instrumento,
 > El profesional gestiona instrumentos (ítems, opciones, claves, baremos, indicadores de validez) y los agrupa en baterías ordenadas asociadas a puestos.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-04 — Asignación y rendición de evaluaciones
 Dueño: Barrabino · Tareas: T3.4, T2.4 · Patrón: State, Unit of Work · BD: Evaluacion, EvaluacionInstrumento, Respuesta
