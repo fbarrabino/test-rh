@@ -352,6 +352,8 @@ namespace TestRH.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FechaHora");
+
                     b.HasIndex("EvaluacionId", "FechaHora");
 
                     b.ToTable("SolicitudIA", "ia");

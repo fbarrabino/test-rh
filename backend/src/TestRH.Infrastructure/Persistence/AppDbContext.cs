@@ -112,6 +112,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(s => s.Resultado).HasMaxLength(40);
             e.Property(s => s.ModeloVersion).HasMaxLength(100);
             e.HasIndex(s => new { s.EvaluacionId, s.FechaHora });
+            e.HasIndex(s => s.FechaHora); // consulta del Administrador por rango de fechas (IA-05)
         });
     }
 

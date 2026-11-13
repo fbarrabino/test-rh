@@ -91,7 +91,47 @@ Sigue C-9: JWT Bearer, errores con ProblemDetails, fechas UTC ISO-8601, ids uuid
 | `PUT /evaluaciones/{evaluacionId}/reporte/revision` | Administrador | 204 · 409 si no hay reporte generado · 404 |
 | `GET /mis-evaluaciones/{evaluacionId}/reporte` | Candidato (solo lo suyo) | 200 `ReporteCandidatoDto` · 404 |
 
+| `GET /ia/solicitudes?desde=&hasta=&resultado=&page=&pageSize=` | Administrador | 200 `SolicitudesIAPaginaDto` · 400 ProblemDetails si un parámetro no es válido · 401 sin token · 403 cualquier otro rol |
+
 Las dos rutas de reporte para el Administrador (generar y leer para revisar) no estaban en la subpágina de contratos: se agregan porque la revisión profesional (D-07, D-16) necesita leer el reporte antes de marcarlo.
+
+### Consulta de solicitudes al proveedor (IA-05, RF-10)
+
+Una sola ruta devuelve la página y el resumen, los dos sobre el mismo filtro. Solo metadatos: nunca el prompt, la respuesta ni datos del candidato.
+
+| Parámetro | Por defecto | Regla |
+|---|---|---|
+| `desde` | sin límite | UTC ISO-8601 (por ejemplo `2026-11-01T00:00:00Z`), **inclusive**. |
+| `hasta` | sin límite | UTC ISO-8601, **exclusiva**: para incluir todo el 12/11 se pasa `2026-11-13T00:00:00Z`. No puede ser anterior a `desde`. |
+| `resultado` | todos | `Exitosa`, `Error`, `Timeout`, `ProveedorNoDisponible`, `BloqueadaAnonimizacion` o `RechazadaGuardarrail` (sin distinguir mayúsculas). |
+| `page` | 1 | 1 o mayor. |
+| `pageSize` | 20 | Entre 1 y 100. |
+
+Orden: de la solicitud más reciente a la más antigua.
+
+```ts
+type SolicitudesIAPaginaDto = {
+  items: {
+    id: string                 // id del intento (el mismo de la auditoría si lo bloqueó el decorador)
+    evaluacionId: string
+    fechaHora: string
+    resultado: string
+    modeloVersion: string      // 'sin-respuesta' si el proveedor no respondió
+    duracionMs: number
+  }[]
+  page: number
+  pageSize: number
+  total: number                // = resumen.cantidad
+  resumen: {
+    cantidad: number
+    duracionPromedioMs: number // redondeado al entero
+    tasaError: number          // 0 a 1, cuatro decimales: solicitudes cuyo resultado no es Exitosa / cantidad
+    porResultado: Record<string, number> // siempre los seis resultados, con 0 si no hubo
+  }
+}
+```
+
+Con el filtro vacío, el resumen queda en cero. Si el registro de una solicitud no se puede guardar, el informe sigue su curso: `SolicitudIARepositorio` no lanza, quita la fila del seguimiento de EF y deja una advertencia en el log con el id del intento y el resultado.
 
 ### Estados
 
@@ -174,7 +214,7 @@ Mientras tanto, el frontend trabaja con rutas falsas en `frontend/src/api/mocks/
 
 - **IA-02:** `POST` y `GET /evaluaciones/{evaluacionId}/informe` ya responden (`InformesIAController` → `IAnalisisIA`).
 - **IA-03:** prompt definitivo (`ServicioAnalisisIA.InstruccionesInforme`), guardarraíl con regeneración y `InformeIA` persistido con EF en `ia.InformeIA` (una fila por generación; vale la más reciente). La FK a `psicometria.Evaluacion` llega con las demás claves entre esquemas en INT-01.
-- **IA-05:** cada llamada al proveedor (y cada intento bloqueado por el decorador) queda en `ia.SolicitudIA` con fecha y hora, resultado, versión del modelo y duración; el `Id` es el del intento, el mismo de la auditoría. El `GET` devuelve `NoDisponible` si no hay informe y la solicitud más reciente no fue `Exitosa`. Mismo criterio de FK que IA-03.
+- **IA-05:** cada llamada al proveedor (y cada intento bloqueado por el decorador) queda en `ia.SolicitudIA` con fecha y hora, resultado, versión del modelo y duración; el `Id` es el del intento, el mismo de la auditoría. El `GET` devuelve `NoDisponible` si no hay informe y la solicitud más reciente no fue `Exitosa`. Mismo criterio de FK que IA-03. La duración se mide con el `TimeProvider` inyectado. El Administrador consulta las solicitudes en `GET /api/ia/solicitudes` (`SolicitudesIAController` → `IConsultaSolicitudesIA`); un fallo al guardar el registro no rompe la generación del informe.
 - **Contratos provisorios** (`TestRH.Infrastructure/IA/Provisorios.cs`, registrados con `TryAdd` para que la implementación real los reemplace):
   - C-6: puntajes por dimensión de la evaluación corregida, sin rango requerido ni marcas de validez (EVA-05 y EVA-06).
   - C-2: la postulación existente, sin empresa (GES-03). Por eso el reclutador accede solo a sus propias postulaciones y el rol Empresa todavía no accede.
