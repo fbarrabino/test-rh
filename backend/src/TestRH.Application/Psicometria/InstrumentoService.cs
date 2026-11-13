@@ -1,3 +1,4 @@
+using TestRH.Application.Persistencia;
 using TestRH.Domain.Psicometria;
 
 namespace TestRH.Application.Psicometria;
@@ -5,7 +6,7 @@ namespace TestRH.Application.Psicometria;
 /// <summary>
 /// Gestión de instrumentos psicológicos, versionado inmutable, importación C-12 y baterías (RF-03, EVA-01).
 /// </summary>
-public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogoInstrumentos
+public sealed class InstrumentoService(IPsicometriaRepositorio repo, IUnidadDeTrabajo unidadDeTrabajo) : ICatalogoInstrumentos
 {
     public async Task<IReadOnlyList<InstrumentoResumenDto>> ListarAsync(CancellationToken ct = default)
     {
@@ -64,7 +65,8 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogo
 
     /// <summary>
     /// ADR 0002: si la versión ya fue usada en una evaluación, es inmutable y editarla crea una versión nueva.
-    /// Si aún no fue usada, se actualiza en el lugar.
+    /// Si aún no fue usada, se actualiza en el lugar. En los dos casos es una sola unidad de trabajo (EVA-01):
+    /// si algo falla a mitad, no se confirma nada y el instrumento queda como estaba.
     /// </summary>
     public async Task<ResultadoOperacion<InstrumentoDetalleDto>> EditarAsync(Guid id, GuardarInstrumentoRequest req, CancellationToken ct = default)
     {
@@ -81,22 +83,27 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogo
             if (fueUsado)
             {
                 var ultimaVersion = await repo.ObtenerUltimaVersionAsync(actual.Codigo, ct);
-                var nuevaVersion = Instrumento.Crear(
-                    actual.Codigo,
-                    req.Nombre,
-                    ultimaVersion + 1,
-                    req.TipoCorreccion,
-                    req.Activo);
-                PoblarEstructura(nuevaVersion, req);
+                Instrumento? nuevaVersion = null;
+                await unidadDeTrabajo.EjecutarAsync(async ctUnidad =>
+                {
+                    nuevaVersion = Instrumento.Crear(
+                        actual.Codigo,
+                        req.Nombre,
+                        ultimaVersion + 1,
+                        req.TipoCorreccion,
+                        req.Activo);
+                    PoblarEstructura(nuevaVersion, req);
+                    await repo.AgregarInstrumentoAsync(nuevaVersion, ctUnidad);
+                }, ct);
 
-                await repo.AgregarInstrumentoAsync(nuevaVersion, ct);
-                await repo.GuardarCambiosAsync(ct);
-                return ResultadoOperacion<InstrumentoDetalleDto>.Ok(ADtoDetalle(nuevaVersion, usado: false));
+                return ResultadoOperacion<InstrumentoDetalleDto>.Ok(ADtoDetalle(nuevaVersion!, usado: false));
             }
 
-            actual.ActualizarDatos(req.Nombre, req.TipoCorreccion, req.Activo);
-            await repo.ReemplazarEstructuraInstrumentoAsync(actual, () => PoblarEstructura(actual, req), ct);
-            await repo.GuardarCambiosAsync(ct);
+            await unidadDeTrabajo.EjecutarAsync(async ctUnidad =>
+            {
+                actual.ActualizarDatos(req.Nombre, req.TipoCorreccion, req.Activo);
+                await repo.ReemplazarEstructuraInstrumentoAsync(actual, () => PoblarEstructura(actual, req), ctUnidad);
+            }, ct);
 
             return ResultadoOperacion<InstrumentoDetalleDto>.Ok(ADtoDetalle(actual, usado: false));
         }
@@ -256,6 +263,66 @@ public sealed class InstrumentoService(IPsicometriaRepositorio repo) : ICatalogo
         {
             return ResultadoOperacion<BateriaDto>.Fallo(ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Edita nombre e instrumentos de una batería (EVA-01). Solo instrumentos activos. Las evaluaciones ya asignadas
+    /// conservan sus instrumentos y versiones (copia en EvaluacionInstrumento). Null si la batería no existe (404).
+    /// </summary>
+    public async Task<ResultadoOperacion<BateriaDto>?> EditarBateriaAsync(Guid id, EditarBateriaRequest req, CancellationToken ct = default)
+    {
+        var bateria = await repo.ObtenerBateriaAsync(id, ct);
+        if (bateria is null) return null;
+
+        if (string.IsNullOrWhiteSpace(req.Nombre))
+            return ResultadoOperacion<BateriaDto>.Fallo("El nombre de la batería es obligatorio.");
+        if (req.Instrumentos is null || req.Instrumentos.Count == 0)
+            return ResultadoOperacion<BateriaDto>.Fallo("La batería debe incluir al menos un instrumento.");
+
+        var ids = req.Instrumentos.Select(i => i.InstrumentoId).Distinct().ToList();
+        var instrumentos = (await repo.ObtenerInstrumentosCompletosAsync(ids, ct)).ToDictionary(i => i.Id);
+        if (ids.Any(i => !instrumentos.ContainsKey(i)))
+            return ResultadoOperacion<BateriaDto>.Fallo("Uno de los instrumentos seleccionados no existe.");
+
+        try
+        {
+            bateria.Renombrar(req.Nombre);
+            bateria.ReemplazarInstrumentos(req.Instrumentos.Select(e => (instrumentos[e.InstrumentoId], e.Orden)).ToList());
+            await repo.GuardarCambiosAsync(ct);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return ResultadoOperacion<BateriaDto>.Fallo(ex.Message);
+        }
+
+        var todos = (await repo.ListarInstrumentosAsync(ct)).ToDictionary(i => i.Id);
+        return ResultadoOperacion<BateriaDto>.Ok(ADtoBateria(bateria, todos));
+    }
+
+    /// <summary>
+    /// Activa o desactiva una batería (EVA-01). No se activa si alguno de sus instrumentos está inactivo.
+    /// Una batería inactiva no se puede asignar ni desbloquear por código. Null si no existe (404).
+    /// </summary>
+    public async Task<ResultadoOperacion<BateriaDto>?> CambiarEstadoBateriaAsync(Guid id, bool activa, CancellationToken ct = default)
+    {
+        var bateria = await repo.ObtenerBateriaAsync(id, ct);
+        if (bateria is null) return null;
+
+        var todos = (await repo.ListarInstrumentosAsync(ct)).ToDictionary(i => i.Id);
+        if (activa)
+        {
+            var inactivos = bateria.Instrumentos
+                .Where(bi => !todos.TryGetValue(bi.InstrumentoId, out var inst) || !inst.Activo)
+                .Select(bi => todos.TryGetValue(bi.InstrumentoId, out var inst) ? inst.Nombre : "Instrumento inexistente")
+                .ToList();
+            if (inactivos.Count > 0)
+                return ResultadoOperacion<BateriaDto>.Fallo(
+                    $"No se puede activar la batería: tiene instrumentos inactivos ({string.Join(", ", inactivos)}).");
+        }
+
+        bateria.CambiarEstado(activa);
+        await repo.GuardarCambiosAsync(ct);
+        return ResultadoOperacion<BateriaDto>.Ok(ADtoBateria(bateria, todos));
     }
 
     // ---------- Contrato C-8: ICatalogoInstrumentos ----------

@@ -1,0 +1,55 @@
+{
+  "origen": "FICTICIO",
+  "instrumento": {
+    "codigo": "FICT-POND-01",
+    "nombre": "Cuestionario Ficticio de Suma Ponderada",
+    "tipoCorreccion": "SUMA_PONDERADA"
+  },
+  "dimensiones": [
+    { "codigo": "LID", "nombre": "Conducción ficticia" },
+    { "codigo": "PLA", "nombre": "Planificación ficticia" },
+    { "codigo": "REL", "nombre": "Relación ficticia" }
+  ],
+  "items": [
+    { "orden": 1, "enunciado": "Ítem ficticio 1: propongo un rumbo cuando el grupo duda.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] },
+    { "orden": 2, "enunciado": "Ítem ficticio 2: reparto tareas según lo que sabe cada uno.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] },
+    { "orden": 3, "enunciado": "Ítem ficticio 3: espero que otro tome la iniciativa.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] },
+    { "orden": 4, "enunciado": "Ítem ficticio 4: armo un cronograma antes de empezar.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] },
+    { "orden": 5, "enunciado": "Ítem ficticio 5: estimo cuánto me va a llevar cada tarea.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] },
+    { "orden": 6, "enunciado": "Ítem ficticio 6: improviso sobre la marcha sin planificar.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] },
+    { "orden": 7, "enunciado": "Ítem ficticio 7: escucho antes de responder.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] },
+    { "orden": 8, "enunciado": "Ítem ficticio 8: busco acuerdos cuando hay diferencias.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] },
+    { "orden": 9, "enunciado": "Ítem ficticio 9: reconozco en público el aporte de otros.", "esDeseabilidadSocial": false, "opciones": [
+      { "orden": 1, "texto": "Nada", "valor": 0 }, { "orden": 2, "texto": "Poco", "valor": 1 }, { "orden": 3, "texto": "Bastante", "valor": 2 }, { "orden": 4, "texto": "Mucho", "valor": 3 } ] }
+  ],
+  "claves": [
+    { "itemOrden": 1, "dimensionCodigo": "LID", "peso": 2, "invertido": false },
+    { "itemOrden": 2, "dimensionCodigo": "LID", "peso": 1.5, "invertido": false },
+    { "itemOrden": 3, "dimensionCodigo": "LID", "peso": 1, "invertido": true },
+    { "itemOrden": 4, "dimensionCodigo": "PLA", "peso": 1, "invertido": false },
+    { "itemOrden": 5, "dimensionCodigo": "PLA", "peso": 0.5, "invertido": false },
+    { "itemOrden": 6, "dimensionCodigo": "PLA", "peso": 2.5, "invertido": true },
+    { "itemOrden": 7, "dimensionCodigo": "REL", "peso": 1, "invertido": false },
+    { "itemOrden": 8, "dimensionCodigo": "REL", "peso": 1, "invertido": false },
+    { "itemOrden": 9, "dimensionCodigo": "REL", "peso": 3, "invertido": false }
+  ],
+  "baremos": [
+    { "dimensionCodigo": "LID", "puntajeDesde": 0, "puntajeHasta": 4, "percentil": 10, "descriptor": "Bajo" },
+    { "dimensionCodigo": "LID", "puntajeDesde": 5, "puntajeHasta": 9, "percentil": 50, "descriptor": "Medio" },
+    { "dimensionCodigo": "LID", "puntajeDesde": 9.5, "puntajeHasta": 13.5, "percentil": 85, "descriptor": "Alto" },
+    { "dimensionCodigo": "PLA", "puntajeDesde": 0, "puntajeHasta": 3, "percentil": 10, "descriptor": "Bajo" },
+    { "dimensionCodigo": "PLA", "puntajeDesde": 4, "puntajeHasta": 8, "percentil": 50, "descriptor": "Medio" },
+    { "dimensionCodigo": "PLA", "puntajeDesde": 8.5, "puntajeHasta": 12, "percentil": 90, "descriptor": "Alto" },
+    { "dimensionCodigo": "REL", "puntajeDesde": 0, "puntajeHasta": 5, "percentil": 20, "descriptor": "Bajo" },
+    { "dimensionCodigo": "REL", "puntajeDesde": 6, "puntajeHasta": 10, "percentil": 55, "descriptor": "Medio" },
+    { "dimensionCodigo": "REL", "puntajeDesde": 11, "puntajeHasta": 15, "percentil": 80, "descriptor": "Alto" }
+  ]
+}

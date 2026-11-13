@@ -17,6 +17,10 @@ Todas están en estado "Propuesto, pendiente de validación".
 - [ADR 0002 — Versionado de instrumentos](../adr/0002-versionado-instrumentos.md): una versión usada por una evaluación es inmutable; la evaluación guarda qué versión se rindió y el perfil del puesto se vincula por código.
 - [ADR 0003 — Tipo de corrección configurable](../adr/0003-tipo-correccion-configurable.md): `TipoCorreccion` resuelve el Factory Method; un instrumento nuevo con un algoritmo existente es solo datos.
 - [ADR 0004 — Supresión por anonimización](../adr/0004-supresion-por-anonimizacion.md): se anonimizan `Candidato` y su `Usuario` en lugar de borrar filas, y se conservan psicometría y auditoría sin identidad; pendiente de validación legal con la tutora.
+- [ADR 0006 — Motor de evaluación](../adr/0006-motor-de-evaluacion.md): motor de corrección determinístico en el dominio, con Strategy, Template Method y Factory Method resuelto por `TipoCorreccion`, y sus reglas vigentes.
+- [ADR 0007 — Integración de IA](../adr/0007-integracion-ia.md): proveedor Gemini detrás de un puerto, Decorator de anonimización por lista blanca, guardarraíles de contenido, modo degradado y registro de `SolicitudIA` solo con metadatos.
+
+Estado real de la implementación frente a este diseño: [estado-implementacion.md](../estado-implementacion.md).
 
 ## Cómo regenerar las imágenes
 

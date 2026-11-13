@@ -110,6 +110,32 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
         return Created("/api/baterias", resultado.Valor);
     }
 
+    [HttpPut("baterias/{id:guid}")]
+    [ProducesResponseType<BateriaDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> EditarBateria(Guid id, EditarBateriaRequest req, CancellationToken ct)
+    {
+        var resultado = await servicio.EditarBateriaAsync(id, req, ct);
+        if (resultado is null) return NotFound();
+        if (!resultado.Exito) return ErroresDeValidacion(resultado.Errores);
+
+        return Ok(resultado.Valor);
+    }
+
+    [HttpPatch("baterias/{id:guid}/estado")]
+    [ProducesResponseType<BateriaDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CambiarEstadoBateria(Guid id, CambiarEstadoBateriaRequest req, CancellationToken ct)
+    {
+        var resultado = await servicio.CambiarEstadoBateriaAsync(id, req.Activa, ct);
+        if (resultado is null) return NotFound();
+        if (!resultado.Exito) return ErroresDeValidacion(resultado.Errores);
+
+        return Ok(resultado.Valor);
+    }
+
     private ActionResult InvalidModel(IEnumerable<string> errores)
     {
         foreach (var e in errores) ModelState.AddModelError(string.Empty, e);
