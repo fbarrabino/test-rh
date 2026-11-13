@@ -25,6 +25,8 @@ export function RendirEvaluacionPage() {
   const [errores, setErrores] = useState<string[]>([])
   const [procesando, setProcesando] = useState(false)
   const [enviadaConExito, setEnviadaConExito] = useState(false)
+  // Revisión antes del envío definitivo (EVA-04): resumen de respuestas y confirmación final.
+  const [revisando, setRevisando] = useState(false)
 
   // Consentimiento informado
   const [aceptaTratamiento, setAceptaTratamiento] = useState(false)
@@ -132,6 +134,7 @@ export function RendirEvaluacionPage() {
   }
 
   function irAItem(nuevoIndice: number) {
+    setRevisando(false)
     setIndiceActual(nuevoIndice)
     inicioItemMs.current = marcaTiempoMs()
   }
@@ -266,7 +269,7 @@ export function RendirEvaluacionPage() {
                 className="boton-secundario"
                 onClick={() => navigate('/mis-evaluaciones')}
               >
-                Pausar y continuar más tarde
+                Guardar y salir
               </button>
             </div>
 
@@ -323,7 +326,7 @@ export function RendirEvaluacionPage() {
               </div>
             </div>
 
-            {itemActual && (
+            {!revisando && itemActual && (
               <div className="tarjeta-pregunta">
                 <h2 className="enunciado-pregunta">
                   {indiceActual + 1}. {itemActual.enunciado}
@@ -379,21 +382,73 @@ export function RendirEvaluacionPage() {
               </div>
             )}
 
-            <div className="pie-envio-evaluacion">
-              <p className="texto-secundario">
-                {todosRespondidos
-                  ? 'Ya respondiste todos los ítems. Podés revisar tus respuestas o enviar la evaluación definitiva.'
-                  : `Faltan responder ${totalItems - totalRespondidos} ítem(s) para habilitar el envío final.`}
-              </p>
-              <button
-                type="button"
-                className="boton-primario"
-                disabled={!todosRespondidos || procesando}
-                onClick={() => void manejarEnvioFinal()}
-              >
-                Enviar evaluación finalizada
-              </button>
-            </div>
+            {revisando ? (
+              <section className="revision-respuestas" aria-label="Revisión antes del envío">
+                <h2 className="inicio-subtitulo">Revisá tus respuestas antes de enviar</h2>
+                <ol className="lista-revision">
+                  {evaluacion.items.map((it, idx) => {
+                    const respuesta = evaluacion.respuestas.find((r) => r.itemId === it.id)
+                    const opcion = it.opciones.find((o) => o.id === respuesta?.opcionRespuestaId)
+                    return (
+                      <li key={it.id} className="fila-revision">
+                        <div>
+                          <p className="enunciado-revision">{it.enunciado}</p>
+                          <p className="texto-secundario">
+                            Tu respuesta: <strong>{opcion?.texto ?? 'Sin responder'}</strong>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="boton-secundario"
+                          onClick={() => irAItem(idx)}
+                          aria-label={`Cambiar la respuesta del ítem ${idx + 1}`}
+                        >
+                          Cambiar
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+                <p className="aviso-envio" role="note">
+                  Al confirmar, la evaluación se envía y se corrige. Después ya no vas a poder
+                  modificar tus respuestas.
+                </p>
+                <div className="pie-envio-evaluacion">
+                  <button
+                    type="button"
+                    className="boton-secundario"
+                    disabled={procesando}
+                    onClick={() => setRevisando(false)}
+                  >
+                    Volver a las preguntas
+                  </button>
+                  <button
+                    type="button"
+                    className="boton-primario"
+                    disabled={!todosRespondidos || procesando}
+                    onClick={() => void manejarEnvioFinal()}
+                  >
+                    Confirmar envío definitivo
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <div className="pie-envio-evaluacion">
+                <p className="texto-secundario">
+                  {todosRespondidos
+                    ? 'Ya respondiste todos los ítems. Revisá tus respuestas antes de enviar la evaluación.'
+                    : `Faltan responder ${totalItems - totalRespondidos} ítem(s) para habilitar el envío final. Tus respuestas se guardan al elegirlas: podés salir y retomar más tarde.`}
+                </p>
+                <button
+                  type="button"
+                  className="boton-primario"
+                  disabled={!todosRespondidos || procesando}
+                  onClick={() => setRevisando(true)}
+                >
+                  Revisar y enviar
+                </button>
+              </div>
+            )}
           </section>
         )}
       </main>

@@ -134,16 +134,26 @@ Definición adoptada el 13/11/2026 para cerrar EVA-05 con datos ficticios autori
 #### Persistencia y lectura
 - Tabla `psicometria.ResultadoValidez` (migración `ResultadoValidez`) con los campos del diccionario, FK a `Evaluacion` (cascade) e índice por `EvaluacionId`.
 - `GET /api/evaluaciones/{id}/validez` devuelve `ValidezEvaluacionDto(EvaluacionId, Estado, TieneMarcasValidez, Aviso, Resultados)` con `ResultadoValidezDto(Detector, Valor, Umbral, Marcado, Detalle)`. Solo `Reclutador` y `Administrador`, con el filtro de visibilidad descrito abajo. Evaluación ajena o inexistente = 404; `Empresa` y `Candidato` = 403 (el controlador no admite esos roles). Antes del envío definitivo la lista está vacía.
-- **Filtro de visibilidad vigente** (`EvaluacionService.PuedeAccederReclutadorAsync`, el mismo para `GET /api/evaluaciones` y para la validez). El Administrador ve todas. El Reclutador ve una evaluación si se cumple alguna de estas condiciones:
-  1. `Postulacion.ReclutadorId` es su `UsuarioId`. Es lo que guarda una asignación sin `PostulacionId`: `ObtenerOCrearPostulacionAsync` recibe el usuario que asigna.
-  2. `Postulacion.ReclutadorId` es su `ICurrentUser.ReclutadorId` (reclutador de Gestión, GES-02).
-  3. La empresa de la postulación, leída por C-2 (`IPostulacionLectura.ObtenerAsync` → `EmpresaId`), es su `ICurrentUser.EmpresaId`.
-  4. La postulación no tiene empresa y, además, la evaluación es `Autodesbloqueada` o el `ReclutadorId` de la postulación es el `UsuarioId` del candidato (autodesbloqueos anteriores a la columna `Autodesbloqueada`).
-- **Hueco conocido de EVA-04:**
-  - La condición 4 hace visibles, para **cualquier** reclutador de **cualquier** empresa, las evaluaciones autodesbloqueadas de postulaciones sin empresa. Entró con los commits `530804d` y `d1d1a5d`, con test en `PsicometriaEndpointsTests`.
-  - `ServicioAnalisisIA.PuedeAccederAsync` aplica la misma excepción de autodesbloqueo al informe de IA.
-  - Además, la postulación sigue siendo compartida: `ObtenerOCrearPostulacionAsync` reutiliza la postulación (`PuestoId`, `CandidatoId`) del puesto general (`Bateria.PuestoGeneralId`), así que un autodesbloqueo cae en la postulación que creó el primer reclutador.
-  - Se corrige en EVA-04, junto con la asociación de baterías a puestos reales (EVA-01).
+- **Aislamiento por empresa (EVA-04)**: `EvaluacionService.PuedeAccederReclutadorAsync`, el mismo filtro para `GET /api/evaluaciones` y para la validez. El Administrador ve todas.
+  - **Evaluación asignada:** el reclutador la ve si su postulación es visible para él. Eso ocurre si `Postulacion.ReclutadorId` es su `UsuarioId` o su `ICurrentUser.ReclutadorId` (reclutador de Gestión, GES-02), o si la empresa de la postulación, leída por C-2 (`IPostulacionLectura.ObtenerAsync` → `EmpresaId`), es su `ICurrentUser.EmpresaId`.
+  - **Evaluación autodesbloqueada:** pertenece a la empresa dueña del **puesto de la batería** (C-2 `ObtenerPuestoAsync`), no a quien creó la postulación. Sin puesto real (`Bateria.PuestoGeneralId`), solo la ve el Administrador. `ServicioAnalisisIA.PuedeAccederAsync` aplica la misma regla al informe de IA.
+  - Desde EVA-04 ya no existe la excepción que mostraba a cualquier reclutador las autodesbloqueadas sin empresa (commits `530804d` y `d1d1a5d`). Decisión del 13/11/2026: aislamiento estricto.
+- **Asignación (EVA-04)**: `EvaluacionService.AsignarAsync`.
+  - **Con `PostulacionId`:**
+    - la postulación tiene que existir, ser del candidato y ser visible para quien asigna; si no, la respuesta es **404**, igual que con un recurso de otra empresa (ADR 0005);
+    - la batería tiene que ser del mismo puesto («La batería no corresponde al puesto de la postulación», 400);
+    - un puesto real tiene que estar activo;
+    - un cuestionario suelto viaja en una batería de un solo instrumento **del puesto de la postulación**.
+  - **Sin `PostulacionId`:**
+    - se usa la postulación del puesto de la batería;
+    - si ya existe y es de otro reclutador u otra empresa, **no se reutiliza** (400, sin postulación compartida);
+    - si hay que crearla para un puesto real, ese puesto tiene que estar activo y ser de la empresa de quien asigna;
+    - la postulación nueva guarda el `ReclutadorId` de Gestión si lo hay y, si no, el `UsuarioId`.
+- **Listado para asignar** (`GET /api/candidatos` sin `page`, D-06): el Administrador ve todos los candidatos. El reclutador ve solo los que tienen al menos una postulación visible para él. Un candidato sin postulación se suma desde Gestión (alta con postulación) o se autodesbloquea por código.
+- **Autodesbloqueo por código** (`DesbloquearPorCodigoAsync`):
+  - el código de una batería deja la evaluación en el puesto de esa batería, que tiene que estar activo;
+  - el código de un cuestionario suelto usa solo baterías del puesto general, así que nunca suma al candidato al puesto de una empresa.
+- **Límite conocido:** el índice único (`PuestoId`, `CandidatoId`) admite una sola postulación general por candidato. Un autodesbloqueo del puesto general puede caer en la postulación general que creó un reclutador. Ese reclutador no ve la evaluación (regla de autodesbloqueo), pero el cambio de estado de la postulación al corregir la alcanza. Se resuelve asociando las baterías a puestos reales (EVA-01).
 - **El candidato nunca ve la validez**: ningún DTO del candidato tiene campos de validez (probado por reflexión y sobre las respuestas JSON de sus endpoints).
 
 ### Contratos
@@ -190,7 +200,7 @@ Cobertura con `XPlat Code Coverage` (solo `TestRH.Application.Tests`): `Detector
 - Validación de las preguntas anteriores y, según las respuestas, el ajuste del motor y de sus tests.
 - EVA-03, cerrado: 20 casos FICTICIOS calculados a mano por el equipo, sin discrepancias, aceptados por la cátedra como validación ([validacion/motor.md](../validacion/motor.md)).
 - EVA-05, hecho salvo consistencia interna: la cadena, `ResultadoValidez`, la migración, `TieneMarcasValidez` y el endpoint de lectura. Falta implementar la consistencia interna con la definición FICTICIA de este ADR (umbral `CONSISTENCIA_DIF_MAX`). Las preguntas 8 a 11, 13 y 14 siguen abiertas.
-- EVA-04: hueco de visibilidad de las autodesbloqueadas y postulación compartida (ver «Persistencia y lectura»).
+- EVA-04, cerrado: aislamiento por empresa, asignación contra el puesto de la postulación y sin postulación compartida (ver «Persistencia y lectura»). Queda el límite de la postulación general única por candidato.
 - EVA-06: contraste perfil vs. puesto y el contrato C-6 real, que hoy cubre un provisorio (`Infrastructure/IA/Provisorios.cs`). Escala y estados en [contratos-evaluacion.md](../arquitectura/contratos-evaluacion.md).
 - EVA-01: restricción de las escrituras de instrumentos y baterías al Administrador (D-07) y baterías asociadas a puestos reales. Ver «Hallazgos de EVA-01».
 - EVA-04, decidido: el envío, la corrección y la auditoría son una sola operación atómica y no se separan, porque una evaluación `Completada` nunca debe persistir sin puntajes. El bloqueo por baremo con hueco, que motivaba separarlos, se resolvió devolviendo percentil nulo (EVA-02).

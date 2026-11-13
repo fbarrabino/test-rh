@@ -500,7 +500,7 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
         var emailOriginal = sesionCand.Usuario.Email;
 
         // Asignar y rendir una evaluación completa para comprobar que psicometria se preserva tras la supresión
-        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesionCand.Usuario.Id);
+        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesionCand.Usuario);
         var urlEval = $"/api/mis-evaluaciones/{asignada.Id}";
         var iniciada = await (await clienteCandidato.PostAsJsonAsync($"{urlEval}/iniciar", new IniciarEvaluacionRequest(true, true)))
             .Content.ReadFromJsonAsync<EvaluacionParaRendirDto>();

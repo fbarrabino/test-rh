@@ -111,8 +111,7 @@ public class BateriasEndpointsTests(TestRHFactory factory) : IClassFixture<TestR
     {
         var (gestion, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (candidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        var candidatoId = (await gestion.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos"))!
-            .Single(c => c.UsuarioId == sesion.Usuario.Id).Id;
+        var candidatoId = sesion.Usuario.CandidatoId!.Value;
         var a = await CrearInstrumentoAsync(gestion);
         var bateria = await CrearBateriaAsync(gestion, a.Id);
 
@@ -156,8 +155,7 @@ public class BateriasEndpointsTests(TestRHFactory factory) : IClassFixture<TestR
     {
         var (gestion, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (candidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        var candidatoId = (await gestion.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos"))!
-            .Single(c => c.UsuarioId == sesion.Usuario.Id).Id;
+        var candidatoId = sesion.Usuario.CandidatoId!.Value;
         var v1 = await CrearInstrumentoAsync(gestion);
         var bateria = await CrearBateriaAsync(gestion, v1.Id);
 

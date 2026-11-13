@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { CLAVE_SESION } from '../sesion/Sesion'
 import { SESION, cuerpoEnviado, json, mockFetch, renderApp } from '../test/utilidades'
@@ -19,6 +19,49 @@ const INSTRUMENTO_FICTICIO = {
   cantidadItems: 2,
   usadoEnEvaluaciones: false,
 }
+
+const CANDIDATO_FICTICIO = {
+  id: '33333333-3333-3333-3333-333333333333',
+  usuarioId: '44444444-4444-4444-4444-444444444444',
+  nombre: 'Lucía',
+  apellido: 'Ficticia',
+  email: 'lucia.ficticia@example.com',
+}
+
+// Empresa y puesto FICTICIOS (EVA-04): la postulación del candidato a la que se asigna.
+const POSTULACION_FICTICIA = {
+  id: '66666666-6666-6666-6666-666666666666',
+  puestoId: '99999999-9999-9999-9999-999999999999',
+  puestoTitulo: 'Analista Ficticio de Operaciones',
+  empresaId: '12121212-1212-1212-1212-121212121212',
+  empresaRazonSocial: 'Logística Andina S.A. (FICTICIA)',
+  candidatoId: CANDIDATO_FICTICIO.id,
+  candidatoNombre: 'Lucía',
+  candidatoApellido: 'Ficticia',
+  candidatoEmail: CANDIDATO_FICTICIO.email,
+  reclutadorId: '13131313-1313-1313-1313-131313131313',
+  estado: 'EnEvaluacion',
+  fechaAlta: '2026-11-13T12:00:00Z',
+}
+
+const paginado = <T,>(items: T[]) => ({ items, total: items.length, page: 1, pageSize: 10 })
+
+const bateriaFicticia = (id: string, nombre: string, puestoId: string) => ({
+  id,
+  puestoId,
+  nombre,
+  activa: true,
+  instrumentos: [
+    {
+      instrumentoId: INSTRUMENTO_FICTICIO.id,
+      codigo: INSTRUMENTO_FICTICIO.codigo,
+      nombre: INSTRUMENTO_FICTICIO.nombre,
+      version: 1,
+      orden: 1,
+    },
+  ],
+  codigoAcceso: 'BAT-FICT',
+})
 
 describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
   it('lista los cuestionarios existentes y permite crear uno nuevo', async () => {
@@ -119,6 +162,7 @@ describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
       json([INSTRUMENTO_FICTICIO]),
       json([]),
       json([]),
+      json(paginado([POSTULACION_FICTICIA])),
       json(evaluacionCorregida, 201),
       json([candidato]),
       json([INSTRUMENTO_FICTICIO]),
@@ -131,21 +175,85 @@ describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Evaluaciones y asignaciones' }),
     ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('option', { name: /Analista Ficticio de Operaciones/ }),
+    ).toBeInTheDocument()
+    expect(fetchFalso.mock.calls[4][0]).toBe(
+      `/api/postulaciones?page=1&pageSize=10&candidatoId=${candidato.id}`,
+    )
 
     await usuario.click(screen.getByRole('button', { name: 'Asignar evaluación' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Evaluación "Batería — Cuestionario Ficticio de Competencias Laborales" asignada a Lucía Ficticia.',
     )
-    expect(fetchFalso.mock.calls[4][0]).toBe('/api/evaluaciones')
-    expect(cuerpoEnviado(fetchFalso, 4)).toEqual({
+    expect(fetchFalso.mock.calls[5][0]).toBe('/api/evaluaciones')
+    expect(cuerpoEnviado(fetchFalso, 5)).toEqual({
       candidatoId: candidato.id,
       instrumentoId: INSTRUMENTO_FICTICIO.id,
+      postulacionId: POSTULACION_FICTICIA.id,
     })
 
     expect(await screen.findByText('Organización y autonomía')).toBeInTheDocument()
     expect(screen.getByText('P85')).toBeInTheDocument()
     expect(screen.getByText('Alto')).toBeInTheDocument()
+  })
+
+  it('con una postulación elegida solo ofrece las baterías de su puesto y la envía junto a la batería', async () => {
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_RECLUTADOR))
+    const delPuesto = bateriaFicticia(
+      '14141414-1414-1414-1414-141414141414',
+      'Batería Ficticia de Operaciones',
+      POSTULACION_FICTICIA.puestoId,
+    )
+    const deOtroPuesto = bateriaFicticia(
+      '15151515-1515-1515-1515-151515151515',
+      'Batería Ficticia de Ventas',
+      '16161616-1616-1616-1616-161616161616',
+    )
+
+    const fetchFalso = mockFetch(
+      json([CANDIDATO_FICTICIO]),
+      json([INSTRUMENTO_FICTICIO]),
+      json([delPuesto, deOtroPuesto]),
+      json([]),
+      json(paginado([POSTULACION_FICTICIA])),
+      // La respuesta de la asignación no importa acá: solo se verifica el cuerpo enviado.
+      json({ title: 'Error ficticio', errors: { '': ['Error ficticio.'] } }, 400),
+    )
+
+    const usuario = renderApp('/evaluaciones')
+    expect(
+      await screen.findByRole('option', { name: /Analista Ficticio de Operaciones/ }),
+    ).toBeInTheDocument()
+
+    await usuario.selectOptions(screen.getByLabelText('Tipo de asignación'), 'bateria')
+    const selectorBateria = screen.getByLabelText('Batería a asignar')
+    expect(
+      within(selectorBateria).getByRole('option', { name: 'Batería Ficticia de Operaciones' }),
+    ).toBeInTheDocument()
+    expect(
+      within(selectorBateria).queryByRole('option', { name: 'Batería Ficticia de Ventas' }),
+    ).not.toBeInTheDocument()
+
+    // Sin postulación (puesto general) vuelven a ofrecerse todas las baterías activas.
+    await usuario.selectOptions(screen.getByLabelText('Postulación'), '')
+    expect(
+      within(screen.getByLabelText('Batería a asignar')).getByRole('option', {
+        name: 'Batería Ficticia de Ventas',
+      }),
+    ).toBeInTheDocument()
+
+    await usuario.selectOptions(screen.getByLabelText('Postulación'), POSTULACION_FICTICIA.id)
+    await usuario.click(screen.getByRole('button', { name: 'Asignar evaluación' }))
+
+    await waitFor(() => expect(fetchFalso.mock.calls.length).toBeGreaterThanOrEqual(6))
+    expect(fetchFalso.mock.calls[5][0]).toBe('/api/evaluaciones')
+    expect(cuerpoEnviado(fetchFalso, 5)).toEqual({
+      candidatoId: CANDIDATO_FICTICIO.id,
+      bateriaId: delPuesto.id,
+      postulacionId: POSTULACION_FICTICIA.id,
+    })
   })
 
   it('al apretar "Nuevo cuestionario" muestra las opciones "Crear uno desde cero" y "Usar plantilla"', async () => {
@@ -318,12 +426,31 @@ describe('Rendición de cuestionarios (Candidato)', () => {
     expect(cuerpoResp1.opcionRespuestaId).toBe(op2Id)
     expect(cuerpoResp1.latenciaMs).toBeGreaterThanOrEqual(1)
 
-    // Responder ítem 2 -> habilita el envío final
+    // Responder ítem 2 -> habilita la revisión antes del envío
     await usuario.click(screen.getByRole('radio', { name: /Siempre/i }))
 
-    const botonEnviar = screen.getByRole('button', { name: 'Enviar evaluación finalizada' })
-    await waitFor(() => expect(botonEnviar).toBeEnabled())
-    await usuario.click(botonEnviar)
+    const botonRevisar = screen.getByRole('button', { name: 'Revisar y enviar' })
+    await waitFor(() => expect(botonRevisar).toBeEnabled())
+    await usuario.click(botonRevisar)
+
+    // Revisión: muestra cada respuesta y pide confirmar; todavía no envió nada.
+    const revision = await screen.findByRole('region', { name: 'Revisión antes del envío' })
+    expect(within(revision).getAllByText('Siempre')).toHaveLength(2)
+    expect(within(revision).getByText(/ya no vas a poder modificar tus respuestas/)).toBeInTheDocument()
+    expect(fetchFalso).toHaveBeenCalledTimes(4)
+
+    // Volver a una pregunta desde la revisión y regresar.
+    await usuario.click(within(revision).getByRole('button', { name: 'Cambiar la respuesta del ítem 1' }))
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: '1. Planifico mis actividades semanales con anticipación.',
+      }),
+    ).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Revisar y enviar' }))
+
+    await usuario.click(await screen.findByRole('button', { name: 'Confirmar envío definitivo' }))
+    expect(fetchFalso.mock.calls[4][0]).toBe(`/api/mis-evaluaciones/${evalId}/enviar`)
 
     expect(
       await screen.findByRole('heading', {

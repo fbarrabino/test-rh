@@ -1281,6 +1281,55 @@ a:hover {
   border-top: 1px solid var(--borde);
 }
 
+/* EVA-04: revisión de respuestas antes del envío definitivo. */
+.revision-respuestas {
+  display: grid;
+  gap: 14px;
+}
+
+.lista-revision {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.fila-revision {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.enunciado-revision {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.aviso-envio {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--ocre);
+  background: rgb(226 169 59 / 0.12);
+  border-radius: 0 var(--radio) var(--radio) 0;
+}
+
+@media (max-width: 640px) {
+  .fila-revision {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pie-envio-evaluacion > button {
+    width: 100%;
+  }
+}
+
 .selector-apartado {
   max-width: 520px;
 }
