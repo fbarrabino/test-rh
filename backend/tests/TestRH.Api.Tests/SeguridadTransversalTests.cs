@@ -80,7 +80,9 @@ public class SeguridadTransversalTests(TestRHFactory factory) : IClassFixture<Te
             foreach (var rol in TodosLosRoles.Except(e.RolesPermitidos ?? []))
             {
                 if (e.RolesPermitidos is null) break; // cualquier usuario autenticado
-                var r = await EscenarioEvaluaciones.ClienteConRol(factory, rol).SendAsync(Pedido(e));
+                var cliente = EscenarioEvaluaciones.ClienteConRol(factory, rol);
+                cliente.DefaultRequestHeaders.Add("NoElevar", "1"); // la matriz verifica el rol real (D-07)
+                var r = await cliente.SendAsync(Pedido(e));
                 if (r.StatusCode != HttpStatusCode.Forbidden) fallos.Add($"{e.Metodo} {e.Plantilla} como {rol} → {(int)r.StatusCode}");
             }
         }
