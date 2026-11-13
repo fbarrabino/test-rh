@@ -841,6 +841,9 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("Autodesbloqueada")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("BateriaId")
                         .HasColumnType("uuid");
 

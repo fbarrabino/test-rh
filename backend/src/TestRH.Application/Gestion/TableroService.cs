@@ -53,10 +53,18 @@ public sealed class TableroService(
 
         if (currentUser.Rol != Roles.Administrador)
         {
-            if (currentUser.EmpresaId is null || currentUser.EmpresaId == Guid.Empty)
+            if (currentUser.EmpresaId is { } empUsuario && empUsuario != Guid.Empty)
+            {
+                especificacion = new DeLaEmpresaSpecification(empUsuario);
+            }
+            else if (currentUser.ReclutadorId is not null || currentUser.UsuarioId is not null)
+            {
+                especificacion = new PorReclutadorSinEmpresaSpecification(currentUser.UsuarioId, currentUser.ReclutadorId);
+            }
+            else
+            {
                 return new PaginadoDto<FilaTableroDto>([], 0, page, pageSize);
-
-            especificacion = new DeLaEmpresaSpecification(currentUser.EmpresaId.Value);
+            }
         }
         else if (filtro.EmpresaId is { } empFiltro && empFiltro != Guid.Empty)
         {

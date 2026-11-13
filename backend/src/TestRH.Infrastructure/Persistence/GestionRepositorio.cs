@@ -260,7 +260,11 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         }
         else if (reclutadorIdFiltro is { } recId && recId != Guid.Empty)
         {
-            query = query.Where(x => x.post.ReclutadorId == recId);
+            query = query.Where(x =>
+                x.post.ReclutadorId == recId ||
+                (x.puesto == null &&
+                    (x.post.ReclutadorId == x.cand.UsuarioId ||
+                     db.Evaluaciones.Any(ev => ev.PostulacionId == x.post.Id && ev.Autodesbloqueada))));
         }
 
         if (candidatoIdFiltro is { } candId && candId != Guid.Empty)
@@ -532,11 +536,13 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
                         EmpresaId = puesto != null ? puesto.EmpresaId : Guid.Empty,
                         EmpresaRazonSocial = emp != null ? emp.RazonSocial : "",
                         CandidatoId = post.CandidatoId,
+                        CandidatoUsuarioId = cand.UsuarioId,
                         CandidatoNombre = cand.Nombre ?? "Anonimizado",
                         CandidatoApellido = cand.Apellido ?? "",
                         CandidatoEmail = u.Email ?? "",
                         CandidatoDocumento = cand.NumeroDocumento ?? "",
                         ReclutadorId = post.ReclutadorId,
+                        TieneEvaluacionAutodesbloqueada = db.Evaluaciones.Any(ev => ev.PostulacionId == post.Id && ev.Autodesbloqueada),
                         EstadoPostulacion = post.Estado,
                         FechaAlta = post.FechaAlta,
                     };
@@ -682,7 +688,11 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         }
         else if (reclutadorIdFiltro is { } recId && recId != Guid.Empty)
         {
-            query = query.Where(x => x.post.ReclutadorId == recId);
+            query = query.Where(x =>
+                x.post.ReclutadorId == recId ||
+                (x.puesto == null &&
+                    (x.post.ReclutadorId == x.cand.UsuarioId ||
+                     db.Evaluaciones.Any(ev => ev.PostulacionId == x.post.Id && ev.Autodesbloqueada))));
         }
 
         var filas = await query

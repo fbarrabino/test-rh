@@ -15,13 +15,31 @@ public sealed class FilaTableroConsulta
     public Guid EmpresaId { get; init; }
     public string EmpresaRazonSocial { get; init; } = "";
     public Guid CandidatoId { get; init; }
+    public Guid CandidatoUsuarioId { get; init; }
     public string CandidatoNombre { get; init; } = "";
     public string CandidatoApellido { get; init; } = "";
     public string CandidatoEmail { get; init; } = "";
     public string CandidatoDocumento { get; init; } = "";
     public Guid ReclutadorId { get; init; }
+    public bool TieneEvaluacionAutodesbloqueada { get; init; }
     public string EstadoPostulacion { get; init; } = "";
     public DateTime FechaAlta { get; init; }
+}
+
+/// <summary>
+/// Filtra las filas de un reclutador sin empresa asignada (sus propias postulaciones y autodesbloqueos generales).
+/// </summary>
+public sealed class PorReclutadorSinEmpresaSpecification(Guid? usuarioId, Guid? reclutadorId) : Specification<FilaTableroConsulta>
+{
+    private readonly Guid? usuarioId = usuarioId is { } u && u != Guid.Empty ? u : null;
+    private readonly Guid? reclutadorId = reclutadorId is { } r && r != Guid.Empty ? r : null;
+
+    public override Expression<Func<FilaTableroConsulta, bool>> Criterio =>
+        fila =>
+            (usuarioId != null && fila.ReclutadorId == usuarioId.Value) ||
+            (reclutadorId != null && fila.ReclutadorId == reclutadorId.Value) ||
+            (fila.EmpresaId == Guid.Empty &&
+                (fila.ReclutadorId == fila.CandidatoUsuarioId || fila.TieneEvaluacionAutodesbloqueada));
 }
 
 /// <summary>

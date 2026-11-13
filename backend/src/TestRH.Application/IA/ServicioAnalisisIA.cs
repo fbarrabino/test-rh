@@ -146,6 +146,9 @@ public sealed class ServicioAnalisisIA(
             if (postulacion.ReclutadorId == usuarioId) return true;
             if (currentUser?.ReclutadorId is { } recId && recId != Guid.Empty && postulacion.ReclutadorId == recId)
                 return true;
+            if ((postulacion.EmpresaId is null || postulacion.EmpresaId == Guid.Empty)
+                && await evaluaciones.EsAutodesbloqueadaAsync(evaluacionId, ct))
+                return true;
         }
 
         return currentUser?.EmpresaId is { } empUsuario

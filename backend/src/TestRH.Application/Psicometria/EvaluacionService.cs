@@ -142,7 +142,7 @@ public sealed class EvaluacionService(
             if (postulacion is null) continue;
 
             candidatos.TryGetValue(postulacion.CandidatoId, out var cand);
-            if (!await PuedeAccederReclutadorAsync(postulacion, cand?.UsuarioId, usuarioId, esAdministrador, ct))
+            if (!await PuedeAccederReclutadorAsync(ev, postulacion, cand?.UsuarioId, usuarioId, esAdministrador, ct))
                 continue;
 
             baterias.TryGetValue(ev.BateriaId, out var bat);
@@ -259,7 +259,7 @@ public sealed class EvaluacionService(
             .Select(bi => (bi.InstrumentoId, bi.Orden))
             .ToList();
 
-        var nuevaEvaluacion = Evaluacion.Asignar(postulacion.Id, bateria.Id, snapshotVersiones, ahora);
+        var nuevaEvaluacion = Evaluacion.Asignar(postulacion.Id, bateria.Id, snapshotVersiones, ahora, autodesbloqueada: true);
         await repo.AgregarEvaluacionAsync(nuevaEvaluacion, ct);
         await repo.GuardarCambiosAsync(ct);
 
@@ -503,7 +503,7 @@ public sealed class EvaluacionService(
         if (postulacion is null) return null;
 
         var candidato = await repo.ObtenerCandidatoPorIdAsync(postulacion.CandidatoId, ct);
-        if (!await PuedeAccederReclutadorAsync(postulacion, candidato?.UsuarioId, usuarioId, esAdministrador, ct))
+        if (!await PuedeAccederReclutadorAsync(evaluacion, postulacion, candidato?.UsuarioId, usuarioId, esAdministrador, ct))
             return null;
 
         var resultados = await validez.ListarAsync(evaluacion.Id, ct);
@@ -542,9 +542,16 @@ public sealed class EvaluacionService(
         return ev?.PostulacionId;
     }
 
+    public async Task<bool> EsAutodesbloqueadaAsync(Guid evaluacionId, CancellationToken ct = default)
+    {
+        var ev = await repo.ObtenerEvaluacionCompletaAsync(evaluacionId, ct);
+        return ev?.Autodesbloqueada ?? false;
+    }
+
     // ---------- Auxiliares privados ----------
 
     private async Task<bool> PuedeAccederReclutadorAsync(
+        Evaluacion evaluacion,
         Postulacion postulacion,
         Guid? candidatoUsuarioId,
         Guid usuarioId,
@@ -556,15 +563,20 @@ public sealed class EvaluacionService(
         if (currentUser?.ReclutadorId is { } recId && recId != Guid.Empty && postulacion.ReclutadorId == recId)
             return true;
 
-        if (currentUser?.EmpresaId is { } empUsuario && empUsuario != Guid.Empty && postulacionLectura is not null)
+        Guid? postulacionEmpresaId = null;
+        if (postulacionLectura is not null)
         {
             var lectura = await postulacionLectura.ObtenerAsync(postulacion.Id, ct);
-            if (lectura?.EmpresaId == empUsuario)
-                return true;
+            postulacionEmpresaId = lectura?.EmpresaId;
         }
 
-        // Autodesbloqueo por código sin reclutador asignado (postulación creada con el UsuarioId del candidato).
-        if (candidatoUsuarioId is { } candUserId && postulacion.ReclutadorId == candUserId)
+        if (currentUser?.EmpresaId is { } empUsuario && empUsuario != Guid.Empty && postulacionEmpresaId == empUsuario)
+            return true;
+
+        // Autodesbloqueo por código en puesto general (sin empresa): visible para cualquier reclutador,
+        // incluso si el candidato ya tenía una postulación general previa con otro reclutador.
+        var sinEmpresa = postulacionEmpresaId is null || postulacionEmpresaId == Guid.Empty;
+        if (sinEmpresa && (evaluacion.Autodesbloqueada || (candidatoUsuarioId is { } candUserId && postulacion.ReclutadorId == candUserId)))
             return true;
 
         return false;

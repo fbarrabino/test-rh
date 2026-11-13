@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using TestRH.Application.Auth;
+using TestRH.Application.Gestion;
 using TestRH.Application.Psicometria;
 using TestRH.Domain;
 using TestRH.Domain.Psicometria;
@@ -266,5 +267,41 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
         var reinstalado = (await rReinstalar.Content.ReadFromJsonAsync<InstrumentoDetalleDto>())!;
         Assert.Equal(instalado.Id, reinstalado.Id);
         Assert.Equal(1, reinstalado.Version);
+    }
+
+    [Fact]
+    public async Task Autodesbloqueo_con_postulacion_previa_es_visible_para_otros_reclutadores_en_evaluaciones_y_tablero()
+    {
+        var (recA, _) = await CrearClienteConRolAsync(Roles.Reclutador);
+        var (recB, _) = await CrearClienteConRolAsync(Roles.Reclutador);
+        var (cand, sesionCand) = await CrearClienteConRolAsync(Roles.Candidato);
+
+        var rInst2 = await recA.PostAsJsonAsync("/api/instrumentos", SolicitudInstrumentoFicticio("AUTODESB-2"));
+        Assert.Equal(HttpStatusCode.Created, rInst2.StatusCode);
+
+        // 1. Reclutador A asigna un test: crea la postulación general asociada a Reclutador A.
+        var asignada = await EscenarioEvaluaciones.AsignarAsync(recA, sesionCand.Usuario.Id);
+
+        // Reclutador B NO ve la evaluación asignada por Reclutador A.
+        var evalsBAntes = await recB.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        Assert.DoesNotContain(evalsBAntes!, e => e.Id == asignada.Id);
+
+        // 2. El candidato autodesbloquea otro cuestionario por código (reutiliza la postulación general).
+        var rDesb = await cand.PostAsJsonAsync("/api/mis-evaluaciones/desbloquear",
+            new DesbloquearEvaluacionRequest("AUTODESB-2"));
+        Assert.Equal(HttpStatusCode.Created, rDesb.StatusCode);
+        var autodesbloqueada = (await rDesb.Content.ReadFromJsonAsync<EvaluacionCandidatoResumenDto>())!;
+
+        // Reclutador B ahora SÍ ve la evaluación autodesbloqueada en /api/evaluaciones,
+        // pero sigue sin ver la asignada privadamente por Reclutador A.
+        var evalsBDespues = await recB.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        Assert.Contains(evalsBDespues!, e => e.Id == autodesbloqueada.Id);
+        Assert.DoesNotContain(evalsBDespues!, e => e.Id == asignada.Id);
+
+        // Tanto Reclutador A como Reclutador B (sin empresa) ven el seguimiento en /api/tablero y /api/postulaciones.
+        var tableroA = await recA.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>("/api/tablero");
+        var tableroB = await recB.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>("/api/tablero");
+        Assert.Contains(tableroA!.Items, f => f.CandidatoEmail == sesionCand.Usuario.Email);
+        Assert.Contains(tableroB!.Items, f => f.CandidatoEmail == sesionCand.Usuario.Email);
     }
 }

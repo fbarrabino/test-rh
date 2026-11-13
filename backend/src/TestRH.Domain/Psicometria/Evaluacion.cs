@@ -83,6 +83,7 @@ public class Evaluacion
     public Guid PostulacionId { get; private set; }
     public Guid BateriaId { get; private set; }
     public string Estado { get; private set; } = EstadosEvaluacion.Asignada;
+    public bool Autodesbloqueada { get; private set; }
     public DateTime FechaAsignacion { get; private set; }
     public DateTime? FechaInicio { get; private set; }
     public DateTime? FechaEnvio { get; private set; }
@@ -102,7 +103,8 @@ public class Evaluacion
         Guid postulacionId,
         Guid bateriaId,
         IReadOnlyCollection<(Guid InstrumentoId, int Orden)> versionesInstrumentos,
-        DateTime fechaAsignacion)
+        DateTime fechaAsignacion,
+        bool autodesbloqueada = false)
     {
         if (postulacionId == Guid.Empty) throw new ArgumentException("La postulación es obligatoria.", nameof(postulacionId));
         if (bateriaId == Guid.Empty) throw new ArgumentException("La batería es obligatoria.", nameof(bateriaId));
@@ -115,6 +117,7 @@ public class Evaluacion
             PostulacionId = postulacionId,
             BateriaId = bateriaId,
             Estado = EstadosEvaluacion.Asignada,
+            Autodesbloqueada = autodesbloqueada,
             FechaAsignacion = fechaAsignacion,
         };
 
