@@ -1,0 +1,35 @@
+import { screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { crearFetchFalso } from '../api/mocks/servidorFalso'
+import { ESCENARIOS_IA, rutasIA } from '../api/mocks/iaFicticia'
+import { renderApp, SESION } from '../test/utilidades'
+
+function iniciar(ruta: string, rol = 'Reclutador') {
+  localStorage.setItem('testrh.sesion', JSON.stringify({ ...SESION, usuario: { ...SESION.usuario, rol } }))
+  sessionStorage.setItem('testrh.sesion', JSON.stringify({ ...SESION, usuario: { ...SESION.usuario, rol } }))
+  vi.stubGlobal('fetch', crearFetchFalso(rutasIA, vi.fn()))
+  return renderApp(ruta)
+}
+afterEach(() => vi.unstubAllGlobals())
+
+describe('IA-07', () => {
+  it('informe generado con leyenda de no veredicto', async () => {
+    iniciar(`/evaluaciones/${ESCENARIOS_IA.generado}/informe`)
+    expect(await screen.findByText(/Guía de entrevista/)).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent(/no emite veredictos/)
+  })
+  it('informe no disponible ofrece reintentar', async () => {
+    iniciar(`/evaluaciones/${ESCENARIOS_IA.noDisponible}/informe`)
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeEnabled()
+  })
+  it('reporte sin revisar no muestra contenido', async () => {
+    iniciar(`/mis-evaluaciones/${ESCENARIOS_IA.reporteSinRevisar}/reporte`, 'Candidato')
+    expect(await screen.findByText(/en revisión/)).toBeInTheDocument()
+    expect(screen.queryByText(/fortalezas/i)).toBeNull()
+  })
+  it('reporte revisado muestra aviso de IA y sin veredicto', async () => {
+    iniciar(`/mis-evaluaciones/${ESCENARIOS_IA.reporteRevisado}/reporte`, 'Candidato')
+    await waitFor(() => expect(screen.getByRole('note')).toHaveTextContent(/inteligencia artificial/))
+    expect(document.body.textContent).not.toMatch(/\bapto\b|no apto|puesto/i)
+  })
+})
