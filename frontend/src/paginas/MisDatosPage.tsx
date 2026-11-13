@@ -35,7 +35,7 @@ export function MisDatosPage() {
   const [observaciones, setObservaciones] = useState('')
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
-  const [tipoDocumento, setTipoDocumento] = useState('DNI')
+  const [tipoDocumento, setTipoDocumento] = useState('')
   const [numeroDocumento, setNumeroDocumento] = useState('')
   const [telefono, setTelefono] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -56,7 +56,7 @@ export function MisDatosPage() {
         setExportacion(datos)
         setNombre(datos.nombre ?? '')
         setApellido(datos.apellido ?? '')
-        setTipoDocumento(datos.tipoDocumento ?? 'DNI')
+        setTipoDocumento(datos.tipoDocumento ?? '')
         setNumeroDocumento(datos.numeroDocumento ?? '')
         setTelefono(datos.telefono ?? '')
         setSolicitudes(sols.items)
@@ -97,6 +97,10 @@ export function MisDatosPage() {
 
     if (tipo === 'Rectificacion' && (!nombre.trim() || !apellido.trim())) {
       setErrores(['Para rectificar tus datos debés completar nombre y apellido.'])
+      return
+    }
+    if (tipo === 'Rectificacion' && Boolean(tipoDocumento.trim()) !== Boolean(numeroDocumento.trim())) {
+      setErrores(['Si informás documento, debés indicar tanto el tipo (DNI o CUIL) como el número.'])
       return
     }
 
@@ -258,12 +262,16 @@ export function MisDatosPage() {
                 </div>
                 <div className="campo">
                   <label htmlFor="rect-tdoc">Tipo de documento</label>
-                  <input
+                  <select
                     id="rect-tdoc"
-                    type="text"
+                    className="campo-select"
                     value={tipoDocumento}
                     onChange={(e) => setTipoDocumento(e.target.value)}
-                  />
+                  >
+                    <option value="">Sin especificar</option>
+                    <option value="DNI">DNI</option>
+                    <option value="CUIL">CUIL</option>
+                  </select>
                 </div>
                 <div className="campo">
                   <label htmlFor="rect-ndoc">Número de documento</label>

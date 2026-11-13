@@ -54,7 +54,7 @@ export function PostulacionesPage() {
   const [nuevoNombre, setNuevoNombre] = useState('')
   const [nuevoApellido, setNuevoApellido] = useState('')
   const [nuevoEmail, setNuevoEmail] = useState('')
-  const [nuevoTipoDoc, setNuevoTipoDoc] = useState('DNI')
+  const [nuevoTipoDoc, setNuevoTipoDoc] = useState('')
   const [nuevoNroDoc, setNuevoNroDoc] = useState('')
   const [nuevoTelefono, setNuevoTelefono] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -136,6 +136,11 @@ export function PostulacionesPage() {
         await crearPostulacion(sesion.token, { puestoId: puestoAltaId, candidatoId: candidatoAltaId })
         setMensajeExito('Postulación registrada correctamente.')
       } else {
+        if (Boolean(nuevoTipoDoc.trim()) !== Boolean(nuevoNroDoc.trim())) {
+          setErrores(['Si informás documento, debés indicar tanto el tipo (DNI o CUIL) como el número.'])
+          setGuardando(false)
+          return
+        }
         await crearCandidato(sesion.token, {
           nombre: nuevoNombre.trim(),
           apellido: nuevoApellido.trim(),
@@ -148,6 +153,7 @@ export function PostulacionesPage() {
         setNuevoNombre('')
         setNuevoApellido('')
         setNuevoEmail('')
+        setNuevoTipoDoc('')
         setNuevoNroDoc('')
         setNuevoTelefono('')
         if (puedeElegirCandidato) {
@@ -315,12 +321,16 @@ export function PostulacionesPage() {
                   </div>
                   <div className="campo">
                     <label htmlFor="cand-tdoc">Tipo de documento</label>
-                    <input
+                    <select
                       id="cand-tdoc"
-                      type="text"
+                      className="campo-select"
                       value={nuevoTipoDoc}
                       onChange={(e) => setNuevoTipoDoc(e.target.value)}
-                    />
+                    >
+                      <option value="">Sin especificar</option>
+                      <option value="DNI">DNI</option>
+                      <option value="CUIL">CUIL</option>
+                    </select>
                   </div>
                   <div className="campo">
                     <label htmlFor="cand-ndoc">Número de documento</label>

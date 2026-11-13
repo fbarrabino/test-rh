@@ -159,6 +159,46 @@ describe('Pantallas operativas de Gestión (GES-04, GES-06, GES-07, GES-08, GES-
     expect(fetchFalso.mock.calls[2][0]).toBe('/api/solicitudes-derechos')
   })
 
+  it('mis datos ofrece opciones DNI y CUIL en Tipo de documento al solicitar rectificacion', async () => {
+    conRol('Candidato')
+    const exportacion = {
+      candidatoId: 'c1',
+      email: 'cand@example.com',
+      nombre: 'Cand',
+      apellido: 'Fict',
+      tipoDocumento: 'DNI',
+      numeroDocumento: '11111111',
+      telefono: null,
+      anonimizado: false,
+      fechaExportacion: '2026-11-12T10:00:00Z',
+      consentimientos: [],
+      postulaciones: [],
+      evaluaciones: [],
+    }
+    const fetchFalso = mockFetch(
+      json(exportacion),
+      pagina([]),
+      json({ id: 's2', candidatoId: 'c1', tipo: 'Rectificacion', estado: 'Pendiente', fechaSolicitud: '2026-11-12T10:00:00Z', fechaVencimientoLegal: '2026-11-19T10:00:00Z', fechaResolucion: null, observaciones: '' }, 201),
+      pagina([]),
+    )
+
+    const usuario = renderApp('/mis-datos')
+    await screen.findByText('cand@example.com')
+    await usuario.selectOptions(screen.getByLabelText('Tipo de solicitud'), 'Rectificacion')
+
+    const selectorDoc = screen.getByLabelText('Tipo de documento') as HTMLSelectElement
+    expect(Array.from(selectorDoc.options).map((o) => o.value)).toEqual(['', 'DNI', 'CUIL'])
+
+    await usuario.selectOptions(selectorDoc, 'CUIL')
+    await usuario.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Solicitud registrada')
+    expect(cuerpoEnviado(fetchFalso, 2)).toMatchObject({
+      tipo: 'Rectificacion',
+      rectificacion: { tipoDocumento: 'CUIL', numeroDocumento: '11111111' },
+    })
+  })
+
   it('auditoria muestra eventos solo lectura para Administrador con filtro por entidad', async () => {
     conRol('Administrador')
     const entrada = {

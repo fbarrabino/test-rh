@@ -169,7 +169,16 @@ function SeccionCandidatos({ token, puedeEditar }: { token: string; puedeEditar:
       campos={[
         { nombre: 'nombre', etiqueta: 'Nombre' },
         { nombre: 'apellido', etiqueta: 'Apellido' },
-        { nombre: 'tipoDocumento', etiqueta: 'Tipo de documento' },
+        {
+          nombre: 'tipoDocumento',
+          etiqueta: 'Tipo de documento',
+          tipo: 'select',
+          opciones: [
+            { valor: '', texto: 'Sin especificar' },
+            { valor: 'DNI', texto: 'DNI' },
+            { valor: 'CUIL', texto: 'CUIL' },
+          ],
+        },
         { nombre: 'numeroDocumento', etiqueta: 'Número de documento' },
         { nombre: 'telefono', etiqueta: 'Teléfono' },
       ]}
