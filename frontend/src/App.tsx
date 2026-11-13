@@ -2,10 +2,12 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AuditoriaPage } from './paginas/AuditoriaPage'
 import { EvaluacionesReclutadorPage } from './paginas/EvaluacionesReclutadorPage'
 import { GestionPage } from './paginas/GestionPage'
+import { InformeEvaluacionPage } from './paginas/InformeEvaluacionPage'
 import { InicioPage } from './paginas/InicioPage'
 import { InstrumentosPage } from './paginas/InstrumentosPage'
 import { LoginPage } from './paginas/LoginPage'
 import { MisDatosPage } from './paginas/MisDatosPage'
+import { MiReportePage } from './paginas/MiReportePage'
 import { MisEvaluacionesPage } from './paginas/MisEvaluacionesPage'
 import { PerfilPuestoPage } from './paginas/PerfilPuestoPage'
 import { PerfilEvaluacionPage } from './paginas/PerfilEvaluacionPage'
@@ -106,6 +108,22 @@ export function App() {
         element={
           <RutaProtegida roles={ROLES_GESTION}>
             <PerfilEvaluacionPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/evaluaciones/:id/informe"
+        element={
+          <RutaProtegida roles={ROLES_GESTION}>
+            <InformeEvaluacionPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/mis-evaluaciones/:id/reporte"
+        element={
+          <RutaProtegida roles={ROLES_CANDIDATO}>
+            <MiReportePage />
           </RutaProtegida>
         }
       />

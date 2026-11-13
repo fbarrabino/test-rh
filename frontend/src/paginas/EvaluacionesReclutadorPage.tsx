@@ -378,6 +378,8 @@ export function EvaluacionesReclutadorPage() {
                   {ev.estado === 'Corregida' && (
                     <p>
                       <Link to={`/evaluaciones/${ev.id}/perfil`}>Ver perfil vs. requerido</Link>
+                      {' · '}
+                      <Link to={`/evaluaciones/${ev.id}/informe`}>Informe de perfil (IA)</Link>
                     </p>
                   )}
 
