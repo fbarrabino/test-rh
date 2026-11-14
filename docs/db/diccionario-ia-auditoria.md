@@ -2,7 +2,7 @@
 
 Esquemas con la salida de IA y la bitácora de auditoría. Entidades: 3 (ia) y 1 (auditoria). Diagrama: [der-ia-auditoria.mmd](der-ia-auditoria.mmd).
 
-Convenciones: tipos lógicos uuid, string, int, decimal, boolean, datetime. Los valores de estados y tipos marcados como provisorios se definen en la implementación. La columna Req. indica los RF/RNF de docs/requerimientos.md que cubre cada campo.
+Convenciones: tipos lógicos uuid, string, int, decimal, boolean, datetime. Los valores de estados y tipos son los definitivos implementados en el dominio. La columna Req. indica los RF/RNF de docs/requerimientos.md que cubre cada campo.
 
 ## Esquema ia
 

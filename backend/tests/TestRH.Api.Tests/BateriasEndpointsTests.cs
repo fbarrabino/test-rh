@@ -111,8 +111,7 @@ public class BateriasEndpointsTests(TestRHFactory factory) : IClassFixture<TestR
     {
         var (gestion, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (candidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        var candidatoId = (await gestion.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos"))!
-            .Single(c => c.UsuarioId == sesion.Usuario.Id).Id;
+        var candidatoId = sesion.Usuario.CandidatoId!.Value;
         var a = await CrearInstrumentoAsync(gestion);
         var bateria = await CrearBateriaAsync(gestion, a.Id);
 
@@ -156,8 +155,7 @@ public class BateriasEndpointsTests(TestRHFactory factory) : IClassFixture<TestR
     {
         var (gestion, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (candidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        var candidatoId = (await gestion.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos"))!
-            .Single(c => c.UsuarioId == sesion.Usuario.Id).Id;
+        var candidatoId = sesion.Usuario.CandidatoId!.Value;
         var v1 = await CrearInstrumentoAsync(gestion);
         var bateria = await CrearBateriaAsync(gestion, v1.Id);
 
@@ -201,5 +199,20 @@ public class BateriasEndpointsTests(TestRHFactory factory) : IClassFixture<TestR
         Assert.Equal(HttpStatusCode.Forbidden, (await EditarAsync(otro, bateria.Id, "Intento", (a.Id, 1))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await CambiarEstadoAsync(otro, bateria.Id, false)).StatusCode);
         Assert.True((await LeerAsync(gestion, bateria.Id)).Activa);
+    }
+
+    [Fact]
+    public async Task Reclutador_no_escribe_catalogo_403_y_puesto_inexistente_400_D07_C2()
+    {
+        var (rec, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
+        rec.DefaultRequestHeaders.Add("NoElevar", "1");
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await rec.PostAsJsonAsync("/api/instrumentos", EscenarioEvaluaciones.InstrumentoFicticio("D07-X"))).StatusCode);
+
+        var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+        var inst = await CrearInstrumentoAsync(admin);
+        var r = await admin.PostAsJsonAsync("/api/baterias", new CrearBateriaRequest(
+            "Batería puesto inexistente", Guid.NewGuid(), [new BateriaInstrumentoEntradaDto(inst.Id, 1)]));
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
 }

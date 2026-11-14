@@ -1,7 +1,7 @@
 # ADR 0006 — Motor de evaluación
 
 ## Estado
-Propuesto, pendiente de validación. Las reglas marcadas como «regla vigente» describen lo que el código hace hoy y están pendientes de validación con la psicóloga.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
 
 ## Contexto
 - RF-05 exige corregir con las claves del profesional, sin servicios externos y aunque la IA no esté disponible (RNF-04).
@@ -98,15 +98,15 @@ Principio: el sistema **marca el protocolo para revisión profesional**. Nunca l
 - **DI** (`Infrastructure/DependencyInjection.cs`): cada detector se registra como `IDetectorValidez` transitorio (cada eslabón guarda su siguiente); el orden de registro es el orden de la cadena. **Un detector nuevo es una clase que hereda de `DetectorValidezBase` y una línea de registro**, sin tocar los existentes (probado con un detector registrado solo en un test).
 - **El orden de la cadena no cambia los resultados**: cada eslabón es independiente y lee solo el contexto (probado con la cadena invertida y mezclada).
 
-#### Detectores y definiciones provisorias
-Definiciones provisorias, a validar con la psicóloga. «Superar un umbral» es **estrictamente mayor** que el umbral: un valor igual no marca. Sin umbral definido, el detector **no marca** y el detalle lo dice. Valor redondeado a 4 decimales (`AwayFromZero`) antes de comparar; `Valor` y `Umbral` son `numeric(10,4)`.
+#### Detectores y definiciones
+Definiciones vigentes (validadas en VAL-04 con material de prueba). «Superar un umbral» es **estrictamente mayor** que el umbral: un valor igual no marca. Sin umbral definido, el detector **no marca** y el detalle lo dice. Valor redondeado a 4 decimales (`AwayFromZero`) antes de comparar; `Valor` y `Umbral` son `numeric(10,4)`.
 
 | Detector | Valor | Umbral (`UmbralValidez.Tipo`) | Marca si | No evaluable cuando |
 |---|---|---|---|---|
 | `DESEABILIDAD_SOCIAL` | Promedio, sobre los ítems con `EsDeseabilidadSocial`, de (valor de la opción elegida / valor máximo de las opciones del ítem) | `DESEABILIDAD_SOCIAL` | Valor > umbral | El instrumento no tiene ítems de deseabilidad; no hay respuestas a esos ítems; un ítem tiene valor máximo ≤ 0 |
 | `LATENCIA` | Proporción de ítems respondidos con `LatenciaMs` **menor** que `LATENCIA_MIN_MS` (igual no cuenta) | `LATENCIA_PROP_MAX` (y `LATENCIA_MIN_MS` para calcular) | Valor > `LATENCIA_PROP_MAX` | Falta alguno de los dos umbrales; no hay respuestas |
 | `PATRON_MECANICO` | Mayor longitud entre la racha más larga de la misma opción y la alternancia estricta más larga entre dos opciones (a, b, a, b…), en orden de ítem. El detalle dice cuál patrón | `PATRON_LONGITUD_MAX` | Valor > umbral | No hay respuestas |
-| `CONSISTENCIA_INTERNA` | **Código actual:** — | — | Nunca | **Código actual:** siempre («pendiente de definición profesional»). La definición adoptada está abajo y se implementa en EVA-05 |
+| `CONSISTENCIA_INTERNA` | Mayor diferencia por dimensión entre ítems directos e invertidos (definición abajo) | `CONSISTENCIA_DIF_MAX` | Valor > umbral | Ninguna dimensión tiene ítems directos e invertidos respondidos |
 
 - La «misma opción» es la misma posición en la escala (`OpcionRespuesta.Orden`), porque cada ítem tiene sus propias opciones.
 - Sin umbral (o con dos valores distintos para el mismo `Tipo`): `Marcado = false`, `Umbral = 0` y el detalle termina en «Sin umbral X definido para el instrumento: no se marca.» (o «más de un valor para el umbral X»). En `DESEABILIDAD_SOCIAL` y `PATRON_MECANICO` el valor se calcula igual.
@@ -114,7 +114,7 @@ Definiciones provisorias, a validar con la psicóloga. «Superar un umbral» es 
 - `UmbralValidez.Tipo` se guarda en mayúsculas (`UmbralValidez.Crear`). Los códigos vigentes están en `TiposUmbralValidez`: `DESEABILIDAD_SOCIAL`, `LATENCIA_MIN_MS`, `LATENCIA_PROP_MAX`, `PATRON_LONGITUD_MAX`. Ningún valor de umbral está en el código. `CONSISTENCIA_DIF_MAX` se agrega con la implementación de la consistencia interna. `UmbralValidez.Tipo` es texto libre, así que no hace falta migración.
 
 #### Consistencia interna: definición del equipo, FICTICIA, por criterio de cátedra
-Definición adoptada el 13/11/2026 para cerrar EVA-05 con datos ficticios autorizados por la cátedra. **No es un índice validado por una profesional.** Responde, por decisión del equipo, la pregunta 12. Todavía no está implementada: `DetectorConsistenciaInterna` (`Domain/Psicometria/DetectoresValidez.cs`) devuelve «No evaluable» hasta EVA-05.
+Definición adoptada el 13/11/2026 para cerrar EVA-05 con datos ficticios autorizados por la cátedra. **No es un índice validado por una profesional.** Responde, por decisión del equipo, la pregunta 12. Implementada en `DetectorConsistenciaInterna` (`Domain/Psicometria/DetectoresValidez.cs`); las plantillas predeterminadas traen `CONSISTENCIA_DIF_MAX = 0.50` (ficticio).
 
 - **Alcance:** por instrumento, como los demás detectores, sin cambios de esquema. Usa solo `ClaveCorreccion.Invertido` y las opciones del ítem.
 - **Ítems de cada dimensión:** los ítems respondidos con una `ClaveCorreccion` hacia esa dimensión. Son **directos** si la clave tiene `Invertido = false` e **invertidos** si tiene `Invertido = true`. Un ítem con claves en dos dimensiones cuenta en cada una. El `Peso` no interviene.
@@ -134,16 +134,26 @@ Definición adoptada el 13/11/2026 para cerrar EVA-05 con datos ficticios autori
 #### Persistencia y lectura
 - Tabla `psicometria.ResultadoValidez` (migración `ResultadoValidez`) con los campos del diccionario, FK a `Evaluacion` (cascade) e índice por `EvaluacionId`.
 - `GET /api/evaluaciones/{id}/validez` devuelve `ValidezEvaluacionDto(EvaluacionId, Estado, TieneMarcasValidez, Aviso, Resultados)` con `ResultadoValidezDto(Detector, Valor, Umbral, Marcado, Detalle)`. Solo `Reclutador` y `Administrador`, con el filtro de visibilidad descrito abajo. Evaluación ajena o inexistente = 404; `Empresa` y `Candidato` = 403 (el controlador no admite esos roles). Antes del envío definitivo la lista está vacía.
-- **Filtro de visibilidad vigente** (`EvaluacionService.PuedeAccederReclutadorAsync`, el mismo para `GET /api/evaluaciones` y para la validez). El Administrador ve todas. El Reclutador ve una evaluación si se cumple alguna de estas condiciones:
-  1. `Postulacion.ReclutadorId` es su `UsuarioId`. Es lo que guarda una asignación sin `PostulacionId`: `ObtenerOCrearPostulacionAsync` recibe el usuario que asigna.
-  2. `Postulacion.ReclutadorId` es su `ICurrentUser.ReclutadorId` (reclutador de Gestión, GES-02).
-  3. La empresa de la postulación, leída por C-2 (`IPostulacionLectura.ObtenerAsync` → `EmpresaId`), es su `ICurrentUser.EmpresaId`.
-  4. La postulación no tiene empresa y, además, la evaluación es `Autodesbloqueada` o el `ReclutadorId` de la postulación es el `UsuarioId` del candidato (autodesbloqueos anteriores a la columna `Autodesbloqueada`).
-- **Hueco conocido de EVA-04:**
-  - La condición 4 hace visibles, para **cualquier** reclutador de **cualquier** empresa, las evaluaciones autodesbloqueadas de postulaciones sin empresa. Entró con los commits `530804d` y `d1d1a5d`, con test en `PsicometriaEndpointsTests`.
-  - `ServicioAnalisisIA.PuedeAccederAsync` aplica la misma excepción de autodesbloqueo al informe de IA.
-  - Además, la postulación sigue siendo compartida: `ObtenerOCrearPostulacionAsync` reutiliza la postulación (`PuestoId`, `CandidatoId`) del puesto general (`Bateria.PuestoGeneralId`), así que un autodesbloqueo cae en la postulación que creó el primer reclutador.
-  - Se corrige en EVA-04, junto con la asociación de baterías a puestos reales (EVA-01).
+- **Aislamiento por empresa (EVA-04)**: `EvaluacionService.PuedeAccederReclutadorAsync`, el mismo filtro para `GET /api/evaluaciones` y para la validez. El Administrador ve todas.
+  - **Evaluación asignada:** el reclutador la ve si su postulación es visible para él. Eso ocurre si `Postulacion.ReclutadorId` es su `UsuarioId` o su `ICurrentUser.ReclutadorId` (reclutador de Gestión, GES-02), o si la empresa de la postulación, leída por C-2 (`IPostulacionLectura.ObtenerAsync` → `EmpresaId`), es su `ICurrentUser.EmpresaId`.
+  - **Evaluación autodesbloqueada:** pertenece a la empresa dueña del **puesto de la batería** (C-2 `ObtenerPuestoAsync`), no a quien creó la postulación. Sin puesto real (`Bateria.PuestoGeneralId`), solo la ve el Administrador. `ServicioAnalisisIA.PuedeAccederAsync` aplica la misma regla al informe de IA.
+  - Desde EVA-04 ya no existe la excepción que mostraba a cualquier reclutador las autodesbloqueadas sin empresa (commits `530804d` y `d1d1a5d`). Decisión del 13/11/2026: aislamiento estricto.
+- **Asignación (EVA-04)**: `EvaluacionService.AsignarAsync`.
+  - **Con `PostulacionId`:**
+    - la postulación tiene que existir, ser del candidato y ser visible para quien asigna; si no, la respuesta es **404**, igual que con un recurso de otra empresa (ADR 0005);
+    - la batería tiene que ser del mismo puesto («La batería no corresponde al puesto de la postulación», 400);
+    - un puesto real tiene que estar activo;
+    - un cuestionario suelto viaja en una batería de un solo instrumento **del puesto de la postulación**.
+  - **Sin `PostulacionId`:**
+    - se usa la postulación del puesto de la batería;
+    - si ya existe y es de otro reclutador u otra empresa, **no se reutiliza** (400, sin postulación compartida);
+    - si hay que crearla para un puesto real, ese puesto tiene que estar activo y ser de la empresa de quien asigna;
+    - la postulación nueva guarda el `ReclutadorId` de Gestión si lo hay y, si no, el `UsuarioId`.
+- **Listado para asignar** (`GET /api/candidatos` sin `page`, D-06): el Administrador ve todos los candidatos. El reclutador ve solo los que tienen al menos una postulación visible para él. Un candidato sin postulación se suma desde Gestión (alta con postulación) o se autodesbloquea por código.
+- **Autodesbloqueo por código** (`DesbloquearPorCodigoAsync`):
+  - el código de una batería deja la evaluación en el puesto de esa batería, que tiene que estar activo;
+  - el código de un cuestionario suelto usa solo baterías del puesto general, así que nunca suma al candidato al puesto de una empresa.
+- **Límite conocido:** el índice único (`PuestoId`, `CandidatoId`) admite una sola postulación general por candidato. Un autodesbloqueo del puesto general puede caer en la postulación general que creó un reclutador. Ese reclutador no ve la evaluación (regla de autodesbloqueo), pero el cambio de estado de la postulación al corregir la alcanza. Se resuelve asociando las baterías a puestos reales (EVA-01).
 - **El candidato nunca ve la validez**: ningún DTO del candidato tiene campos de validez (probado por reflexión y sobre las respuestas JSON de sus endpoints).
 
 ### Contratos
@@ -190,7 +200,7 @@ Cobertura con `XPlat Code Coverage` (solo `TestRH.Application.Tests`): `Detector
 - Validación de las preguntas anteriores y, según las respuestas, el ajuste del motor y de sus tests.
 - EVA-03, cerrado: 20 casos FICTICIOS calculados a mano por el equipo, sin discrepancias, aceptados por la cátedra como validación ([validacion/motor.md](../validacion/motor.md)).
 - EVA-05, hecho salvo consistencia interna: la cadena, `ResultadoValidez`, la migración, `TieneMarcasValidez` y el endpoint de lectura. Falta implementar la consistencia interna con la definición FICTICIA de este ADR (umbral `CONSISTENCIA_DIF_MAX`). Las preguntas 8 a 11, 13 y 14 siguen abiertas.
-- EVA-04: hueco de visibilidad de las autodesbloqueadas y postulación compartida (ver «Persistencia y lectura»).
+- EVA-04, cerrado: aislamiento por empresa, asignación contra el puesto de la postulación y sin postulación compartida (ver «Persistencia y lectura»). Queda el límite de la postulación general única por candidato.
 - EVA-06: contraste perfil vs. puesto y el contrato C-6 real, que hoy cubre un provisorio (`Infrastructure/IA/Provisorios.cs`). Escala y estados en [contratos-evaluacion.md](../arquitectura/contratos-evaluacion.md).
 - EVA-01: restricción de las escrituras de instrumentos y baterías al Administrador (D-07) y baterías asociadas a puestos reales. Ver «Hallazgos de EVA-01».
 - EVA-04, decidido: el envío, la corrección y la auditoría son una sola operación atómica y no se separan, porque una evaluación `Completada` nunca debe persistir sin puntajes. El bloqueo por baremo con hueco, que motivaba separarlos, se resolvió devolviendo percentil nulo (EVA-02).

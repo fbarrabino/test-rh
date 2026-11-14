@@ -56,7 +56,7 @@ public sealed record MarcaValidezIA(string Detector, bool Superado);
 
 - **Variante para el reporte devolutivo** (RF-11): `EntradaReporteIA.DesdePerfil(PerfilCalculadoIA)` copia solo código, nombre, valor bruto, percentil y descriptor (`DimensionReporteIA`). No lleva rango requerido, estado ni marcas.
 - **Consumidor:** `ServicioAnalisisIA` (informe y reporte).
-- **Implementación vigente:** `PerfilCalculadoProvisorio` (`Inf/IA/Provisorios.cs`), registrada con `TryAddScoped` en `Inf/IA/RegistroClienteIA.cs`. Toma los puntajes de nivel dimensión de la evaluación y vuelve a buscar el descriptor en el baremo. Hoy:
+- **Implementación vigente (EVA-06):** `ServicioPerfil` (`App/Psicometria/ServicioPerfil.cs`), registrada en `Api/Program.cs`; completa rango requerido, estado y marcas de validez. Reemplazó al provisorio, ya retirado. Lo que sigue describe el provisorio anterior: Toma los puntajes de nivel dimensión de la evaluación y vuelve a buscar el descriptor en el baremo. Hoy:
   - `RequeridoMinimo`, `RequeridoMaximo` y `Estado` quedan en `null` (no hay contraste);
   - `MarcasValidez` va siempre vacía, aunque `ResultadoValidez` ya existe (EVA-05);
   - `Corregida` es `Estado == Corregida`.
@@ -159,7 +159,7 @@ public sealed record UmbralValidezDto(string Tipo, decimal Valor);
 
 ### C-6 REST: perfil calculado vs. perfil requerido (RF-06)
 
-Versión REST de C-6 para la pantalla del reclutador. El contraste se calcula en el servidor y no se guarda (RF-06); el frontend solo lo muestra. **No está implementado en el backend** (EVA-06).
+Versión REST de C-6 para la pantalla del reclutador. El contraste se calcula en el servidor y no se guarda (RF-06); el frontend solo lo muestra. **Implementado en EVA-06** (`ServicioPerfil`, `GET /api/evaluaciones/{id}/perfil`).
 
 | Método y ruta | Rol | Respuestas |
 |---|---|---|
@@ -193,9 +193,9 @@ La validez **no** viaja en este DTO: la publica EVA-05 (ver abajo) y la pantalla
 2. **Estados: `Coincide`, `Brecha` y `AProfundizar`**, el mismo vocabulario que `ServicioAnalisisIA` y `ClienteIAFake`.
    - `Coincide`: el percentil cae dentro del rango, límites incluidos (REL-02 §3, gráfico de EVA-08).
    - `Brecha`: el percentil queda fuera del rango. El prompt del informe le pide a la IA que diga si queda por debajo o por encima.
-   - `AProfundizar`: la regla exacta la fija EVA-06 y se documenta en el ADR 0006. Hay que conciliar dos lecturas: REL-02 §3 lee «por encima del máximo» como «excedente a indagar en entrevista», y el prompt del informe trata tanto «por debajo» como «por encima» como `Brecha`. El frontend no recalcula el estado.
+   - `AProfundizar`: **regla fijada en EVA-06**: percentil por encima del máximo (excedente a indagar en entrevista, REL-02 §3). Por debajo del mínimo es `Brecha`. Antes había que conciliar dos lecturas: REL-02 §3 lee «por encima del máximo» como «excedente a indagar en entrevista», y el prompt del informe trata tanto «por debajo» como «por encima» como `Brecha`. El frontend no recalcula el estado.
    - `null`: sin rango requerido o sin percentil.
-3. **Rol Empresa: a definir.** Hoy Empresa recibe 403 en `GET /api/evaluaciones` y en la validez, pero accede al informe de IA de las postulaciones de su empresa (`ServicioAnalisisIA`). Se decide junto con SEG-01.
+3. **Rol Empresa: sin acceso por ahora (403), como en la validez.** Hoy Empresa recibe 403 en `GET /api/evaluaciones` y en la validez, pero accede al informe de IA de las postulaciones de su empresa (`ServicioAnalisisIA`). Se decide junto con SEG-01.
 4. **Sin identidad:** el DTO no trae candidato, puesto ni empresa (ADR 0001). La pantalla los toma del listado de evaluaciones.
 5. **Dimensiones requeridas no evaluadas** (propuesta del consumidor, se confirma en EVA-06): filas con `valorBruto`, `percentil` y `estado` en `null` y el rango requerido presente.
 

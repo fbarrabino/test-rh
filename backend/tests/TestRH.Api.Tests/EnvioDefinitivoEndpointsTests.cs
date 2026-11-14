@@ -26,7 +26,7 @@ public class EnvioDefinitivoEndpointsTests(TestRHFactory factory) : IClassFixtur
 
         var (reclutador, _) = await EscenarioEvaluaciones.CrearClienteAsync(app.CreateClient(), Roles.Reclutador);
         var (candidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(app.CreateClient(), Roles.Candidato);
-        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesion.Usuario.Id);
+        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesion.Usuario);
         var url = $"/api/mis-evaluaciones/{asignada.Id}";
 
         var iniciada = await (await candidato.PostAsJsonAsync($"{url}/iniciar", new IniciarEvaluacionRequest(true, true)))

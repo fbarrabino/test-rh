@@ -17,7 +17,7 @@ public class AvisoUsoIATests(TestRHFactory factory) : IClassFixture<TestRHFactor
     {
         var (reclutador, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (candidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesion.Usuario.Id);
+        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesion.Usuario);
 
         var respuesta = await candidato.PostAsJsonAsync($"/api/mis-evaluaciones/{asignada.Id}/iniciar",
             new IniciarEvaluacionRequest(aceptaDatos, aceptaIA));
@@ -34,7 +34,7 @@ public class AvisoUsoIATests(TestRHFactory factory) : IClassFixture<TestRHFactor
     {
         var (reclutador, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (candidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesion.Usuario.Id);
+        var asignada = await EscenarioEvaluaciones.AsignarAsync(reclutador, sesion.Usuario);
 
         var respuesta = await candidato.PostAsJsonAsync($"/api/mis-evaluaciones/{asignada.Id}/iniciar",
             new IniciarEvaluacionRequest(true, true));

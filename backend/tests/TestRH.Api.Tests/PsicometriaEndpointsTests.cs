@@ -98,10 +98,8 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
     public async Task Editar_un_instrumento_usado_en_evaluacion_crea_nueva_version_y_preserva_la_anterior()
     {
         var (reclutador, _) = await CrearClienteConRolAsync(Roles.Reclutador);
-        await CrearClienteConRolAsync(Roles.Candidato);
-
-        var candidatos = await reclutador.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos");
-        var candidatoId = candidatos!.First().Id;
+        var (_, sesionCandidato) = await CrearClienteConRolAsync(Roles.Candidato);
+        var candidatoId = sesionCandidato.Usuario.CandidatoId!.Value;
 
         var codigo = $"VER-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
         var rCrear = await reclutador.PostAsJsonAsync("/api/instrumentos", SolicitudInstrumentoFicticio(codigo, "Versión 1 Original"));
@@ -136,8 +134,7 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
         var (candidatoA, sesionA) = await CrearClienteConRolAsync(Roles.Candidato);
         var (candidatoB, _) = await CrearClienteConRolAsync(Roles.Candidato);
 
-        var candidatos = await reclutador.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos");
-        var idCandidatoA = candidatos!.Single(c => c.UsuarioId == sesionA.Usuario.Id).Id;
+        var idCandidatoA = sesionA.Usuario.CandidatoId!.Value;
 
         var codigo = $"EVA-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
         var rInst = await reclutador.PostAsJsonAsync("/api/instrumentos", SolicitudInstrumentoFicticio(codigo));
@@ -237,9 +234,14 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
         var ev2 = (await rDesbloqueo2.Content.ReadFromJsonAsync<EvaluacionCandidatoResumenDto>())!;
         Assert.Equal(ev1.Id, ev2.Id);
 
-        // El reclutador debe ver la evaluación desbloqueada por código en su listado de seguimiento
+        // EVA-04: el código de un cuestionario suelto deja la evaluación en el puesto general, sin empresa.
+        // Ningún reclutador la ve (ni el que creó el cuestionario); solo el Administrador.
         var listaReclutador = await reclutador.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
-        Assert.Contains(listaReclutador!, e => e.Id == ev1.Id);
+        Assert.DoesNotContain(listaReclutador!, e => e.Id == ev1.Id);
+
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+        var listaAdmin = await admin.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        Assert.Contains(listaAdmin!, e => e.Id == ev1.Id);
     }
 
     [Fact]
@@ -270,7 +272,7 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
     }
 
     [Fact]
-    public async Task Autodesbloqueo_con_postulacion_previa_es_visible_para_otros_reclutadores_en_evaluaciones_y_tablero()
+    public async Task Autodesbloqueo_sin_puesto_de_empresa_solo_lo_ve_el_administrador_aunque_reutilice_una_postulacion_previa()
     {
         var (recA, _) = await CrearClienteConRolAsync(Roles.Reclutador);
         var (recB, _) = await CrearClienteConRolAsync(Roles.Reclutador);
@@ -280,7 +282,7 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
         Assert.Equal(HttpStatusCode.Created, rInst2.StatusCode);
 
         // 1. Reclutador A asigna un test: crea la postulación general asociada a Reclutador A.
-        var asignada = await EscenarioEvaluaciones.AsignarAsync(recA, sesionCand.Usuario.Id);
+        var asignada = await EscenarioEvaluaciones.AsignarAsync(recA, sesionCand.Usuario);
 
         // Reclutador B NO ve la evaluación asignada por Reclutador A.
         var evalsBAntes = await recB.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
@@ -292,13 +294,25 @@ public class PsicometriaEndpointsTests(TestRHFactory factory) : IClassFixture<Te
         Assert.Equal(HttpStatusCode.Created, rDesb.StatusCode);
         var autodesbloqueada = (await rDesb.Content.ReadFromJsonAsync<EvaluacionCandidatoResumenDto>())!;
 
-        // Reclutador B ahora SÍ ve la evaluación autodesbloqueada en /api/evaluaciones,
-        // pero sigue sin ver la asignada privadamente por Reclutador A.
+        // EVA-04: la autodesbloqueada sigue al puesto de la batería (general, sin empresa), no a la postulación reutilizada.
+        // Ni B ni A la ven, ni por el listado ni por id; A sigue viendo solo la que asignó.
         var evalsBDespues = await recB.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
-        Assert.Contains(evalsBDespues!, e => e.Id == autodesbloqueada.Id);
+        Assert.DoesNotContain(evalsBDespues!, e => e.Id == autodesbloqueada.Id);
         Assert.DoesNotContain(evalsBDespues!, e => e.Id == asignada.Id);
 
-        // Tanto Reclutador A como Reclutador B (sin empresa) ven el seguimiento en /api/tablero y /api/postulaciones.
+        var evalsA = await recA.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        Assert.Contains(evalsA!, e => e.Id == asignada.Id);
+        Assert.DoesNotContain(evalsA!, e => e.Id == autodesbloqueada.Id);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await recB.GetAsync($"/api/evaluaciones/{autodesbloqueada.Id}/validez")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await recB.GetAsync($"/api/evaluaciones/{autodesbloqueada.Id}/informe")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await recA.GetAsync($"/api/evaluaciones/{autodesbloqueada.Id}/informe")).StatusCode);
+
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+        var evalsAdmin = await admin.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
+        Assert.Contains(evalsAdmin!, e => e.Id == autodesbloqueada.Id);
+
+        // Tablero (RF-14, Gestión): EVA-04 no cambia su comportamiento.
         var tableroA = await recA.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>("/api/tablero");
         var tableroB = await recB.GetFromJsonAsync<PaginadoDto<FilaTableroDto>>("/api/tablero");
         Assert.Contains(tableroA!.Items, f => f.CandidatoEmail == sesionCand.Usuario.Email);

@@ -244,13 +244,21 @@ public sealed class ServicioAnalisisIA(
         var postulacion = await postulaciones.ObtenerAsync(postulacionId.Value, ct);
         if (postulacion is null) return false;
 
+        // Autodesbloqueo (EVA-04): la evaluación es de la empresa dueña del puesto de la batería, no de quien creó la
+        // postulación. Sin puesto real (puesto general) solo accede el Administrador.
+        if (await evaluaciones.EsAutodesbloqueadaAsync(evaluacionId, ct))
+        {
+            var puesto = await postulaciones.ObtenerPuestoAsync(postulacion.PuestoId, ct);
+            return puesto is not null
+                && currentUser?.EmpresaId is { } empresa
+                && empresa != Guid.Empty
+                && puesto.EmpresaId == empresa;
+        }
+
         if (rol == Roles.Reclutador)
         {
             if (postulacion.ReclutadorId == usuarioId) return true;
             if (currentUser?.ReclutadorId is { } recId && recId != Guid.Empty && postulacion.ReclutadorId == recId)
-                return true;
-            if ((postulacion.EmpresaId is null || postulacion.EmpresaId == Guid.Empty)
-                && await evaluaciones.EsAutodesbloqueadaAsync(evaluacionId, ct))
                 return true;
         }
 

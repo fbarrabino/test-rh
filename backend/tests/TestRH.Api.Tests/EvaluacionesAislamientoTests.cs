@@ -20,8 +20,8 @@ public class EvaluacionesAislamientoTests(TestRHFactory factory) : IClassFixture
         var (_, candidato2) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
 
         // Un candidato por reclutador: hoy la postulación se reutiliza por (puesto fijo, candidato).
-        var deA = await EscenarioEvaluaciones.AsignarAsync(reclutadorA, candidato1.Usuario.Id);
-        var deB = await EscenarioEvaluaciones.AsignarAsync(reclutadorB, candidato2.Usuario.Id);
+        var deA = await EscenarioEvaluaciones.AsignarAsync(reclutadorA, candidato1.Usuario);
+        var deB = await EscenarioEvaluaciones.AsignarAsync(reclutadorB, candidato2.Usuario);
 
         var listaA = await reclutadorA.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
         var listaB = await reclutadorB.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
@@ -37,7 +37,7 @@ public class EvaluacionesAislamientoTests(TestRHFactory factory) : IClassFixture
     {
         var (reclutadorA, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (_, sesionCandidato) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        await EscenarioEvaluaciones.AsignarAsync(reclutadorA, sesionCandidato.Usuario.Id);
+        await EscenarioEvaluaciones.AsignarAsync(reclutadorA, sesionCandidato.Usuario);
 
         var (reclutadorNuevo, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var lista = await reclutadorNuevo.GetFromJsonAsync<List<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
@@ -51,7 +51,7 @@ public class EvaluacionesAislamientoTests(TestRHFactory factory) : IClassFixture
         var (reclutadorA, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (reclutadorB, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (_, sesionCandidato) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        var deA = await EscenarioEvaluaciones.AsignarAsync(reclutadorA, sesionCandidato.Usuario.Id);
+        var deA = await EscenarioEvaluaciones.AsignarAsync(reclutadorA, sesionCandidato.Usuario);
 
         var consulta = await reclutadorB.GetAsync($"/api/evaluaciones/{deA.Id}/informe");
         var generacion = await reclutadorB.PostAsync($"/api/evaluaciones/{deA.Id}/informe", null);
@@ -67,8 +67,8 @@ public class EvaluacionesAislamientoTests(TestRHFactory factory) : IClassFixture
         var (reclutadorB, _) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Reclutador);
         var (_, candidato1) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
         var (_, candidato2) = await EscenarioEvaluaciones.CrearClienteAsync(factory.CreateClient(), Roles.Candidato);
-        var deA = await EscenarioEvaluaciones.AsignarAsync(reclutadorA, candidato1.Usuario.Id);
-        var deB = await EscenarioEvaluaciones.AsignarAsync(reclutadorB, candidato2.Usuario.Id);
+        var deA = await EscenarioEvaluaciones.AsignarAsync(reclutadorA, candidato1.Usuario);
+        var deB = await EscenarioEvaluaciones.AsignarAsync(reclutadorB, candidato2.Usuario);
 
         // El registro público no crea administradores: el token lo emite el servicio real de la app.
         using var scope = factory.Services.CreateScope();

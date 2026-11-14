@@ -68,7 +68,7 @@ const reuniones: ReunionDto[] = [
     puestoTitulo: postulaciones[0].puestoTitulo,
     candidatoNombreCompleto: 'Ficticia, Candidata',
     fechaHora: '2026-11-20T15:00:00Z',
-    modalidad: 'VIRTUAL',
+    modalidad: 'Virtual',
     estado: 'Creada',
     participantesUsuarioIds: [candidatos[0].usuarioId],
   },

@@ -26,6 +26,7 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
         Ok(await servicio.ListarPlantillasPredeterminadasAsync(ct));
 
     [HttpPost("instrumentos/predeterminados/{codigo}")]
+    [Authorize(Roles = Roles.Administrador)] // D-07: solo Administrador escribe
     [ProducesResponseType<InstrumentoDetalleDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> InstalarPredeterminado(string codigo, CancellationToken ct)
@@ -46,6 +47,7 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
     }
 
     [HttpPost("instrumentos")]
+    [Authorize(Roles = Roles.Administrador)] // D-07: solo Administrador escribe
     [ProducesResponseType<InstrumentoDetalleDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Crear(GuardarInstrumentoRequest req, CancellationToken ct)
@@ -57,6 +59,7 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
     }
 
     [HttpPut("instrumentos/{id:guid}")]
+    [Authorize(Roles = Roles.Administrador)] // D-07: solo Administrador escribe
     [ProducesResponseType<InstrumentoDetalleDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -75,6 +78,7 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
     public sealed record CambiarEstadoRequest(bool Activo);
 
     [HttpPatch("instrumentos/{id:guid}/estado")]
+    [Authorize(Roles = Roles.Administrador)] // D-07: solo Administrador escribe
     [ProducesResponseType<InstrumentoResumenDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CambiarEstado(Guid id, CambiarEstadoRequest req, CancellationToken ct)
@@ -84,6 +88,7 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
     }
 
     [HttpPost("instrumentos/importar")]
+    [Authorize(Roles = Roles.Administrador)] // D-07: solo Administrador escribe
     [ProducesResponseType<InstrumentoDetalleDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Importar(ImportarInstrumentoRequest req, CancellationToken ct)
@@ -100,6 +105,7 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
         Ok(await servicio.ListarBateriasAsync(ct));
 
     [HttpPost("baterias")]
+    [Authorize(Roles = Roles.Administrador)] // D-07: solo Administrador escribe
     [ProducesResponseType<BateriaDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CrearBateria(CrearBateriaRequest req, CancellationToken ct)
@@ -111,6 +117,7 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
     }
 
     [HttpPut("baterias/{id:guid}")]
+    [Authorize(Roles = Roles.Administrador)] // D-07: solo Administrador escribe
     [ProducesResponseType<BateriaDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -124,6 +131,7 @@ public sealed class InstrumentosController(InstrumentoService servicio) : Contro
     }
 
     [HttpPatch("baterias/{id:guid}/estado")]
+    [Authorize(Roles = Roles.Administrador)] // D-07: solo Administrador escribe
     [ProducesResponseType<BateriaDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

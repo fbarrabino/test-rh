@@ -112,7 +112,7 @@ describe('Pantallas operativas de Gestión (GES-04, GES-06, GES-07, GES-08, GES-
       puestoTitulo: 'Analista',
       candidatoNombreCompleto: 'Gomez, Ana',
       fechaHora: '2026-12-01T14:00:00Z',
-      modalidad: 'VIRTUAL',
+      modalidad: 'Virtual',
       estado: 'Creada',
       participantesUsuarioIds: [],
     }

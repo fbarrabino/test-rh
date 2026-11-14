@@ -50,7 +50,7 @@ public class ValidezEndpointsTests(TestRHFactory factory) : IClassFixture<TestRH
             dto.Resultados.Where(r => r.Marcado).Select(r => r.Detector).Order(StringComparer.Ordinal));
         var consistencia = dto.Resultados.Single(r => r.Detector == CodigosDetectorValidez.ConsistenciaInterna);
         Assert.False(consistencia.Marcado);
-        Assert.Contains("pendiente de definición profesional", consistencia.Detalle);
+        Assert.Contains("No evaluable", consistencia.Detalle);
 
         foreach (var texto in dto.Resultados.Select(r => r.Detalle).Append(dto.Aviso).Select(t => t.ToLowerInvariant()))
             foreach (var prohibida in new[] { "inválid", "invalidad", "descart", "apto", "rechaz" })

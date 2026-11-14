@@ -9,10 +9,15 @@ builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure(builder.Configuration);
+// Seguro por defecto (RNF-01): todo endpoint exige usuario autenticado salvo [AllowAnonymous] explícito.
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<InstrumentoService>();
 builder.Services.AddScoped<ICatalogoInstrumentos>(sp => sp.GetRequiredService<InstrumentoService>());
 builder.Services.AddScoped<ServicioValidez>();
+builder.Services.AddScoped<ServicioPerfil>();
+builder.Services.AddScoped<IPerfilCalculadoLectura>(sp => sp.GetRequiredService<ServicioPerfil>());
 builder.Services.AddScoped<EvaluacionService>();
 builder.Services.AddScoped<IEstadoEvaluacionLectura>(sp => sp.GetRequiredService<EvaluacionService>());
 builder.Services.AddScoped<IAnalisisIA>(sp => ActivatorUtilities.CreateInstance<ServicioAnalisisIA>(

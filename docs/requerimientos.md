@@ -34,16 +34,16 @@ Dueño: Barrabino · Tareas: T3.1 · Patrón: Factory Method · BD: Instrumento,
 > El profesional gestiona instrumentos (ítems, opciones, claves, baremos, indicadores de validez) y los agrupa en baterías ordenadas asociadas a puestos.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-04 — Asignación y rendición de evaluaciones
 Dueño: Barrabino · Tareas: T3.4, T2.4 · Patrón: State, Unit of Work · BD: Evaluacion, EvaluacionInstrumento, Respuesta
 > El reclutador asigna una batería a un candidato; el candidato responde desde su dispositivo, retoma sesiones y modifica respuestas hasta el envío definitivo; el reclutador ve el estado de avance de su empresa.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-05 — Corrección automática determinística
 Dueño: Barrabino · Tareas: T3.2, T3.3 · Patrón: Strategy, Factory Method, Template Method, Unit of Work · BD: Puntaje, Instrumento.TipoCorreccion
@@ -58,7 +58,7 @@ Dueño: Barrabino · Tareas: T3.6 · Patrón: — · BD: PuestoDimension, Puntaj
 > Coincidencias, brechas y aspectos a profundizar en entrevista, en forma gráfica.
 
 - [x] Diseño BD
-- [ ] Implementación
+- [x] Implementación
 - [ ] Tests
 
 ### RF-07 — Escalas de validez y detección de sesgo
@@ -66,8 +66,8 @@ Dueño: Barrabino · Tareas: T3.5 · Patrón: Chain of Responsibility · BD: Res
 > Deseabilidad social, consistencia interna, latencia por ítem y patrones mecánicos; marca el protocolo para revisión al superar los umbrales del profesional.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-08 — Anonimización previa al envío a la IA
 Dueño: Oporto · Tareas: T4.1 · Patrón: Decorator · BD: no aplica (código)
@@ -140,7 +140,7 @@ Dueño: Equipo · Tareas: T2.1, T3.7, T5.2
 - [x] Separación identidad/psicometría en el diseño de BD (ADR 0001)
 - [x] Contraseñas con hash y sal (Identity)
 - [ ] Separación verificada en código y tests
-- [ ] Autorización validada en servidor en cada solicitud
+- [x] Autorización validada en servidor en cada solicitud
 
 ### RNF-02 — Marco legal (Leyes 25.326 y 23.592)
 Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
@@ -156,7 +156,7 @@ Dueño: Equipo · Tareas: T3.7, T4.1, T6.4
 Dueño: Equipo · Tareas: T4.6, T5.1
 > Consultas y navegación habituales en menos de 2 s; informe con IA en menos de 30 s.
 
-- [ ] Consultas habituales < 2 s medido
+- [x] Consultas habituales < 2 s medido (EF Core InMemory; ver docs/presentacion/presentacion-final.md)
 - [ ] Informe IA < 30 s medido
 
 ### RNF-04 — Disponibilidad ante caída de la IA

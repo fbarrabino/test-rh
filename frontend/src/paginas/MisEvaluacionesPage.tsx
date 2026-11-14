@@ -190,9 +190,14 @@ export function MisEvaluacionesPage() {
                           {ev.estado === 'Asignada' ? 'Comenzar evaluación' : 'Retomar evaluación'}
                         </Link>
                       ) : (
-                        <span className="texto-completado">
-                          Evaluación enviada correctamente
-                        </span>
+                        <>
+                          <span className="texto-completado">
+                            Evaluación enviada correctamente
+                          </span>
+                          <Link to={`/mis-evaluaciones/${ev.id}/reporte`} className="boton-enlace-secundario">
+                            Mi reporte
+                          </Link>
+                        </>
                       )}
                     </div>
                   </article>

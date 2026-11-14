@@ -11,6 +11,12 @@ public interface ICatalogoInstrumentos
 }
 
 /// <summary>Contrato C-10: lectura del estado de evaluaciones de una postulación.</summary>
+/// <summary>Contrato C-2: consulta de puestos de Gestión (sin FK entre esquemas; INT-01 activa las claves).</summary>
+public interface IContratoPuestos
+{
+    Task<bool> ExistePuestoAsync(Guid puestoId, CancellationToken ct = default);
+}
+
 public interface IEstadoEvaluacionLectura
 {
     Task<IReadOnlyList<EstadoEvaluacionPostulacionDto>> ObtenerPorPostulacionAsync(Guid postulacionId, CancellationToken ct = default);

@@ -21,7 +21,8 @@ public sealed class EvaluacionService(
     TimeProvider reloj,
     IConsentimientoVerificador? consentimientoVerificador = null,
     ICurrentUser? currentUser = null,
-    IPostulacionLectura? postulacionLectura = null) : IEstadoEvaluacionLectura
+    IPostulacionLectura? postulacionLectura = null,
+    ServicioPerfil? servicioPerfil = null) : IEstadoEvaluacionLectura
 {
     /// <summary>Acción que queda en auditoría (C-5) al confirmar el envío definitivo.</summary>
     public const string AccionEnvioDefinitivo = "EvaluacionEnviadaYCorregida";
@@ -33,11 +34,45 @@ public sealed class EvaluacionService(
     public const string TextoConsentimientoVigente =
         "Autorizo el tratamiento confidencial de mis respuestas con fines de evaluación laboral y tomo conocimiento de que los puntajes numéricos serán procesados de forma estrictamente anonimizada (sin nombre, documento ni correo) por un asistente de inteligencia artificial como apoyo descriptivo para el profesional reclutador.";
 
-    public Task<IReadOnlyList<CandidatoAsignableDto>> ListarCandidatosAsignablesAsync(CancellationToken ct = default) =>
-        repo.ListarCandidatosAsignablesAsync(ct);
+    /// <summary>
+    /// Candidatos que el usuario puede asignar (D-06, EVA-04). El Administrador ve todos; el reclutador, solo los que tienen
+    /// al menos una postulación visible para él (suya o de su empresa). Un candidato sin postulación se suma desde Gestión
+    /// (alta de candidato con postulación) o se autodesbloquea por código.
+    /// </summary>
+    public async Task<IReadOnlyList<CandidatoAsignableDto>> ListarCandidatosAsignablesAsync(
+        Guid usuarioId,
+        bool esAdministrador,
+        CancellationToken ct = default)
+    {
+        var candidatos = await repo.ListarCandidatosAsignablesAsync(ct);
+        if (esAdministrador) return candidatos;
 
-    public async Task<ResultadoOperacion<EvaluacionResumenReclutadorDto>> AsignarAsync(
+        var visibles = new List<CandidatoAsignableDto>();
+        foreach (var candidato in candidatos)
+        {
+            foreach (var postulacion in await repo.ListarPostulacionesDeCandidatoAsync(candidato.Id, ct))
+            {
+                if (await PuedeVerPostulacionAsync(postulacion, usuarioId, esAdministrador: false, ct))
+                {
+                    visibles.Add(candidato);
+                    break;
+                }
+            }
+        }
+
+        return visibles;
+    }
+
+    /// <summary>
+    /// Asigna una batería, o un cuestionario suelto, a un candidato (RF-04, EVA-04).
+    /// Con <c>PostulacionId</c>: la postulación tiene que ser del candidato y visible para quien asigna (si no, devuelve null
+    /// y el controlador responde 404), y la batería tiene que ser del mismo puesto. Sin <c>PostulacionId</c>: usa la
+    /// postulación del puesto de la batería y nunca reutiliza una ajena. En los dos casos, un puesto real tiene que estar
+    /// activo y, si se crea la postulación, ser de la empresa de quien asigna (C-2).
+    /// </summary>
+    public async Task<ResultadoOperacion<EvaluacionResumenReclutadorDto>?> AsignarAsync(
         Guid reclutadorUsuarioId,
+        bool esAdministrador,
         AsignarEvaluacionRequest req,
         CancellationToken ct = default)
     {
@@ -48,12 +83,28 @@ public sealed class EvaluacionService(
         if (candidato is null)
             return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("El candidato seleccionado no existe.");
 
-        Bateria? bateria = null;
+        // La postulación elegida se valida primero: una ajena responde igual que una inexistente (404).
+        Postulacion? postulacionElegida = null;
+        if (req.PostulacionId is { } pid && pid != Guid.Empty)
+        {
+            postulacionElegida = await repo.ObtenerPostulacionAsync(pid, ct);
+            if (postulacionElegida is null ||
+                postulacionElegida.CandidatoId != candidato.Id ||
+                !await PuedeVerPostulacionAsync(postulacionElegida, reclutadorUsuarioId, esAdministrador, ct))
+            {
+                return null;
+            }
+        }
+
+        Bateria? bateria;
         if (req.BateriaId is { } batId && batId != Guid.Empty)
         {
             bateria = await repo.ObtenerBateriaAsync(batId, ct);
             if (bateria is null || !bateria.Activa)
                 return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La batería seleccionada no existe o está inactiva.");
+
+            if (postulacionElegida is not null && bateria.PuestoId != postulacionElegida.PuestoId)
+                return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La batería no corresponde al puesto de la postulación.");
         }
         else if (req.InstrumentoId is { } instId && instId != Guid.Empty)
         {
@@ -61,15 +112,18 @@ public sealed class EvaluacionService(
             if (instrumento is null || !instrumento.Activo)
                 return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("El cuestionario seleccionado no existe o está inactivo.");
 
+            // Un cuestionario suelto viaja en una batería de un solo instrumento del puesto que corresponde.
+            var puestoBateria = postulacionElegida?.PuestoId ?? Bateria.PuestoGeneralId;
             var existentes = await repo.ListarBateriasAsync(ct);
             bateria = existentes.FirstOrDefault(b =>
                 b.Activa &&
+                b.PuestoId == puestoBateria &&
                 b.Instrumentos.Count == 1 &&
                 b.Instrumentos[0].InstrumentoId == instId);
 
             if (bateria is null)
             {
-                bateria = Bateria.Crear(instrumento.Nombre);
+                bateria = Bateria.Crear(instrumento.Nombre, puestoBateria);
                 bateria.AgregarInstrumento(instrumento, 1);
                 await repo.AgregarBateriaAsync(bateria, ct);
             }
@@ -86,21 +140,40 @@ public sealed class EvaluacionService(
 
         var ahora = reloj.GetUtcNow().UtcDateTime;
         Postulacion postulacion;
-        if (req.PostulacionId is { } pid && pid != Guid.Empty)
+        if (postulacionElegida is not null)
         {
-            var existente = await repo.ObtenerPostulacionAsync(pid, ct);
-            if (existente is null || existente.CandidatoId != candidato.Id)
-                return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La postulación seleccionada no existe o no pertenece al candidato.");
-            postulacion = existente;
+            if (!await PuestoDisponibleAsync(postulacionElegida.PuestoId, exigirEmpresaPropia: false, esAdministrador, ct))
+                return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("El puesto de la postulación no está activo.");
+            postulacion = postulacionElegida;
         }
         else
         {
-            postulacion = await repo.ObtenerOCrearPostulacionAsync(
-                bateria.PuestoId,
-                candidato.Id,
-                reclutadorUsuarioId,
-                ahora,
-                ct);
+            var existente = (await repo.ListarPostulacionesDeCandidatoAsync(candidato.Id, ct))
+                .FirstOrDefault(p => p.PuestoId == bateria.PuestoId);
+
+            if (existente is not null)
+            {
+                // Sin postulación compartida: la de otro reclutador u otra empresa no se usa.
+                if (!await PuedeVerPostulacionAsync(existente, reclutadorUsuarioId, esAdministrador, ct))
+                {
+                    return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo(
+                        "El candidato ya tiene una postulación para ese puesto a cargo de otro reclutador. Asigná la evaluación desde una postulación tuya o de tu empresa.");
+                }
+
+                postulacion = existente;
+            }
+            else
+            {
+                if (!await PuestoDisponibleAsync(bateria.PuestoId, exigirEmpresaPropia: true, esAdministrador, ct))
+                    return ResultadoOperacion<EvaluacionResumenReclutadorDto>.Fallo("La batería pertenece a un puesto inactivo o de otra empresa.");
+
+                postulacion = await repo.ObtenerOCrearPostulacionAsync(
+                    bateria.PuestoId,
+                    candidato.Id,
+                    currentUser?.ReclutadorId is { } recId && recId != Guid.Empty ? recId : reclutadorUsuarioId,
+                    ahora,
+                    ct);
+            }
         }
 
         var snapshotVersiones = bateria.Instrumentos
@@ -120,8 +193,9 @@ public sealed class EvaluacionService(
     }
 
     /// <summary>
-    /// El Administrador ve todas; los reclutadores ven las propias (por UsuarioId o ReclutadorId),
-    /// las de su misma empresa (C-2) y las autodesbloqueadas por código sin reclutador asignado.
+    /// El Administrador ve todas; el reclutador, las de postulaciones propias (por UsuarioId o ReclutadorId) o de su
+    /// empresa (C-2). Una autodesbloqueada es de la empresa dueña del puesto de la batería; sin puesto real, solo la ve
+    /// el Administrador.
     /// </summary>
     public async Task<IReadOnlyList<EvaluacionResumenReclutadorDto>> ListarParaReclutadorAsync(
         Guid usuarioId,
@@ -142,7 +216,7 @@ public sealed class EvaluacionService(
             if (postulacion is null) continue;
 
             candidatos.TryGetValue(postulacion.CandidatoId, out var cand);
-            if (!await PuedeAccederReclutadorAsync(ev, postulacion, cand?.UsuarioId, usuarioId, esAdministrador, ct))
+            if (!await PuedeAccederReclutadorAsync(ev, postulacion, usuarioId, esAdministrador, ct))
                 continue;
 
             baterias.TryGetValue(ev.BateriaId, out var bat);
@@ -175,6 +249,8 @@ public sealed class EvaluacionService(
     /// <summary>
     /// Permite al candidato autodesbloquear un cuestionario o batería ingresando el código compartido por el reclutador.
     /// Si ya tenía una evaluación en curso o pendiente para esa batería, la reutiliza sin duplicar.
+    /// Con el código de una batería, la evaluación queda en el puesto de esa batería (y la ve su empresa). Con el código de
+    /// un cuestionario suelto, queda en el puesto general y solo la ve el Administrador.
     /// </summary>
     public async Task<ResultadoOperacion<EvaluacionCandidatoResumenDto>> DesbloquearPorCodigoAsync(
         Guid usuarioId,
@@ -209,8 +285,10 @@ public sealed class EvaluacionService(
                     $"No se encontró ningún cuestionario o batería activa con el código '{codigoNorm}'.");
             }
 
+            // Solo baterías del puesto general: el código de un cuestionario no suma al candidato al puesto de una empresa.
             bateria = baterias.FirstOrDefault(b =>
                 b.Activa &&
+                b.PuestoId == Bateria.PuestoGeneralId &&
                 b.Instrumentos.Count == 1 &&
                 b.Instrumentos[0].InstrumentoId == instrumento.Id);
 
@@ -225,6 +303,12 @@ public sealed class EvaluacionService(
         var mapaInst = instrumentos.ToDictionary(i => i.Id);
         var idsInst = bateria.Instrumentos.Select(i => i.InstrumentoId).ToList();
         if (idsInst.Any(id => !mapaInst.TryGetValue(id, out var inst) || !inst.Activo))
+        {
+            return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo(
+                "El cuestionario o batería asociado al código se encuentra inactivo.");
+        }
+
+        if (!await PuestoDisponibleAsync(bateria.PuestoId, exigirEmpresaPropia: false, esAdministrador: false, ct))
         {
             return ResultadoOperacion<EvaluacionCandidatoResumenDto>.Fallo(
                 "El cuestionario o batería asociado al código se encuentra inactivo.");
@@ -486,8 +570,7 @@ public sealed class EvaluacionService(
     }
 
     /// <summary>
-    /// Resultados de validez de una evaluación (RF-07). Mismo aislamiento provisorio que <see cref="ListarParaReclutadorAsync"/>:
-    /// el Administrador ve todas; cualquier otro usuario, solo las de postulaciones con su <c>ReclutadorId</c>.
+    /// Resultados de validez de una evaluación (RF-07). Mismo aislamiento que <see cref="ListarParaReclutadorAsync"/>.
     /// Devuelve null si no existe o es ajena (404). Antes del envío definitivo la lista está vacía.
     /// </summary>
     public async Task<ValidezEvaluacionDto?> ObtenerValidezAsync(
@@ -502,8 +585,7 @@ public sealed class EvaluacionService(
         var postulacion = await repo.ObtenerPostulacionAsync(evaluacion.PostulacionId, ct);
         if (postulacion is null) return null;
 
-        var candidato = await repo.ObtenerCandidatoPorIdAsync(postulacion.CandidatoId, ct);
-        if (!await PuedeAccederReclutadorAsync(evaluacion, postulacion, candidato?.UsuarioId, usuarioId, esAdministrador, ct))
+        if (!await PuedeAccederReclutadorAsync(evaluacion, postulacion, usuarioId, esAdministrador, ct))
             return null;
 
         var resultados = await validez.ListarAsync(evaluacion.Id, ct);
@@ -515,6 +597,21 @@ public sealed class EvaluacionService(
             resultados
                 .Select(r => new ResultadoValidezDto(r.Detector, r.Valor, r.Umbral, r.Marcado, r.Detalle))
                 .ToList());
+    }
+
+    /// <summary>
+    /// Contraste perfil vs. requerido (RF-06, C-6 REST). Null si no existe o es ajena (404); Conflicto si aún no está corregida.
+    /// </summary>
+    public async Task<(PerfilEvaluacionDto? Perfil, bool NoCorregida)> ObtenerPerfilAsync(
+        Guid usuarioId, bool esAdministrador, Guid evaluacionId, CancellationToken ct = default)
+    {
+        var evaluacion = await repo.ObtenerEvaluacionCompletaAsync(evaluacionId, ct);
+        if (evaluacion is null || servicioPerfil is null) return (null, false);
+        var postulacion = await repo.ObtenerPostulacionAsync(evaluacion.PostulacionId, ct);
+        if (postulacion is null) return (null, false);
+        if (!await PuedeAccederReclutadorAsync(evaluacion, postulacion, usuarioId, esAdministrador, ct)) return (null, false);
+        if (evaluacion.Estado != EstadosEvaluacion.Corregida) return (null, true);
+        return (await servicioPerfil.CalcularAsync(evaluacionId, ct), false);
     }
 
     // ---------- Contrato C-10: IEstadoEvaluacionLectura ----------
@@ -550,10 +647,26 @@ public sealed class EvaluacionService(
 
     // ---------- Auxiliares privados ----------
 
+    /// <summary>
+    /// Aislamiento por empresa (EVA-04, RNF-01). Una evaluación autodesbloqueada pertenece a la empresa dueña del puesto
+    /// de la batería, no a quien creó la postulación; sin puesto real (puesto general) solo la ve el Administrador.
+    /// El resto sigue a su postulación.
+    /// </summary>
     private async Task<bool> PuedeAccederReclutadorAsync(
         Evaluacion evaluacion,
         Postulacion postulacion,
-        Guid? candidatoUsuarioId,
+        Guid usuarioId,
+        bool esAdministrador,
+        CancellationToken ct)
+    {
+        if (esAdministrador) return true;
+        if (evaluacion.Autodesbloqueada) return await EsPuestoDeMiEmpresaAsync(postulacion.PuestoId, ct);
+        return await PuedeVerPostulacionAsync(postulacion, usuarioId, esAdministrador: false, ct);
+    }
+
+    /// <summary>Postulación propia (por UsuarioId o ReclutadorId) o de la empresa del usuario, leída por C-2.</summary>
+    private async Task<bool> PuedeVerPostulacionAsync(
+        Postulacion postulacion,
         Guid usuarioId,
         bool esAdministrador,
         CancellationToken ct)
@@ -563,24 +676,34 @@ public sealed class EvaluacionService(
         if (currentUser?.ReclutadorId is { } recId && recId != Guid.Empty && postulacion.ReclutadorId == recId)
             return true;
 
-        Guid? postulacionEmpresaId = null;
-        if (postulacionLectura is not null)
-        {
-            var lectura = await postulacionLectura.ObtenerAsync(postulacion.Id, ct);
-            postulacionEmpresaId = lectura?.EmpresaId;
-        }
-
-        if (currentUser?.EmpresaId is { } empUsuario && empUsuario != Guid.Empty && postulacionEmpresaId == empUsuario)
-            return true;
-
-        // Autodesbloqueo por código en puesto general (sin empresa): visible para cualquier reclutador,
-        // incluso si el candidato ya tenía una postulación general previa con otro reclutador.
-        var sinEmpresa = postulacionEmpresaId is null || postulacionEmpresaId == Guid.Empty;
-        if (sinEmpresa && (evaluacion.Autodesbloqueada || (candidatoUsuarioId is { } candUserId && postulacion.ReclutadorId == candUserId)))
-            return true;
-
-        return false;
+        if (EmpresaDelUsuario is not { } empresa || postulacionLectura is null) return false;
+        var lectura = await postulacionLectura.ObtenerAsync(postulacion.Id, ct);
+        return lectura?.EmpresaId == empresa;
     }
+
+    private async Task<bool> EsPuestoDeMiEmpresaAsync(Guid puestoId, CancellationToken ct)
+    {
+        if (EmpresaDelUsuario is not { } empresa || postulacionLectura is null) return false;
+        var puesto = await postulacionLectura.ObtenerPuestoAsync(puestoId, ct);
+        return puesto is not null && puesto.EmpresaId == empresa;
+    }
+
+    /// <summary>
+    /// El puesto general no está en Gestión y siempre está disponible. Un puesto real tiene que existir, estar activo y,
+    /// si se pide, ser de la empresa del usuario (el Administrador no tiene empresa). Sin C-2 no se puede verificar: falla cerrada.
+    /// </summary>
+    private async Task<bool> PuestoDisponibleAsync(Guid puestoId, bool exigirEmpresaPropia, bool esAdministrador, CancellationToken ct)
+    {
+        if (puestoId == Bateria.PuestoGeneralId) return true;
+        if (postulacionLectura is null) return false;
+
+        var puesto = await postulacionLectura.ObtenerPuestoAsync(puestoId, ct);
+        if (puesto is null || !puesto.Activo) return false;
+        if (!exigirEmpresaPropia || esAdministrador) return true;
+        return EmpresaDelUsuario is { } empresa && puesto.EmpresaId == empresa;
+    }
+
+    private Guid? EmpresaDelUsuario => currentUser?.EmpresaId is { } e && e != Guid.Empty ? e : null;
 
     private async Task<(Evaluacion? Evaluacion, Candidato? Candidato, Postulacion? Postulacion)> ObtenerEvaluacionPropiaAsync(
         Guid usuarioId,

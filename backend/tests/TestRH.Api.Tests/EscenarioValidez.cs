@@ -53,8 +53,8 @@ internal static class EscenarioValidez
         var (reclutador, _) = await EscenarioEvaluaciones.CrearClienteAsync(crearCliente(), Roles.Reclutador);
         var (candidato, sesion) = await EscenarioEvaluaciones.CrearClienteAsync(crearCliente(), Roles.Candidato);
 
-        var candidatos = await reclutador.GetFromJsonAsync<List<CandidatoAsignableDto>>("/api/candidatos");
-        var candidatoId = candidatos!.Single(c => c.UsuarioId == sesion.Usuario.Id).Id;
+        // El listado de candidatos solo muestra los que tienen una postulación visible (EVA-04): se usa el id del registro.
+        var candidatoId = sesion.Usuario.CandidatoId!.Value;
 
         var codigo = $"VAL-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
         var rInst = await reclutador.PostAsJsonAsync("/api/instrumentos", InstrumentoConUmbrales(codigo));
