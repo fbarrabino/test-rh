@@ -555,6 +555,13 @@ export function InstrumentosPage() {
               )}
             </div>
 
+            {!esAdmin && (
+              <aside className="aviso-versionado" role="note">
+                Solo lectura (rol {sesion.usuario.rol}): por política del sistema (D-07), crear o
+                modificar cuestionarios y baterías corresponde al rol <strong>Administrador</strong>.
+              </aside>
+            )}
+
             {esAdmin && mostrarImportador && (
               <section className="panel-bloque" aria-label="Importar cuestionario desde JSON">
                 <div className="cabecera-seccion">
@@ -1235,6 +1242,13 @@ export function InstrumentosPage() {
                 propio código de acceso para que los candidatos puedan desbloquearla.
               </p>
             </div>
+
+            {!esAdmin && (
+              <aside className="aviso-versionado" role="note">
+                Solo lectura (rol {sesion.usuario.rol}): por política del sistema (D-07), crear o
+                modificar baterías y cuestionarios corresponde al rol <strong>Administrador</strong>.
+              </aside>
+            )}
 
             {esAdmin && (
               <section className="panel-bloque" aria-label="Crear nueva batería">

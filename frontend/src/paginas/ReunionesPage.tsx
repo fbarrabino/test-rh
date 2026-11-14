@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../api/auth'
 import {
   cancelarReunion,
@@ -183,6 +183,13 @@ export function ReunionesPage() {
         {esGestion && (
           <section className="panel-bloque" aria-label="Agendar nueva reunión">
             <h2 className="inicio-subtitulo">Agendar entrevista</h2>
+            {!cargando && postulaciones.length === 0 && (
+              <aside className="aviso-versionado" role="note">
+                Todavía no hay postulaciones en tu empresa para agendar entrevistas. Primero{' '}
+                <Link to="/postulaciones">registrá una postulación</Link> (con un candidato nuevo
+                o existente) y después volvé acá para coordinar la reunión.
+              </aside>
+            )}
             <form onSubmit={manejarCrear} className="formulario-tres-columnas">
               <div className="campo">
                 <label htmlFor="reu-postulacion">Postulación</label>

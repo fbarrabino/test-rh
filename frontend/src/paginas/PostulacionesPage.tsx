@@ -95,6 +95,7 @@ export function PostulacionesPage() {
         if (activos.length > 0) setPuestoAltaId(activos[0].id)
         setCandidatos(candsPag.items)
         if (candsPag.items.length > 0) setCandidatoAltaId(candsPag.items[0].id)
+        else setModoAlta('nuevoCandidato')
         setPostulaciones(postPag.items)
         setTotal(postPag.total)
         setPage(postPag.page)
@@ -247,6 +248,15 @@ export function PostulacionesPage() {
                 </button>
               </div>
             </div>
+
+            {!cargando && puestos.length === 0 && (
+              <aside className="aviso-versionado" role="note">
+                No hay puestos activos visibles para tu cuenta. Si te registraste como
+                reclutador independiente sin empresa asignada, pedile a una cuenta{' '}
+                <strong>Empresa</strong> o <strong>Administrador</strong> que te vincule o
+                cree un puesto activo desde <Link to="/gestion">Gestión</Link>.
+              </aside>
+            )}
 
             <form onSubmit={manejarAlta} className="formulario">
               <div className="formulario-tres-columnas">
@@ -446,7 +456,9 @@ export function PostulacionesPage() {
                                 className="boton-secundario boton-chico"
                                 onClick={() => manejarCambioEstado(p, sig)}
                               >
-                                Pasar a {ETIQUETAS_ESTADO[sig] ?? sig}
+                                {sig === 'Cerrada'
+                                  ? 'Cerrar postulación'
+                                  : `Pasar a ${ETIQUETAS_ESTADO[sig] ?? sig}`}
                               </button>
                             ))}
                             <Link to={`/reuniones?postulacionId=${p.id}`} className="boton-secundario boton-chico">

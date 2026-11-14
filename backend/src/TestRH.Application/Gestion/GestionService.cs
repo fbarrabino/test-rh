@@ -588,6 +588,25 @@ public sealed class GestionService(
             }
         }
 
+        // Si el candidato ya existe por correo (por ej. auto-registrado), también lo vinculamos al puesto.
+        var existentePorEmail = await repo.ObtenerCandidatoPorEmailAsync(req.Email, ct);
+        if (existentePorEmail is not null)
+        {
+            await uow.EjecutarAsync(async ctUow =>
+            {
+                await repo.AsegurarVinculoCandidatoEmpresaAsync(existentePorEmail.Id, reclutadorResponsableId, req.PuestoId, ahora, ctUow);
+                await auditoria.RegistrarAsync(
+                    AccionesAuditoria.Modificacion,
+                    nameof(Candidato),
+                    existentePorEmail.Id,
+                    "Operacion=VinculacionCandidatoExistentePorEmail",
+                    ctUow);
+            }, ct);
+
+            var dtoEmail = await repo.ObtenerCandidatoDtoAsync(existentePorEmail.Id, ct);
+            return ResultadoGestion<CandidatoDto>.Ok(dtoEmail!);
+        }
+
         var passwordInicial = string.IsNullOrWhiteSpace(req.Password)
             ? $"Cand!{Guid.NewGuid().ToString("N")[..8]}1aA"
             : req.Password;

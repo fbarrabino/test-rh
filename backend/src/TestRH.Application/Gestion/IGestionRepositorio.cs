@@ -50,6 +50,7 @@ public interface IGestionRepositorio
     Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, CancellationToken ct = default);
     Task<Candidato?> ObtenerCandidatoAsync(Guid id, CancellationToken ct = default);
     Task<Candidato?> ObtenerCandidatoPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
+    Task<Candidato?> ObtenerCandidatoPorEmailAsync(string email, CancellationToken ct = default) => Task.FromResult<Candidato?>(null);
     Task<Candidato?> ObtenerCandidatoPorDocumentoAsync(string tipoDocumento, string numeroDocumento, CancellationToken ct = default);
     Task<bool> ExisteDocumentoCandidatoAsync(string tipoDocumento, string numeroDocumento, Guid? excluirId = null, CancellationToken ct = default);
     Task<CandidatoDto?> ObtenerCandidatoDtoAsync(Guid id, CancellationToken ct = default);
