@@ -20,7 +20,7 @@ public sealed class GestionService(
     IAuditoriaRegistro auditoria,
     ICatalogoInstrumentos catalogoInstrumentos,
     IUnidadDeTrabajo uow,
-    TimeProvider reloj) : IPerfilRequeridoLectura, IPostulacionLectura
+    TimeProvider reloj) : IPerfilRequeridoLectura, IPostulacionLectura, ICandidatoDelUsuarioLectura
 {
     // ---------- Empresas (solo Administrador) ----------
 
@@ -381,6 +381,9 @@ public sealed class GestionService(
 
     Task<PuestoLecturaDto?> IPostulacionLectura.ObtenerPuestoAsync(Guid puestoId, CancellationToken ct) =>
         repo.ObtenerPuestoLecturaAsync(puestoId, ct);
+
+    async Task<Guid?> ICandidatoDelUsuarioLectura.ObtenerCandidatoIdAsync(Guid usuarioId, CancellationToken ct) =>
+        (await repo.ObtenerCandidatoPorUsuarioAsync(usuarioId, ct))?.Id;
 
     // ---------- Postulaciones (GES-04) ----------
 

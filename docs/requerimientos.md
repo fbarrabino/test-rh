@@ -59,7 +59,7 @@ Dueño: Barrabino · Tareas: T3.6 · Patrón: — · BD: PuestoDimension, Puntaj
 
 - [x] Diseño BD
 - [x] Implementación
-- [ ] Tests
+- [x] Tests
 
 ### RF-07 — Escalas de validez y detección de sesgo
 Dueño: Barrabino · Tareas: T3.5 · Patrón: Chain of Responsibility · BD: ResultadoValidez, UmbralValidez, Respuesta.LatenciaMs, Item.EsDeseabilidadSocial
@@ -81,8 +81,8 @@ Dueño: Oporto · Tareas: T4.2, T4.3 · Patrón: Facade · BD: InformeIA
 > Sobre puntajes ya calculados: describe dimensiones, contrasta con el puesto y arma una guía de entrevista.
 
 - [x] Diseño BD
-- [ ] Implementación
-- [ ] Tests
+- [x] Implementación
+- [x] Tests
 
 ### RF-10 — Proveedor de IA sustituible y sin veredicto
 Dueño: Oporto · Tareas: T4.2, T4.5 · Patrón: Adapter, Facade · BD: SolicitudIA

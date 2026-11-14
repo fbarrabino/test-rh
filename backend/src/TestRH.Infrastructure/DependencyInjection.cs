@@ -50,8 +50,12 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IRegistroTokensRevocados, RegistroTokensRevocados>();
+        services.AddHttpContextAccessor();
+
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+            .Configure<IOptions<JwtOptions>, IRegistroTokensRevocados>((bearer, jwt, revocados) =>
             {
                 bearer.MapInboundClaims = false;
                 bearer.TokenValidationParameters = new TokenValidationParameters
@@ -63,10 +67,17 @@ public static class DependencyInjection
                     RoleClaimType = JwtTokenService.ClaimRol,
                     ClockSkew = TimeSpan.FromSeconds(30),
                 };
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = ctx =>
+                    {
+                        var jti = ctx.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+                        if (!string.IsNullOrWhiteSpace(jti) && revocados.EstaRevocado(jti))
+                            ctx.Fail("La sesión fue cerrada.");
+                        return Task.CompletedTask;
+                    }
+                };
             });
-
-        services.AddSingleton(TimeProvider.System);
-        services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddScoped<IIdentidadService, IdentidadService>();
@@ -90,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<GestionService>();
         services.AddScoped<IPerfilRequeridoLectura>(sp => sp.GetRequiredService<GestionService>());
         services.AddScoped<IPostulacionLectura>(sp => sp.GetRequiredService<GestionService>());
+        services.AddScoped<ICandidatoDelUsuarioLectura>(sp => sp.GetRequiredService<GestionService>());
         services.Configure<ConsentimientoOptions>(config.GetSection(ConsentimientoOptions.Seccion));
         services.AddScoped<ConsentimientoOptions>(sp => sp.GetRequiredService<IOptions<ConsentimientoOptions>>().Value);
         services.AddScoped<ConsentimientoService>();

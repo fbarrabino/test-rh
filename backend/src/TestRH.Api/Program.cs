@@ -8,6 +8,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
+var origenesCors = builder.Configuration.GetSection("Cors:OrigenesPermitidos").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+{
+    if (origenesCors.Length > 0)
+        p.WithOrigins(origenesCors).AllowAnyHeader().AllowAnyMethod();
+}));
 builder.Services.AddInfrastructure(builder.Configuration);
 // Seguro por defecto (RNF-01): todo endpoint exige usuario autenticado salvo [AllowAnonymous] explícito.
 builder.Services.AddAuthorizationBuilder()
@@ -28,10 +34,28 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
+    app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "TEST RH API v1"));
+}
+else
+{
+    app.UseHsts();
 }
 
+// Cabeceras defensivas (H-03 / #40). En respuestas de API agregamos CSP restrictiva; Swagger UI en Dev usa sus propios scripts.
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+    ctx.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation()";
+    if (!ctx.Request.Path.StartsWithSegments("/swagger"))
+        ctx.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    await next();
+});
+
 app.UseHttpsRedirection();
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

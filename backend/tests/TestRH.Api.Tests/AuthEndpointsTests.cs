@@ -281,4 +281,25 @@ public class AuthEndpointsTests : IClassFixture<TestRHFactory>
         var body = await loginResp.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.Equal(Roles.Administrador, body!.Usuario.Rol);
     }
+
+    [Fact]
+    public async Task Logout_revoca_el_token_actual_y_permite_nuevo_login()
+    {
+        var email = EmailUnico();
+        var reg = await Registrar(email);
+        var auth1 = (await reg.Content.ReadFromJsonAsync<AuthResponse>())!;
+
+        var c = factory.CreateClient();
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth1.Token);
+
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/api/auth/usuario-actual")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync("/api/auth/logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/auth/usuario-actual")).StatusCode);
+
+        var login2 = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password));
+        Assert.Equal(HttpStatusCode.OK, login2.StatusCode);
+        var auth2 = (await login2.Content.ReadFromJsonAsync<AuthResponse>())!;
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth2.Token);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/api/auth/usuario-actual")).StatusCode);
+    }
 }

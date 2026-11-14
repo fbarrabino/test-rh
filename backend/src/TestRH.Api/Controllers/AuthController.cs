@@ -50,4 +50,22 @@ public sealed class AuthController(AuthService auth) : ControllerBase
         var usuario = await auth.ObtenerUsuarioAsync(id, ct);
         return usuario is null ? Unauthorized() : Ok(usuario);
     }
+
+    /// <summary>Revoca el token JWT actual hasta su expiración natural (H-02 / #39).</summary>
+    [Authorize]
+    [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public IActionResult Logout([FromServices] IRegistroTokensRevocados revocados, [FromServices] TimeProvider reloj)
+    {
+        var jti = User.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+        if (!string.IsNullOrWhiteSpace(jti))
+        {
+            var expClaim = User.FindFirst(JwtRegisteredClaimNames.Exp)?.Value;
+            var expiraUtc = long.TryParse(expClaim, out var epoch)
+                ? DateTimeOffset.FromUnixTimeSeconds(epoch).UtcDateTime
+                : reloj.GetUtcNow().UtcDateTime.AddHours(1);
+            revocados.Revocar(jti, expiraUtc);
+        }
+        return NoContent();
+    }
 }

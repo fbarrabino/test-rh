@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using TestRH.Application.Auditoria;
 using TestRH.Application.IA;
 using TestRH.Infrastructure.IA;
 
@@ -180,7 +181,10 @@ public class AdaptadoresIATests
             ["IA:Gemini:ApiKey"] = clave,
         }).Build();
         var manejador = new ManejadorFalso(Responder(HttpStatusCode.OK, RespuestaGemini("{}")));
-        var servicios = new ServiceCollection().AddLogging().AgregarIA(config);
+        var servicios = new ServiceCollection()
+            .AddLogging()
+            .AddScoped<IAuditoriaRegistro, AuditoriaNula>()
+            .AgregarIA(config);
         servicios.AddHttpClient(ClienteIAGemini.NombreHttpClient).ConfigurePrimaryHttpMessageHandler(() => manejador);
 
         using var proveedorDeServicios = servicios.BuildServiceProvider();
@@ -215,5 +219,11 @@ public class AdaptadoresIATests
     private sealed class FabricaHttp(HttpMessageHandler manejador) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(manejador, disposeHandler: false);
+    }
+
+    private sealed class AuditoriaNula : IAuditoriaRegistro
+    {
+        public Task RegistrarAsync(string accion, string entidad, Guid entidadId, string detalle, CancellationToken ct = default) =>
+            Task.CompletedTask;
     }
 }
