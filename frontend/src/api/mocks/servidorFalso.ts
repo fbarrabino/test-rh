@@ -36,8 +36,12 @@ export function crearFetchFalso(rutas: RutasFalsas, fetchReal: typeof fetch): ty
       if (!params) continue
       const cuerpo = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
       const respuesta = await manejador({ params, cuerpo, url })
+      const status = respuesta.status ?? 200
+      if (status === 204 || status === 304) {
+        return new Response(null, { status })
+      }
       return new Response(JSON.stringify(respuesta.cuerpo ?? null), {
-        status: respuesta.status ?? 200,
+        status,
         headers: { 'Content-Type': 'application/json' },
       })
     }

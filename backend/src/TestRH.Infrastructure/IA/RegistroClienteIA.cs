@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using TestRH.Application.Auditoria;
 using TestRH.Application.IA;
@@ -11,8 +10,7 @@ namespace TestRH.Infrastructure.IA;
 public static class RegistroClienteIA
 {
     /// <summary>
-    /// Módulo de IA completo según la sección "IA": adaptador elegido por configuración (RNF-09) detrás del decorador,
-    /// más las implementaciones provisorias de los contratos que todavía no existen.
+    /// Módulo de IA completo según la sección "IA": adaptador elegido por configuración (RNF-09) detrás del decorador.
     /// </summary>
     public static IServiceCollection AgregarIA(this IServiceCollection services, IConfiguration config)
     {
@@ -42,9 +40,6 @@ public static class RegistroClienteIA
                     $"IA:Proveedor '{opciones.Proveedor}' no existe. Valores: {OpcionesIA.ProveedorGemini}, {OpcionesIA.ProveedorFake}.");
         }
 
-        services.TryAddScoped<IPostulacionLectura, PostulacionLecturaProvisoria>();
-        services.TryAddScoped<ICandidatoDelUsuarioLectura, CandidatoDelUsuarioProvisorio>();
-        services.TryAddScoped<IAuditoriaRegistro, AuditoriaProvisoria>();
         services.AddScoped<IInformeIARepositorio, InformeIARepositorio>();
         services.AddScoped<SolicitudIARepositorio>();
         services.AddScoped<IRegistroSolicitudesIA>(sp => sp.GetRequiredService<SolicitudIARepositorio>());

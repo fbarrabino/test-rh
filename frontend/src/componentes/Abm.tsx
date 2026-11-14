@@ -187,6 +187,19 @@ export function Abm<T extends { id: string }>(props: Props<T>) {
         <button type="submit" className="boton-secundario boton-chico">
           Buscar
         </button>
+        {busqueda && (
+          <button
+            type="button"
+            className="boton-secundario boton-chico"
+            onClick={() => {
+              setTextoBusqueda('')
+              setBusqueda('')
+              setPagina(1)
+            }}
+          >
+            Limpiar
+          </button>
+        )}
       </form>
 
       {errores.length > 0 && (
@@ -241,7 +254,7 @@ export function Abm<T extends { id: string }>(props: Props<T>) {
 
       {formulario && (
         <form
-          className="formulario"
+          className="formulario abm-formulario-caja"
           onSubmit={enviar}
           noValidate
           aria-label={formulario.fila ? `Editar en ${titulo}` : `Alta en ${titulo}`}
@@ -307,7 +320,11 @@ export function Abm<T extends { id: string }>(props: Props<T>) {
       )}
       {!datos && cargando && <p aria-live="polite">Cargando...</p>}
       {datos && !errorListado && datos.items.length === 0 && (
-        <p className="texto-secundario">{busqueda ? `No hay resultados para «${busqueda}».` : 'Todavía no hay registros.'}</p>
+        <div className="estado-vacio">
+          <p className="texto-secundario">
+            {busqueda ? `No hay resultados para «${busqueda}».` : 'Todavía no hay registros.'}
+          </p>
+        </div>
       )}
       {datos && !errorListado && datos.items.length > 0 && (
         <div className="tabla-contenedor">
@@ -329,7 +346,17 @@ export function Abm<T extends { id: string }>(props: Props<T>) {
                       {c.valor(fila)}
                     </td>
                   ))}
-                  {activo && <td data-etiqueta="Estado">{activo(fila) ? 'Activo' : 'De baja'}</td>}
+                  {activo && (
+                    <td data-etiqueta="Estado">
+                      <span
+                        className={
+                          activo(fila) ? 'pastilla-acento pastilla-esmeralda' : 'pastilla-acento pastilla-coral'
+                        }
+                      >
+                        {activo(fila) ? 'Activo' : 'De baja'}
+                      </span>
+                    </td>
+                  )}
                   {conAcciones && (
                     <td className="abm-acciones" data-etiqueta="Acciones">
                       {editar && aFormulario && (

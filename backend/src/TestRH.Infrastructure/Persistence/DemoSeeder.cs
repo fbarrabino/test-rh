@@ -45,7 +45,12 @@ public sealed class DemoSeeder(
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var usuarios = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
 
-        if (await db.Empresas.AnyAsync(e => e.Cuit == CuitDemo, ct)) return;
+        var empresaExistente = await db.Empresas.FirstOrDefaultAsync(e => e.Cuit == CuitDemo, ct);
+        if (empresaExistente is not null)
+        {
+            await CompletarOperacionDemoSiFaltaAsync(db, usuarios, empresaExistente.Id, reloj.GetUtcNow().UtcDateTime, ct);
+            return;
+        }
 
         var ahora = reloj.GetUtcNow().UtcDateTime;
         var uEmpresa = await CrearUsuarioAsync(usuarios, "empresa.demo@ejemplo.test", Roles.Empresa);
@@ -81,7 +86,61 @@ public sealed class DemoSeeder(
         db.Instrumentos.AddRange(instrumentos);
         db.Baterias.Add(bateria);
         await db.SaveChangesAsync(ct);
+
+        await CompletarOperacionDemoSiFaltaAsync(db, usuarios, empresa.Id, ahora, ct);
         log.LogInformation("Datos de demo ficticios sembrados.");
+    }
+
+    private async Task CompletarOperacionDemoSiFaltaAsync(
+        AppDbContext db,
+        UserManager<Usuario> usuarios,
+        Guid empresaId,
+        DateTime ahora,
+        CancellationToken ct)
+    {
+        var puesto = await db.Puestos.FirstOrDefaultAsync(p => p.EmpresaId == empresaId && p.Activo, ct);
+        var reclutador = await db.Reclutadores.FirstOrDefaultAsync(r => r.EmpresaId == empresaId && r.Activo, ct);
+        if (puesto is null || reclutador is null) return;
+
+        if (await db.Postulaciones.AnyAsync(p => p.PuestoId == puesto.Id, ct)) return;
+
+        var uCamila = await CrearUsuarioAsync(usuarios, "camila.demo@ejemplo.test", Roles.Candidato);
+        var uValentina = await CrearUsuarioAsync(usuarios, "valentina.demo@ejemplo.test", Roles.Candidato);
+        if (uCamila is null || uValentina is null) return;
+
+        var camila = await db.Candidatos.FirstOrDefaultAsync(c => c.UsuarioId == uCamila.Id, ct)
+            ?? Candidato.RegistrarCompleto(uCamila.Id, "Camila", "Ortiz", "DNI", "38111222", "11-4000-1111");
+        if (await db.Candidatos.AllAsync(c => c.Id != camila.Id, ct)) db.Candidatos.Add(camila);
+
+        var valentina = await db.Candidatos.FirstOrDefaultAsync(c => c.UsuarioId == uValentina.Id, ct)
+            ?? Candidato.RegistrarCompleto(uValentina.Id, "Valentina", "Suárez", "DNI", "39444555", "11-4000-2222");
+        if (await db.Candidatos.AllAsync(c => c.Id != valentina.Id, ct)) db.Candidatos.Add(valentina);
+
+        var postCamila = Postulacion.Crear(puesto.Id, camila.Id, reclutador.Id, ahora);
+        var postValentina = Postulacion.Registrar(puesto.Id, valentina.Id, reclutador.Id, ahora);
+        db.Postulaciones.AddRange(postCamila, postValentina);
+
+        var bateria = await db.Baterias
+            .Include(b => b.Instrumentos)
+            .FirstOrDefaultAsync(b => b.PuestoId == puesto.Id && b.Activa, ct);
+        if (bateria is not null && bateria.Instrumentos.Count > 0)
+        {
+            var eval = Evaluacion.Asignar(
+                postCamila.Id,
+                bateria.Id,
+                bateria.Instrumentos.Select(i => (i.InstrumentoId, i.Orden)).ToList(),
+                ahora);
+            db.Evaluaciones.Add(eval);
+        }
+
+        var (reunion, _) = Reunion.Programar(
+            postCamila.Id,
+            ahora.AddDays(2),
+            ModalidadesReunion.Virtual,
+            [reclutador.UsuarioId, uCamila.Id]);
+        db.Reuniones.Add(reunion);
+
+        await db.SaveChangesAsync(ct);
     }
 
     private static Instrumento Instrumento(string codigo, string nombre, string dimCodigo, string dimNombre, params string[] enunciados)

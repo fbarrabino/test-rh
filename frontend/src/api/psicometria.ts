@@ -259,6 +259,7 @@ export async function pedirAuth<T>(token: string, url: string, init?: RequestIni
     throw new ApiError(0, [SIN_CONEXION])
   }
 
+  if (respuesta.status === 204) return undefined as T
   if (respuesta.ok) return (await respuesta.json()) as T
 
   let mensajes: string[] = [ERROR_INESPERADO]

@@ -260,6 +260,16 @@ export function GestionPage() {
           ))}
         </nav>
 
+        {rol === 'Reclutador' && (
+          <aside className="aviso-versionado" role="note">
+            Como <strong>Reclutador</strong> ves únicamente los candidatos con postulaciones
+            en tu empresa (solo lectura). Para incorporar candidatos o crear postulaciones usá{' '}
+            <Link to="/postulaciones">Postulaciones</Link>; la administración de empresas,
+            reclutadores y puestos se realiza desde una cuenta <strong>Empresa</strong> o{' '}
+            <strong>Administrador</strong>.
+          </aside>
+        )}
+
         {actual.id === 'empresas' && <SeccionEmpresas token={token} />}
         {actual.id === 'reclutadores' && <SeccionReclutadores token={token} esAdmin={esAdmin} />}
         {actual.id === 'puestos' && <SeccionPuestos token={token} esAdmin={esAdmin} />}

@@ -23,6 +23,13 @@ public interface ITokenService
     TokenEmitido Emitir(UsuarioDto usuario);
 }
 
+/// <summary>Registro de JTIs revocados al cerrar sesión hasta su vencimiento natural (H-02 / #39).</summary>
+public interface IRegistroTokensRevocados
+{
+    void Revocar(string jti, DateTime expiraUtc);
+    bool EstaRevocado(string jti);
+}
+
 /// <summary>
 /// Contrato C-1 (GES-01): expone la identidad y el alcance organizacional del usuario autenticado actual.
 /// </summary>

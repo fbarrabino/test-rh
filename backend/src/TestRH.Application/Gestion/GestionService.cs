@@ -20,7 +20,7 @@ public sealed class GestionService(
     IAuditoriaRegistro auditoria,
     ICatalogoInstrumentos catalogoInstrumentos,
     IUnidadDeTrabajo uow,
-    TimeProvider reloj) : IPerfilRequeridoLectura, IPostulacionLectura
+    TimeProvider reloj) : IPerfilRequeridoLectura, IPostulacionLectura, ICandidatoDelUsuarioLectura
 {
     // ---------- Empresas (solo Administrador) ----------
 
@@ -382,6 +382,9 @@ public sealed class GestionService(
     Task<PuestoLecturaDto?> IPostulacionLectura.ObtenerPuestoAsync(Guid puestoId, CancellationToken ct) =>
         repo.ObtenerPuestoLecturaAsync(puestoId, ct);
 
+    async Task<Guid?> ICandidatoDelUsuarioLectura.ObtenerCandidatoIdAsync(Guid usuarioId, CancellationToken ct) =>
+        (await repo.ObtenerCandidatoPorUsuarioAsync(usuarioId, ct))?.Id;
+
     // ---------- Postulaciones (GES-04) ----------
 
     public async Task<PaginadoDto<PostulacionDto>> ListarPostulacionesAsync(
@@ -583,6 +586,25 @@ public sealed class GestionService(
                 var dtoExistente = await repo.ObtenerCandidatoDtoAsync(existente.Id, ct);
                 return ResultadoGestion<CandidatoDto>.Ok(dtoExistente!);
             }
+        }
+
+        // Si el candidato ya existe por correo (por ej. auto-registrado), también lo vinculamos al puesto.
+        var existentePorEmail = await repo.ObtenerCandidatoPorEmailAsync(req.Email, ct);
+        if (existentePorEmail is not null)
+        {
+            await uow.EjecutarAsync(async ctUow =>
+            {
+                await repo.AsegurarVinculoCandidatoEmpresaAsync(existentePorEmail.Id, reclutadorResponsableId, req.PuestoId, ahora, ctUow);
+                await auditoria.RegistrarAsync(
+                    AccionesAuditoria.Modificacion,
+                    nameof(Candidato),
+                    existentePorEmail.Id,
+                    "Operacion=VinculacionCandidatoExistentePorEmail",
+                    ctUow);
+            }, ct);
+
+            var dtoEmail = await repo.ObtenerCandidatoDtoAsync(existentePorEmail.Id, ct);
+            return ResultadoGestion<CandidatoDto>.Ok(dtoEmail!);
         }
 
         var passwordInicial = string.IsNullOrWhiteSpace(req.Password)

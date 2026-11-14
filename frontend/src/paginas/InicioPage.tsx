@@ -85,6 +85,16 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
     rutaSecundaria: '/solicitudes-derechos',
     accionSecundaria: 'Solicitudes',
   },
+  {
+    titulo: 'Solicitudes al proveedor de IA',
+    descripcion:
+      'Metadatos técnicos de llamadas a la IA (latencia, tasa de error y resultado), sin contenido sensible.',
+    estado: 'Solo Admin',
+    acento: 'indigo',
+    etiquetaCategoria: 'Observabilidad IA',
+    ruta: '/ia/solicitudes',
+    accion: 'Ver solicitudes IA',
+  },
 ]
 
 const MODULOS_CANDIDATO: TarjetaModulo[] = [
@@ -150,8 +160,14 @@ export function InicioPage() {
 
   const esGestion =
     usuario.rol === 'Reclutador' || usuario.rol === 'Empresa' || usuario.rol === 'Administrador'
+  const esPsicometria = usuario.rol === 'Reclutador' || usuario.rol === 'Administrador'
+  const esAdmin = usuario.rol === 'Administrador'
   const modulos = esGestion
-    ? MODULOS_RECLUTADOR.filter((m) => m.ruta !== '/auditoria' || usuario.rol === 'Administrador')
+    ? MODULOS_RECLUTADOR.filter((m) => {
+        if ((m.ruta === '/auditoria' || m.ruta === '/ia/solicitudes') && !esAdmin) return false
+        if ((m.ruta === '/instrumentos' || m.ruta === '/evaluaciones') && !esPsicometria) return false
+        return true
+      })
     : MODULOS_CANDIDATO
 
   return (
@@ -178,9 +194,15 @@ export function InicioPage() {
                 <Link to="/tablero" className="boton-hero-primario">
                   Abrir tablero
                 </Link>
-                <Link to="/evaluaciones" className="boton-hero-secundario">
-                  Asignar evaluaciones
-                </Link>
+                {esPsicometria ? (
+                  <Link to="/evaluaciones" className="boton-hero-secundario">
+                    Asignar evaluaciones
+                  </Link>
+                ) : (
+                  <Link to="/postulaciones" className="boton-hero-secundario">
+                    Ver postulaciones
+                  </Link>
+                )}
               </>
             ) : (
               <Link to="/mis-evaluaciones" className="boton-hero-primario">

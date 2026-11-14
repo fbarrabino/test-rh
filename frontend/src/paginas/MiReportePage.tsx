@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { obtenerMiReporte, type ReporteCandidatoDto } from '../api/ia'
+import { descargarMiReporteTexto, obtenerMiReporte, type ReporteCandidatoDto } from '../api/ia'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
 import { useSesion } from '../sesion/Sesion'
 
@@ -12,6 +12,8 @@ export function MiReportePage() {
   const { sesion } = useSesion()
   const [reporte, setReporte] = useState<ReporteCandidatoDto | null>(null)
   const [cargando, setCargando] = useState(true)
+  const [descargando, setDescargando] = useState(false)
+  const [errorDescarga, setErrorDescarga] = useState(false)
 
   useEffect(() => {
     if (!sesion) return
@@ -26,6 +28,28 @@ export function MiReportePage() {
   }, [sesion, id])
 
   if (!sesion) return null
+
+  async function descargarTxt() {
+    if (!sesion || descargando) return
+    setDescargando(true)
+    setErrorDescarga(false)
+    try {
+      const { nombreArchivo, texto } = await descargarMiReporteTexto(sesion.token, id)
+      const blob = new Blob([texto], { type: 'text/plain;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const enlace = document.createElement('a')
+      enlace.href = url
+      enlace.download = nombreArchivo
+      document.body.appendChild(enlace)
+      enlace.click()
+      enlace.remove()
+      URL.revokeObjectURL(url)
+    } catch {
+      setErrorDescarga(true)
+    } finally {
+      setDescargando(false)
+    }
+  }
 
   return (
     <div className="inicio">
@@ -59,10 +83,18 @@ export function MiReportePage() {
               <ul>{reporte.contenido.rolesAfines.map((r) => <li key={r}>{r}</li>)}</ul>
             </section>
             <div className="informe-acciones no-imprimir">
+              <button type="button" className="boton-primario" onClick={descargarTxt} disabled={descargando}>
+                {descargando ? 'Descargando…' : 'Descargar texto (.txt)'}
+              </button>
               <button type="button" className="boton-secundario" onClick={() => window.print()}>
                 Descargar / imprimir (guardar como PDF)
               </button>
             </div>
+            {errorDescarga && (
+              <p role="alert" className="aviso-error">
+                No pudimos descargar el archivo de texto en este momento.
+              </p>
+            )}
           </article>
         )}
       </main>

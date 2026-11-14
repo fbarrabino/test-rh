@@ -8,6 +8,11 @@ const SESION_RECLUTADOR = {
   usuario: { ...SESION.usuario, rol: 'Reclutador', nombre: 'Reclutadora Ficticia' },
 }
 
+const SESION_ADMIN = {
+  ...SESION,
+  usuario: { ...SESION.usuario, rol: 'Administrador', nombre: 'Admin Ficticio' },
+}
+
 const INSTRUMENTO_FICTICIO = {
   id: '11111111-1111-1111-1111-111111111111',
   codigo: 'CPS-FICT',
@@ -64,8 +69,8 @@ const bateriaFicticia = (id: string, nombre: string, puestoId: string) => ({
 })
 
 describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
-  it('lista los cuestionarios existentes y permite crear uno nuevo', async () => {
-    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_RECLUTADOR))
+  it('lista los cuestionarios existentes y permite al Administrador crear uno nuevo', async () => {
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_ADMIN))
     const creadoDetalle = {
       ...INSTRUMENTO_FICTICIO,
       id: '22222222-2222-2222-2222-222222222222',
@@ -256,8 +261,8 @@ describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
     })
   })
 
-  it('al apretar "Nuevo cuestionario" muestra las opciones "Crear uno desde cero" y "Usar plantilla"', async () => {
-    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_RECLUTADOR))
+  it('al apretar "Nuevo cuestionario" como Administrador muestra las opciones "Crear uno desde cero" y "Usar plantilla"', async () => {
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_ADMIN))
     const instaladoIpv = {
       id: 'aaaa9999-9999-9999-9999-999999999999',
       codigo: 'IPV-VENTAS',
@@ -321,6 +326,23 @@ describe('Gestión de cuestionarios y evaluaciones (Reclutador)', () => {
       'Plantilla "Inventario Situacional de Perfil Comercial y Persuasión" creada y habilitada en tu catálogo (código para candidatos: IPV-VENTAS).',
     )
     expect(fetchFalso.mock.calls[2][0]).toBe('/api/instrumentos/predeterminados/IPV-VENTAS')
+  })
+
+  it('como Reclutador muestra el catálogo en modo lectura sin botones de edición', async () => {
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_RECLUTADOR))
+    mockFetch(json([INSTRUMENTO_FICTICIO]), json([]))
+
+    renderApp('/instrumentos')
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 3,
+        name: 'Cuestionario Ficticio de Competencias Laborales',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Nuevo cuestionario' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Importar desde JSON' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ver / Editar' })).toBeNull()
   })
 })
 

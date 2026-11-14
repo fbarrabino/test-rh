@@ -403,6 +403,17 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
     public Task<Candidato?> ObtenerCandidatoPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default) =>
         db.Candidatos.FirstOrDefaultAsync(c => c.UsuarioId == usuarioId, ct);
 
+    public async Task<Candidato?> ObtenerCandidatoPorEmailAsync(string email, CancellationToken ct = default)
+    {
+        var emailNorm = email.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(emailNorm)) return null;
+        return await (from c in db.Candidatos
+                      join u in db.Users.AsNoTracking() on c.UsuarioId equals u.Id
+                      where !c.Anonimizado && u.NormalizedEmail == emailNorm
+                      select c)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public Task<Candidato?> ObtenerCandidatoPorDocumentoAsync(string tipoDocumento, string numeroDocumento, CancellationToken ct = default) =>
         db.Candidatos.FirstOrDefaultAsync(c =>
             !c.Anonimizado &&

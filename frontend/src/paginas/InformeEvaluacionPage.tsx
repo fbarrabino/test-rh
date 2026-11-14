@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/auth'
-import { generarInforme, obtenerInforme, type InformeDto } from '../api/ia'
+import {
+  generarInforme,
+  generarReporteRevision,
+  marcarReporteRevisado,
+  obtenerInforme,
+  obtenerReporteRevision,
+  type InformeDto,
+  type ReporteRevisionDto,
+} from '../api/ia'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
 import { useSesion } from '../sesion/Sesion'
 
@@ -21,7 +29,7 @@ function Lista({ titulo, items }: { titulo: string; items: string[] }) {
   )
 }
 
-/** IA-07 / RF-09, RF-10: informe de perfil asistido por IA (C-7), con modo degradado si la IA no está disponible. */
+/** IA-07 / RF-09, RF-10, RF-11: informe de perfil con IA y revisión del reporte devolutivo (C-7). */
 export function InformeEvaluacionPage() {
   const { id = '' } = useParams()
   const { sesion } = useSesion()
@@ -33,6 +41,16 @@ export function InformeEvaluacionPage() {
   const [falla, setFalla] = useState<'iaNoDisponible' | 'tiempo' | 'otro' | null>(null)
   const enCurso = useRef(false)
 
+  const esAdmin = sesion?.usuario.rol === 'Administrador'
+  const [reporte, setReporte] = useState<ReporteRevisionDto | null>(null)
+  const [cargandoReporte, setCargandoReporte] = useState(
+    () => sesion?.usuario.rol === 'Administrador',
+  )
+  const [generandoReporte, setGenerandoReporte] = useState(false)
+  const [aprobandoReporte, setAprobandoReporte] = useState(false)
+  const [fallaReporte, setFallaReporte] = useState<string | null>(null)
+  const [mensajeReporte, setMensajeReporte] = useState<string | null>(null)
+
   useEffect(() => {
     if (!sesion) return
     let vigente = true
@@ -40,6 +58,16 @@ export function InformeEvaluacionPage() {
       .then((i) => vigente && setInforme(i))
       .catch(() => vigente && setErrorCarga(true))
       .finally(() => vigente && setCargando(false))
+    if (sesion.usuario.rol === 'Administrador') {
+      obtenerReporteRevision(sesion.token, id)
+        .then((r) => vigente && setReporte(r))
+        .catch((e) => {
+          if (vigente && e instanceof ApiError && e.status !== 404) {
+            setFallaReporte('No pudimos consultar el reporte devolutivo.')
+          }
+        })
+        .finally(() => vigente && setCargandoReporte(false))
+    }
     return () => {
       vigente = false
     }
@@ -52,6 +80,46 @@ export function InformeEvaluacionPage() {
   }, [generando])
 
   if (!sesion) return null
+
+  async function generarReporte() {
+    if (!sesion || generandoReporte) return
+    setGenerandoReporte(true)
+    setFallaReporte(null)
+    setMensajeReporte(null)
+    try {
+      const r = await generarReporteRevision(sesion.token, id)
+      setReporte(r)
+      setMensajeReporte('Borrador de reporte devolutivo generado. Revisalo antes de habilitarlo.')
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 503) {
+        setFallaReporte('El servicio de IA no está disponible para generar el reporte devolutivo.')
+      } else {
+        setFallaReporte(
+          e instanceof ApiError ? e.mensajes.join(' ') : 'No se pudo generar el reporte devolutivo.',
+        )
+      }
+    } finally {
+      setGenerandoReporte(false)
+    }
+  }
+
+  async function aprobarReporte() {
+    if (!sesion || aprobandoReporte) return
+    setAprobandoReporte(true)
+    setFallaReporte(null)
+    setMensajeReporte(null)
+    try {
+      await marcarReporteRevisado(sesion.token, id)
+      setReporte((prev) => (prev ? { ...prev, revisadoPorProfesional: true } : prev))
+      setMensajeReporte('Reporte marcado como revisado y habilitado para el candidato.')
+    } catch (e) {
+      setFallaReporte(
+        e instanceof ApiError ? e.mensajes.join(' ') : 'No se pudo marcar el reporte como revisado.',
+      )
+    } finally {
+      setAprobandoReporte(false)
+    }
+  }
 
   async function generar() {
     if (enCurso.current || !sesion) return
@@ -149,6 +217,87 @@ export function InformeEvaluacionPage() {
             <Lista titulo="Aspectos a profundizar" items={c.aspectosAProfundizar} />
             <Lista titulo="Guía de entrevista" items={informe.guiaEntrevista ?? []} />
           </article>
+        )}
+
+        {esAdmin && (
+          <section className="panel-bloque" aria-label="Reporte devolutivo al candidato">
+            <div className="cabecera-seccion">
+              <div>
+                <h2 className="inicio-subtitulo">Reporte devolutivo al candidato (RF-11)</h2>
+                <p className="texto-secundario">
+                  Generá el borrador de autoconocimiento y aprobalo para habilitar su visualización y descarga al candidato.
+                </p>
+              </div>
+              {reporte && (
+                <span
+                  className={
+                    reporte.revisadoPorProfesional
+                      ? 'inicio-tarjeta-estado estado-activo'
+                      : 'inicio-tarjeta-estado'
+                  }
+                >
+                  {reporte.revisadoPorProfesional
+                    ? 'Revisado y habilitado'
+                    : 'Pendiente de revisión'}
+                </span>
+              )}
+            </div>
+
+            {fallaReporte && (
+              <div role="alert" className="aviso-error">
+                <p>{fallaReporte}</p>
+              </div>
+            )}
+            {mensajeReporte && (
+              <div role="status" className="aviso-exito">
+                <p>{mensajeReporte}</p>
+              </div>
+            )}
+
+            <div className="informe-acciones no-imprimir">
+              <button
+                type="button"
+                className="boton-primario"
+                onClick={generarReporte}
+                disabled={generandoReporte || cargandoReporte}
+              >
+                {generandoReporte
+                  ? 'Generando reporte…'
+                  : reporte?.contenido
+                    ? 'Regenerar reporte devolutivo'
+                    : 'Generar reporte devolutivo'}
+              </button>
+              {reporte?.contenido && !reporte.revisadoPorProfesional && (
+                <button
+                  type="button"
+                  className="boton-secundario"
+                  onClick={aprobarReporte}
+                  disabled={aprobandoReporte}
+                >
+                  {aprobandoReporte ? 'Aprobando…' : 'Aprobar y habilitar para el candidato'}
+                </button>
+              )}
+            </div>
+
+            {cargandoReporte ? (
+              <p>Cargando estado del reporte devolutivo…</p>
+            ) : !reporte ? (
+              <p className="texto-secundario">
+                Todavía no se generó el reporte devolutivo de esta evaluación.
+              </p>
+            ) : reporte.contenido ? (
+              <article aria-label="Borrador de reporte devolutivo">
+                <Lista titulo="Fortalezas" items={reporte.contenido.fortalezas} />
+                <section className="informe-bloque">
+                  <h3>Estilo de trabajo</h3>
+                  <p>{reporte.contenido.estiloDeTrabajo}</p>
+                </section>
+                <Lista titulo="Roles afines" items={reporte.contenido.rolesAfines} />
+              </article>
+            ) : (
+              <p className="texto-secundario">Estado del reporte: {reporte.estado}.</p>
+            )}
+          </section>
         )}
       </main>
     </div>

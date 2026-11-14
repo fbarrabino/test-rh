@@ -7,6 +7,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.Extensions.Configuration;
@@ -221,5 +222,25 @@ public class SeguridadTransversalTests(TestRHFactory factory) : IClassFixture<Te
         req.Headers.Add("Origin", "https://sitio-malicioso.example");
         var r = await factory.CreateClient().SendAsync(req);
         Assert.False(r.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
+    [Fact]
+    public async Task Respuestas_incluyen_cabeceras_de_seguridad_y_swagger_en_desarrollo()
+    {
+        var r = await factory.CreateClient().GetAsync("/api/auth/usuario-actual");
+        Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+        Assert.Equal("nosniff", r.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("DENY", r.Headers.GetValues("X-Frame-Options").Single());
+        Assert.Equal("no-referrer", r.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Equal("default-src 'none'; frame-ancestors 'none'",
+            r.Headers.GetValues("Content-Security-Policy").Single());
+
+        using var devFactory = factory.WithWebHostBuilder(b => b.UseEnvironment("Development"));
+        using var devClient = devFactory.CreateClient();
+        var openApi = await devClient.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, openApi.StatusCode);
+
+        var swagger = await devClient.GetAsync("/swagger/index.html");
+        Assert.Equal(HttpStatusCode.OK, swagger.StatusCode);
     }
 }

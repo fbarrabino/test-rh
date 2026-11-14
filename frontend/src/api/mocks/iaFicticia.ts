@@ -1,4 +1,4 @@
-import type { InformeDto, ReporteCandidatoDto } from '../ia'
+import type { InformeDto, ReporteCandidatoDto, ReporteRevisionDto, SolicitudesIAPaginaDto } from '../ia'
 import type { RutasFalsas } from './servidorFalso'
 
 /** Datos FICTICIOS de IA-07 (C-7). El escenario se elige por el id de la evaluación; otro id = generado. */
@@ -46,6 +46,44 @@ export const reporteFicticio = (evaluacionId: string): ReporteCandidatoDto => ({
   avisoIA: 'Este reporte se elaboró con asistencia de inteligencia artificial y fue revisado por una profesional. No es un resultado de selección.',
 })
 
+export const reporteRevisionFicticio = (evaluacionId: string, revisado = false): ReporteRevisionDto => ({
+  evaluacionId,
+  estado: 'Generado',
+  contenido: reporteFicticio(evaluacionId).contenido,
+  revisadoPorProfesional: revisado,
+  fechaGeneracion: '2026-11-03T10:00:00Z',
+})
+
+export const solicitudesIAFicticias = (): SolicitudesIAPaginaDto => ({
+  items: [
+    {
+      id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      evaluacionId: ESCENARIOS_IA.generado,
+      tipo: 'InformePerfil',
+      fechaHora: '2026-11-14T12:00:00Z',
+      resultado: 'Exitosa',
+      modeloVersion: 'gemini-3.8-flash',
+      duracionMs: 420,
+    },
+  ],
+  page: 1,
+  pageSize: 20,
+  total: 1,
+  resumen: {
+    cantidad: 1,
+    duracionPromedioMs: 420,
+    tasaError: 0,
+    porResultado: {
+      Exitosa: 1,
+      Error: 0,
+      Timeout: 0,
+      ProveedorNoDisponible: 0,
+      BloqueadaAnonimizacion: 0,
+      RechazadaGuardarrail: 0,
+    },
+  },
+})
+
 export const rutasIA: RutasFalsas = {
   'GET /api/evaluaciones/:id/informe': ({ params }) => {
     if (params.id === ESCENARIOS_IA.pendiente) return { cuerpo: vacio(params.id, 'Pendiente') }
@@ -59,8 +97,17 @@ export const rutasIA: RutasFalsas = {
     if (params.id === ESCENARIOS_IA.error) return { status: 500, cuerpo: { title: 'Error interno' } }
     return { cuerpo: informeGenerado(params.id) }
   },
+  'GET /api/evaluaciones/:id/reporte': ({ params }) => {
+    if (params.id === ESCENARIOS_IA.pendiente) return { status: 404, cuerpo: { title: 'No encontrado' } }
+    return { cuerpo: reporteRevisionFicticio(params.id, params.id === ESCENARIOS_IA.reporteRevisado) }
+  },
+  'POST /api/evaluaciones/:id/reporte': ({ params }) => ({
+    cuerpo: reporteRevisionFicticio(params.id, false),
+  }),
+  'PUT /api/evaluaciones/:id/reporte/revision': () => ({ status: 204, cuerpo: null }),
   'GET /api/mis-evaluaciones/:id/reporte': ({ params }) =>
     params.id === ESCENARIOS_IA.reporteSinRevisar
       ? { status: 404, cuerpo: { title: 'No encontrado' } }
       : { cuerpo: reporteFicticio(params.id) },
+  'GET /api/ia/solicitudes': () => ({ cuerpo: solicitudesIAFicticias() }),
 }
