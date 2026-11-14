@@ -41,6 +41,15 @@ describe('Rutas por rol (INF-02)', () => {
     ).toBeInTheDocument()
   })
 
+  it('una empresa que entra a evaluaciones o instrumentos vuelve al inicio', async () => {
+    const sesion = iniciarComo('Empresa')
+    mockFetch(json(sesion.usuario))
+
+    renderApp('/evaluaciones')
+
+    expect(await screen.findByRole('heading', { name: /Hola,/ })).toBeInTheDocument()
+  })
+
   it('sin sesión cualquier ruta protegida lleva al login', async () => {
     renderApp('/evaluaciones')
 

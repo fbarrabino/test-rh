@@ -27,9 +27,24 @@ describe('IA-07', () => {
     expect(await screen.findByText(/en revisión/)).toBeInTheDocument()
     expect(screen.queryByText(/fortalezas/i)).toBeNull()
   })
-  it('reporte revisado muestra aviso de IA y sin veredicto', async () => {
+  it('reporte revisado muestra aviso de IA, sin veredicto y botón de descarga', async () => {
     iniciar(`/mis-evaluaciones/${ESCENARIOS_IA.reporteRevisado}/reporte`, 'Candidato')
     await waitFor(() => expect(screen.getByRole('note')).toHaveTextContent(/inteligencia artificial/))
     expect(document.body.textContent).not.toMatch(/\bapto\b|no apto|puesto/i)
+    expect(screen.getByRole('button', { name: /Descargar texto/i })).toBeEnabled()
+  })
+  it('administrador genera y marca como revisado el reporte devolutivo', async () => {
+    const usuario = iniciar(`/evaluaciones/${ESCENARIOS_IA.generado}/informe`, 'Administrador')
+    expect(await screen.findByText(/Reporte devolutivo al candidato/)).toBeInTheDocument()
+    const botonGenerar = await screen.findByRole('button', { name: /(Regenerar|Generar) reporte devolutivo/ })
+    await usuario.click(botonGenerar)
+    expect(await screen.findByRole('button', { name: /Aprobar y habilitar/ })).toBeEnabled()
+    await usuario.click(screen.getByRole('button', { name: /Aprobar y habilitar/ }))
+    expect(await screen.findByText(/Revisado y habilitado/)).toBeInTheDocument()
+  })
+  it('administrador consulta solicitudes enviadas al proveedor IA', async () => {
+    iniciar('/ia/solicitudes', 'Administrador')
+    expect(await screen.findByRole('heading', { name: /Solicitudes al proveedor de IA/i })).toBeInTheDocument()
+    expect(await screen.findByText(/InformePerfil/)).toBeInTheDocument()
   })
 })

@@ -1,14 +1,20 @@
 import { Link, useLocation } from 'react-router'
-import type { Usuario } from '../api/auth'
+import { logout, type Usuario } from '../api/auth'
 import { useSesion } from '../sesion/Sesion'
 import { Marca } from './AuthLayout'
 
 export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
-  const { cerrar } = useSesion()
+  const { sesion, cerrar } = useSesion()
   const { pathname } = useLocation()
   const esGestion =
     usuario.rol === 'Reclutador' || usuario.rol === 'Empresa' || usuario.rol === 'Administrador'
+  const esPsicometria = usuario.rol === 'Reclutador' || usuario.rol === 'Administrador'
   const esAdmin = usuario.rol === 'Administrador'
+
+  function cerrarSesion() {
+    if (sesion?.token) void logout(sesion.token).catch(() => {})
+    cerrar()
+  }
 
   return (
     <header className="inicio-barra">
@@ -37,30 +43,34 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
               >
                 Postulaciones
               </Link>
-              <Link
-                to="/instrumentos"
-                className={
-                  pathname.startsWith('/instrumentos') ? 'barra-enlace activo' : 'barra-enlace'
-                }
-              >
-                Cuestionarios
-              </Link>
-              <Link
-                to="/baterias"
-                className={
-                  pathname.startsWith('/baterias') ? 'barra-enlace activo' : 'barra-enlace'
-                }
-              >
-                Baterías
-              </Link>
-              <Link
-                to="/evaluaciones"
-                className={
-                  pathname.startsWith('/evaluaciones') ? 'barra-enlace activo' : 'barra-enlace'
-                }
-              >
-                Evaluaciones
-              </Link>
+              {esPsicometria && (
+                <>
+                  <Link
+                    to="/instrumentos"
+                    className={
+                      pathname.startsWith('/instrumentos') ? 'barra-enlace activo' : 'barra-enlace'
+                    }
+                  >
+                    Cuestionarios
+                  </Link>
+                  <Link
+                    to="/baterias"
+                    className={
+                      pathname.startsWith('/baterias') ? 'barra-enlace activo' : 'barra-enlace'
+                    }
+                  >
+                    Baterías
+                  </Link>
+                  <Link
+                    to="/evaluaciones"
+                    className={
+                      pathname.startsWith('/evaluaciones') ? 'barra-enlace activo' : 'barra-enlace'
+                    }
+                  >
+                    Evaluaciones
+                  </Link>
+                </>
+              )}
               <Link
                 to="/reuniones"
                 className={pathname.startsWith('/reuniones') ? 'barra-enlace activo' : 'barra-enlace'}
@@ -88,6 +98,14 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
                     className={pathname.startsWith('/auditoria') ? 'barra-enlace activo' : 'barra-enlace'}
                   >
                     Auditoría
+                  </Link>
+                  <Link
+                    to="/ia/solicitudes"
+                    className={
+                      pathname.startsWith('/ia/solicitudes') ? 'barra-enlace activo' : 'barra-enlace'
+                    }
+                  >
+                    Solicitudes IA
                   </Link>
                 </>
               )}
@@ -121,7 +139,7 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
       <div className="inicio-usuario">
         <span className="inicio-insignia">{usuario.rol}</span>
         <span className="inicio-correo">{usuario.email}</span>
-        <button type="button" className="boton-secundario" onClick={cerrar}>
+        <button type="button" className="boton-secundario" onClick={cerrarSesion}>
           Cerrar sesión
         </button>
       </div>

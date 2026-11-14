@@ -16,12 +16,14 @@ import { RegistroPage } from './paginas/RegistroPage'
 import { RendirEvaluacionPage } from './paginas/RendirEvaluacionPage'
 import { ReunionesPage } from './paginas/ReunionesPage'
 import { SolicitudesAdminPage } from './paginas/SolicitudesAdminPage'
+import { SolicitudesIAPage } from './paginas/SolicitudesIAPage'
 import { TableroPage } from './paginas/TableroPage'
 import {
   ROLES_ADMINISTRADOR,
   ROLES_CANDIDATO,
   ROLES_GESTION,
   ROLES_ORGANIZACION,
+  ROLES_PSICOMETRIA,
   ROLES_TODOS,
 } from './sesion/roles'
 import { RutaProtegida } from './sesion/Sesion'
@@ -42,7 +44,7 @@ export function App() {
       <Route
         path="/instrumentos"
         element={
-          <RutaProtegida roles={ROLES_GESTION}>
+          <RutaProtegida roles={ROLES_PSICOMETRIA}>
             <InstrumentosPage />
           </RutaProtegida>
         }
@@ -50,7 +52,7 @@ export function App() {
       <Route
         path="/baterias"
         element={
-          <RutaProtegida roles={ROLES_GESTION}>
+          <RutaProtegida roles={ROLES_PSICOMETRIA}>
             <InstrumentosPage />
           </RutaProtegida>
         }
@@ -58,7 +60,7 @@ export function App() {
       <Route
         path="/evaluaciones"
         element={
-          <RutaProtegida roles={ROLES_GESTION}>
+          <RutaProtegida roles={ROLES_PSICOMETRIA}>
             <EvaluacionesReclutadorPage />
           </RutaProtegida>
         }
@@ -106,7 +108,7 @@ export function App() {
       <Route
         path="/evaluaciones/:id/perfil"
         element={
-          <RutaProtegida roles={ROLES_GESTION}>
+          <RutaProtegida roles={ROLES_PSICOMETRIA}>
             <PerfilEvaluacionPage />
           </RutaProtegida>
         }
@@ -140,6 +142,14 @@ export function App() {
         element={
           <RutaProtegida roles={ROLES_ADMINISTRADOR}>
             <AuditoriaPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/ia/solicitudes"
+        element={
+          <RutaProtegida roles={ROLES_ADMINISTRADOR}>
+            <SolicitudesIAPage />
           </RutaProtegida>
         }
       />

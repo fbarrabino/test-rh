@@ -110,6 +110,7 @@ export function InstrumentosPage() {
   const { sesion } = useSesion()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const esAdmin = sesion?.usuario.rol === 'Administrador'
 
   const seccionActiva: 'cuestionarios' | 'baterias' = pathname.startsWith('/baterias')
     ? 'baterias'
@@ -530,28 +531,31 @@ export function InstrumentosPage() {
               <div className="inicio-bienvenida">
                 <h1>Cuestionarios psicométricos</h1>
                 <p>
-                  Creá y editá instrumentos psicométricos desde cero o a partir de plantillas por
-                  puesto, y copiá el código de acceso para que los candidatos desbloqueen el test.
+                  {esAdmin
+                    ? 'Creá y editá instrumentos psicométricos desde cero o a partir de plantillas por puesto, y copiá el código de acceso para que los candidatos desbloqueen el test.'
+                    : 'Consultá el catálogo de instrumentos disponibles y copiá el código de acceso para que los candidatos desbloqueen el test (solo lectura; la creación y edición corresponde al Administrador).'}
                 </p>
               </div>
-              <div className="acciones-cabecera">
-                <button
-                  type="button"
-                  className="boton-secundario"
-                  onClick={() => {
-                    setMostrarImportador((v) => !v)
-                    setModoEditor(null)
-                  }}
-                >
-                  {mostrarImportador ? 'Cerrar importador JSON' : 'Importar desde JSON'}
-                </button>
-                <button type="button" className="boton-primario" onClick={abrirNuevoInstrumento}>
-                  Nuevo cuestionario
-                </button>
-              </div>
+              {esAdmin && (
+                <div className="acciones-cabecera">
+                  <button
+                    type="button"
+                    className="boton-secundario"
+                    onClick={() => {
+                      setMostrarImportador((v) => !v)
+                      setModoEditor(null)
+                    }}
+                  >
+                    {mostrarImportador ? 'Cerrar importador JSON' : 'Importar desde JSON'}
+                  </button>
+                  <button type="button" className="boton-primario" onClick={abrirNuevoInstrumento}>
+                    Nuevo cuestionario
+                  </button>
+                </div>
+              )}
             </div>
 
-            {mostrarImportador && (
+            {esAdmin && mostrarImportador && (
               <section className="panel-bloque" aria-label="Importar cuestionario desde JSON">
                 <div className="cabecera-seccion">
                   <h2 className="inicio-subtitulo">Importar cuestionario desde JSON</h2>
@@ -590,7 +594,7 @@ export function InstrumentosPage() {
               </section>
             )}
 
-            {modoEditor && (
+            {esAdmin && modoEditor && (
               <section
                 className="panel-bloque"
                 aria-label={modoEditor === 'nuevo' ? 'Crear cuestionario' : 'Editar cuestionario'}
@@ -1197,22 +1201,24 @@ export function InstrumentosPage() {
                         </div>
                       )}
 
-                      <div className="inicio-tarjeta-pie">
-                        <button
-                          type="button"
-                          className="boton-secundario boton-chico"
-                          onClick={() => void abrirEdicionInstrumento(inst.id)}
-                        >
-                          Ver / Editar
-                        </button>
-                        <button
-                          type="button"
-                          className="boton-secundario boton-chico"
-                          onClick={() => void alternarActivo(inst)}
-                        >
-                          {inst.activo ? 'Desactivar' : 'Activar'}
-                        </button>
-                      </div>
+                      {esAdmin && (
+                        <div className="inicio-tarjeta-pie">
+                          <button
+                            type="button"
+                            className="boton-secundario boton-chico"
+                            onClick={() => void abrirEdicionInstrumento(inst.id)}
+                          >
+                            Ver / Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="boton-secundario boton-chico"
+                            onClick={() => void alternarActivo(inst)}
+                          >
+                            {inst.activo ? 'Desactivar' : 'Activar'}
+                          </button>
+                        </div>
+                      )}
                     </article>
                   )
                   })}
@@ -1230,49 +1236,51 @@ export function InstrumentosPage() {
               </p>
             </div>
 
-            <section className="panel-bloque" aria-label="Crear nueva batería">
-              <h2 className="inicio-subtitulo">Armar nueva batería</h2>
-              <form className="formulario" onSubmit={guardarNuevaBateria}>
-                <div className="campo">
-                  <label htmlFor="bateria-nombre">Nombre de la nueva batería</label>
-                  <div className="campo-control">
-                    <input
-                      id="bateria-nombre"
-                      type="text"
-                      placeholder="Ej. Batería Integral Analista Funcional"
-                      value={nombreBateria}
-                      onChange={(e) => setNombreBateria(e.target.value)}
-                    />
+            {esAdmin && (
+              <section className="panel-bloque" aria-label="Crear nueva batería">
+                <h2 className="inicio-subtitulo">Armar nueva batería</h2>
+                <form className="formulario" onSubmit={guardarNuevaBateria}>
+                  <div className="campo">
+                    <label htmlFor="bateria-nombre">Nombre de la nueva batería</label>
+                    <div className="campo-control">
+                      <input
+                        id="bateria-nombre"
+                        type="text"
+                        placeholder="Ej. Batería Integral Analista Funcional"
+                        value={nombreBateria}
+                        onChange={(e) => setNombreBateria(e.target.value)}
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className="campo">
-                  <span>Seleccioná los cuestionarios a incluir:</span>
-                  <div className="lista-casillas">
-                    {instrumentos
-                      .filter((i) => i.activo)
-                      .map((inst) => (
-                        <label key={inst.id} className="casilla">
-                          <input
-                            type="checkbox"
-                            checked={seleccionBateria.includes(inst.id)}
-                            onChange={() => alternarInstrumentoEnBateria(inst.id)}
-                          />
-                          <span>
-                            {inst.nombre} ({inst.codigo} v{inst.version})
-                          </span>
-                        </label>
-                      ))}
+                  <div className="campo">
+                    <span>Seleccioná los cuestionarios a incluir:</span>
+                    <div className="lista-casillas">
+                      {instrumentos
+                        .filter((i) => i.activo)
+                        .map((inst) => (
+                          <label key={inst.id} className="casilla">
+                            <input
+                              type="checkbox"
+                              checked={seleccionBateria.includes(inst.id)}
+                              onChange={() => alternarInstrumentoEnBateria(inst.id)}
+                            />
+                            <span>
+                              {inst.nombre} ({inst.codigo} v{inst.version})
+                            </span>
+                          </label>
+                        ))}
+                    </div>
                   </div>
-                </div>
 
-                <div>
-                  <button type="submit" className="boton-primario" disabled={guardando}>
-                    Crear batería
-                  </button>
-                </div>
-              </form>
-            </section>
+                  <div>
+                    <button type="submit" className="boton-primario" disabled={guardando}>
+                      Crear batería
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
 
             <section aria-label="Baterías registradas">
               <h2 className="inicio-subtitulo">Baterías registradas ({baterias.length})</h2>

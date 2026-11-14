@@ -67,3 +67,10 @@ export const registrar = (datos: DatosRegistro) => pedir<Sesion>('/api/auth/regi
 
 export const usuarioActual = (token: string) =>
   pedir<Usuario>('/api/auth/usuario-actual', { headers: { Authorization: `Bearer ${token}` } })
+
+export const logout = async (token: string): Promise<void> => {
+  await fetch('/api/auth/logout', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
