@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
+import { ApiError, ERROR_INESPERADO } from '../api/auth'
 import {
   cambiarEstadoEmpresa,
   cambiarEstadoPuesto,
@@ -15,10 +16,13 @@ import {
   listarEmpresas,
   listarPuestos,
   listarReclutadores,
+  listarReclutadoresIndependientes,
+  vincularReclutador,
   type CandidatoDto,
   type EmpresaDto,
   type PuestoDto,
   type ReclutadorDto,
+  type ReclutadorIndependienteDto,
 } from '../api/gestion'
 import { Abm, type CampoAbm } from '../componentes/Abm'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
@@ -124,7 +128,152 @@ function SeccionEmpresas({ token }: { token: string }) {
   )
 }
 
+function PanelVincularIndependientes({
+  token,
+  empresas,
+  alVincular,
+}: {
+  token: string
+  empresas: { valor: string; texto: string }[]
+  alVincular: () => void
+}) {
+  const [pendientes, setPendientes] = useState<ReclutadorIndependienteDto[] | null>(null)
+  const [errorCarga, setErrorCarga] = useState<string | null>(null)
+  const [seleccionEmpresa, setSeleccionEmpresa] = useState<Record<string, string>>({})
+  const [vinculandoId, setVinculandoId] = useState<string | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
+  const [exito, setExito] = useState<string | null>(null)
+  const [recargas, setRecargas] = useState(0)
+
+  useEffect(() => {
+    let cancelado = false
+    listarReclutadoresIndependientes(token, 1)
+      .then((d) => {
+        if (cancelado) return
+        setPendientes(d.items)
+        setErrorCarga(null)
+      })
+      .catch((e) => {
+        if (cancelado) return
+        setErrorCarga(e instanceof ApiError ? e.mensajes.join(' ') : ERROR_INESPERADO)
+      })
+    return () => {
+      cancelado = true
+    }
+  }, [token, recargas])
+
+  async function vincular(r: ReclutadorIndependienteDto) {
+    const empresaId = seleccionEmpresa[r.usuarioId] ?? ''
+    if (!empresaId) {
+      setExito(null)
+      setErrorAccion(`Elegí una empresa activa para vincular a ${r.nombre || r.email}.`)
+      return
+    }
+    setErrorAccion(null)
+    setExito(null)
+    setVinculandoId(r.usuarioId)
+    try {
+      const vinculado = await vincularReclutador(token, { usuarioId: r.usuarioId, empresaId })
+      setPendientes((prev) => (prev ? prev.filter((x) => x.usuarioId !== r.usuarioId) : prev))
+      setExito(`${vinculado.nombre} ${vinculado.apellido} quedó vinculado a ${vinculado.empresaRazonSocial}.`)
+      alVincular()
+    } catch (e) {
+      setErrorAccion(e instanceof ApiError ? e.mensajes.join(' ') : ERROR_INESPERADO)
+    } finally {
+      setVinculandoId(null)
+    }
+  }
+
+  return (
+    <section className="panel-bloque panel-vinculacion" aria-label="Reclutadores independientes sin empresa">
+      <h2 className="inicio-subtitulo">Reclutadores independientes sin empresa</h2>
+      <p className="texto-secundario">
+        Quienes se registraron por su cuenta pueden vincularse a una empresa activa manteniendo sus candidatos previos.
+      </p>
+
+      {errorAccion && (
+        <div role="alert" className="aviso-error">
+          {errorAccion}
+        </div>
+      )}
+      {exito && (
+        <div role="status" className="aviso-exito">
+          {exito}
+        </div>
+      )}
+
+      {errorCarga && (
+        <div role="alert" className="aviso-error">
+          <p>{errorCarga}</p>
+          <button type="button" className="boton-secundario boton-chico" onClick={() => setRecargas((n) => n + 1)}>
+            Reintentar
+          </button>
+        </div>
+      )}
+      {!pendientes && !errorCarga && <p aria-live="polite">Cargando reclutadores independientes...</p>}
+      {pendientes && !errorCarga && pendientes.length === 0 && (
+        <div className="estado-vacio">
+          <p className="texto-secundario">No hay reclutadores independientes pendientes de vinculación.</p>
+        </div>
+      )}
+      {pendientes && !errorCarga && pendientes.length > 0 && (
+        <div className="tabla-contenedor">
+          <table className="tabla-puntajes tabla-abm" aria-label="Reclutadores independientes">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Correo</th>
+                <th>Empresa</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendientes.map((r) => (
+                <tr key={r.usuarioId}>
+                  <td data-etiqueta="Nombre">{[r.apellido, r.nombre].filter(Boolean).join(', ') || '—'}</td>
+                  <td data-etiqueta="Correo">{r.email}</td>
+                  <td data-etiqueta="Empresa">
+                    <select
+                      className="campo-select campo-select-inline"
+                      aria-label={`Empresa para ${r.email}`}
+                      value={seleccionEmpresa[r.usuarioId] ?? ''}
+                      onChange={(e) =>
+                        setSeleccionEmpresa((prev) => ({
+                          ...prev,
+                          [r.usuarioId]: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Elegí una empresa</option>
+                      {empresas.map((emp) => (
+                        <option key={emp.valor} value={emp.valor}>
+                          {emp.texto}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="abm-acciones" data-etiqueta="Acciones">
+                    <button
+                      type="button"
+                      className="boton-secundario boton-chico"
+                      disabled={vinculandoId === r.usuarioId || empresas.length === 0}
+                      onClick={() => void vincular(r)}
+                    >
+                      {vinculandoId === r.usuarioId ? 'Vinculando...' : 'Vincular a empresa'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
 function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boolean }) {
+  const [revision, setRevision] = useState(0)
   const listar = useCallback(
     (p: number, q: string, incluirInactivos?: boolean) => listarReclutadores(token, p, q, incluirInactivos),
     [token],
@@ -138,32 +287,42 @@ function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boole
     { nombre: 'password', etiqueta: 'Contraseña inicial', tipo: 'password', soloAlta: true, validar: errorPasswordNueva },
   ]
   return (
-    <Abm<ReclutadorDto>
-      titulo="Reclutadores"
-      textoNuevo="Nuevo reclutador"
-      listar={listar}
-      permitirInactivos
-      columnas={[
-        { titulo: 'Nombre', valor: (r) => `${r.apellido}, ${r.nombre}` },
-        { titulo: 'Correo', valor: (r) => r.email },
-        ...(esAdmin ? [{ titulo: 'Empresa', valor: (r: ReclutadorDto) => r.empresaRazonSocial }] : []),
-      ]}
-      campos={campos}
-      crear={(v) =>
-        crearReclutador(token, {
-          empresaId: esAdmin ? v.empresaId : undefined,
-          nombre: v.nombre,
-          apellido: v.apellido,
-          email: v.email,
-          password: v.password,
-        })
-      }
-      editar={(r, v) => editarReclutador(token, r.id, { nombre: v.nombre, apellido: v.apellido })}
-      aFormulario={(r) => ({ nombre: r.nombre, apellido: r.apellido })}
-      activo={(r) => r.activo}
-      cambiarEstado={(r, activo) => cambiarEstadoReclutador(token, r.id, activo)}
-      describir={(r) => `${r.nombre} ${r.apellido}`}
-    />
+    <>
+      <Abm<ReclutadorDto>
+        key={revision}
+        titulo="Reclutadores"
+        textoNuevo="Nuevo reclutador"
+        listar={listar}
+        permitirInactivos
+        columnas={[
+          { titulo: 'Nombre', valor: (r) => `${r.apellido}, ${r.nombre}` },
+          { titulo: 'Correo', valor: (r) => r.email },
+          ...(esAdmin ? [{ titulo: 'Empresa', valor: (r: ReclutadorDto) => r.empresaRazonSocial }] : []),
+        ]}
+        campos={campos}
+        crear={(v) =>
+          crearReclutador(token, {
+            empresaId: esAdmin ? v.empresaId : undefined,
+            nombre: v.nombre,
+            apellido: v.apellido,
+            email: v.email,
+            password: v.password,
+          })
+        }
+        editar={(r, v) => editarReclutador(token, r.id, { nombre: v.nombre, apellido: v.apellido })}
+        aFormulario={(r) => ({ nombre: r.nombre, apellido: r.apellido })}
+        activo={(r) => r.activo}
+        cambiarEstado={(r, activo) => cambiarEstadoReclutador(token, r.id, activo)}
+        describir={(r) => `${r.nombre} ${r.apellido}`}
+      />
+      {esAdmin && (
+        <PanelVincularIndependientes
+          token={token}
+          empresas={empresas}
+          alVincular={() => setRevision((n) => n + 1)}
+        />
+      )}
+    </>
   )
 }
 

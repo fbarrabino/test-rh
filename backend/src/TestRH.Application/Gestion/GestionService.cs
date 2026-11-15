@@ -196,6 +196,61 @@ public sealed class GestionService(
         return ResultadoGestion<ReclutadorDto>.Ok(dto!);
     }
 
+    public Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(
+        int page = 1,
+        int pageSize = 10,
+        string? q = null,
+        CancellationToken ct = default)
+    {
+        var (p, ps) = NormalizarPaginacion(page, pageSize);
+        return repo.ListarReclutadoresIndependientesAsync(p, ps, q, ct);
+    }
+
+    public async Task<ResultadoGestion<ReclutadorDto>> VincularReclutadorAsync(
+        VincularReclutadorRequest req,
+        CancellationToken ct = default)
+    {
+        var errores = new Dictionary<string, string[]>();
+        if (req.UsuarioId == Guid.Empty) errores["usuarioId"] = ["El reclutador a vincular es obligatorio."];
+        if (req.EmpresaId == Guid.Empty) errores["empresaId"] = ["La empresa es obligatoria."];
+        if (errores.Count > 0) return ResultadoGestion<ReclutadorDto>.FalloMultiple(errores);
+
+        var empresa = await repo.ObtenerEmpresaAsync(req.EmpresaId, ct);
+        if (empresa is null)
+            return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
+        if (!empresa.Activa)
+            return ResultadoGestion<ReclutadorDto>.Fallo("empresaId", "No se pueden vincular reclutadores a una empresa inactiva.");
+
+        var usuario = await repo.ObtenerUsuarioReclutadorParaVincularAsync(req.UsuarioId, ct);
+        if (usuario is null)
+            return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
+        if (usuario.YaTieneReclutador)
+            return ResultadoGestion<ReclutadorDto>.Fallo("usuarioId", "El reclutador ya está vinculado a una empresa.");
+        if (usuario.Bloqueado)
+            return ResultadoGestion<ReclutadorDto>.Fallo("usuarioId", "La cuenta del reclutador está bloqueada.");
+
+        var reclutador = Reclutador.Crear(usuario.UsuarioId, empresa.Id, usuario.Nombre, usuario.Apellido);
+        await uow.EjecutarAsync(async ctUow =>
+        {
+            await repo.AgregarReclutadorAsync(reclutador, ctUow);
+            await auditoria.RegistrarAsync(
+                AccionesAuditoria.Creacion,
+                nameof(Reclutador),
+                reclutador.Id,
+                "Operacion=VinculacionReclutadorIndependiente",
+                ctUow);
+        }, ct);
+
+        return ResultadoGestion<ReclutadorDto>.Ok(new ReclutadorDto(
+            reclutador.Id,
+            empresa.Id,
+            empresa.RazonSocial,
+            reclutador.Nombre,
+            reclutador.Apellido,
+            usuario.Email,
+            reclutador.Activo));
+    }
+
     // ---------- Puestos y Perfil Requerido (GES-03, C-2, C-3) ----------
 
     public async Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(

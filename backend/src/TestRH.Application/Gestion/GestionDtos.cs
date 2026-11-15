@@ -44,6 +44,24 @@ public sealed record EditarReclutadorRequest(
 
 public sealed record CambiarEstadoReclutadorRequest(bool Activo);
 
+public sealed record ReclutadorIndependienteDto(
+    Guid UsuarioId,
+    string Email,
+    string Nombre,
+    string Apellido);
+
+public sealed record VincularReclutadorRequest(
+    Guid UsuarioId,
+    Guid EmpresaId);
+
+public sealed record UsuarioReclutadorParaVincular(
+    Guid UsuarioId,
+    string Email,
+    string Nombre,
+    string Apellido,
+    bool YaTieneReclutador,
+    bool Bloqueado);
+
 public sealed record CandidatoDto(
     Guid Id,
     Guid UsuarioId,

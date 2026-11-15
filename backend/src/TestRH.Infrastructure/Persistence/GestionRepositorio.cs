@@ -1,6 +1,8 @@
+using System.IdentityModel.Tokens.Jwt;
 using Microsoft.EntityFrameworkCore;
 using TestRH.Application.Gestion;
 using TestRH.Application.IA;
+using TestRH.Domain;
 using TestRH.Domain.Especificaciones;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.Psicometria;
@@ -122,6 +124,91 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
     {
         db.Reclutadores.Add(reclutador);
         return Task.CompletedTask;
+    }
+
+    public async Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(
+        int page,
+        int pageSize,
+        string? busqueda = null,
+        CancellationToken ct = default)
+    {
+        var query = from u in db.Users.AsNoTracking()
+                    join ur in db.UserRoles.AsNoTracking() on u.Id equals ur.UserId
+                    join rol in db.Roles.AsNoTracking() on ur.RoleId equals rol.Id
+                    where rol.Name == Roles.Reclutador
+                          && !db.Reclutadores.Any(r => r.UsuarioId == u.Id)
+                    select new
+                    {
+                        u.Id,
+                        Email = u.Email ?? "",
+                        Nombre = db.UserClaims
+                            .Where(c => c.UserId == u.Id && c.ClaimType == JwtRegisteredClaimNames.GivenName)
+                            .Select(c => c.ClaimValue)
+                            .FirstOrDefault() ?? "",
+                        Apellido = db.UserClaims
+                            .Where(c => c.UserId == u.Id && c.ClaimType == JwtRegisteredClaimNames.FamilyName)
+                            .Select(c => c.ClaimValue)
+                            .FirstOrDefault() ?? "",
+                    };
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(x =>
+                x.Email.ToLower().Contains(termino) ||
+                x.Nombre.ToLower().Contains(termino) ||
+                x.Apellido.ToLower().Contains(termino));
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(x => x.Apellido)
+            .ThenBy(x => x.Nombre)
+            .ThenBy(x => x.Email)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new ReclutadorIndependienteDto(x.Id, x.Email, x.Nombre, x.Apellido))
+            .ToListAsync(ct);
+
+        return new PaginadoDto<ReclutadorIndependienteDto>(items, total, page, pageSize);
+    }
+
+    public async Task<UsuarioReclutadorParaVincular?> ObtenerUsuarioReclutadorParaVincularAsync(
+        Guid usuarioId,
+        CancellationToken ct = default)
+    {
+        var dato = await (from u in db.Users.AsNoTracking()
+                          where u.Id == usuarioId
+                          select new
+                          {
+                              u.Id,
+                              Email = u.Email ?? "",
+                              EsReclutador = (from ur in db.UserRoles
+                                              join rol in db.Roles on ur.RoleId equals rol.Id
+                                              where ur.UserId == u.Id && rol.Name == Roles.Reclutador
+                                              select rol.Id).Any(),
+                              YaTieneReclutador = db.Reclutadores.Any(r => r.UsuarioId == u.Id),
+                              Nombre = db.UserClaims
+                                  .Where(c => c.UserId == u.Id && c.ClaimType == JwtRegisteredClaimNames.GivenName)
+                                  .Select(c => c.ClaimValue)
+                                  .FirstOrDefault() ?? "",
+                              Apellido = db.UserClaims
+                                  .Where(c => c.UserId == u.Id && c.ClaimType == JwtRegisteredClaimNames.FamilyName)
+                                  .Select(c => c.ClaimValue)
+                                  .FirstOrDefault() ?? "",
+                              Bloqueado = u.LockoutEnabled && u.LockoutEnd != null && u.LockoutEnd > DateTimeOffset.UtcNow,
+                          }).FirstOrDefaultAsync(ct);
+
+        if (dato is null || !dato.EsReclutador)
+            return null;
+
+        return new UsuarioReclutadorParaVincular(
+            dato.Id,
+            dato.Email,
+            string.IsNullOrWhiteSpace(dato.Nombre) ? dato.Email : dato.Nombre,
+            string.IsNullOrWhiteSpace(dato.Apellido) ? "Independiente" : dato.Apellido,
+            dato.YaTieneReclutador,
+            dato.Bloqueado);
     }
 
     // ---------- Puestos y Perfil Requerido (GES-03) ----------
@@ -588,8 +675,18 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
                         PostulacionId = post.Id,
                         PuestoId = post.PuestoId,
                         PuestoTitulo = puesto != null ? puesto.Titulo : "Puesto general",
-                        EmpresaId = puesto != null ? puesto.EmpresaId : Guid.Empty,
-                        EmpresaRazonSocial = emp != null ? emp.RazonSocial : "",
+                        EmpresaId = puesto != null
+                            ? puesto.EmpresaId
+                            : db.Reclutadores.AsNoTracking()
+                                .Where(r => r.Id == post.ReclutadorId || r.UsuarioId == post.ReclutadorId)
+                                .Select(r => r.EmpresaId)
+                                .FirstOrDefault(),
+                        EmpresaRazonSocial = emp != null
+                            ? emp.RazonSocial
+                            : (from r in db.Reclutadores.AsNoTracking()
+                               join er in db.Empresas.AsNoTracking() on r.EmpresaId equals er.Id
+                               where r.Id == post.ReclutadorId || r.UsuarioId == post.ReclutadorId
+                               select er.RazonSocial).FirstOrDefault() ?? "",
                         CandidatoId = post.CandidatoId,
                         CandidatoUsuarioId = cand.UsuarioId,
                         CandidatoNombre = cand.Nombre ?? "Anonimizado",

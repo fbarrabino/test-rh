@@ -16,6 +16,13 @@ export type ReclutadorDto = {
   activo: boolean
 }
 
+export type ReclutadorIndependienteDto = {
+  usuarioId: string
+  email: string
+  nombre: string
+  apellido: string
+}
+
 export type PuestoDto = {
   id: string
   empresaId: string
@@ -217,6 +224,15 @@ export const crearCandidato = (
     puestoId?: string
   },
 ) => pedirAuth<CandidatoDto>(token, '/api/candidatos', json('POST', datos))
+export const listarReclutadoresIndependientes = (token: string, page: number, q = '') => {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(TAMANO_PAGINA) })
+  if (q.trim()) params.set('q', q.trim())
+  return pedirAuth<Paginado<ReclutadorIndependienteDto>>(token, `/api/reclutadores/independientes?${params.toString()}`)
+}
+
+export const vincularReclutador = (token: string, datos: { usuarioId: string; empresaId: string }) =>
+  pedirAuth<ReclutadorDto>(token, '/api/reclutadores/vincular', json('POST', datos))
+
 export const editarCandidato = (
   token: string,
   id: string,

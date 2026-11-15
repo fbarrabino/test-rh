@@ -30,17 +30,18 @@ El **Administrador** es responsable de habilitar empresas clientes, administrar 
 ### 2.1 Alta, edición y estado de Empresas
 1. En la barra superior, seleccioná **Gestión** (`/gestion/empresas`).
 2. Hacé clic en **Nueva empresa**.
-3. Completá **Razón social** (por ejemplo, *Norte Logística S.R.L.*) y **CUIT** (`30-71122334-9`) y guardá los cambios.
+3. Completá **Razón social** (por ejemplo, *Norte Logística S.R.L.*) y **CUIT** (`30-71122334-9`). De forma opcional podés completar **Correo de acceso empresa (opcional)** y **Contraseña inicial empresa (opcional)** para habilitar en el mismo paso una cuenta con rol `Empresa`, o dejarlos vacíos si solo vas a dar de alta la organización.
 4. Para actualizar la razón social o el CUIT, utilizá el botón **Editar** en la fila correspondiente.
-5. Para suspender o reactivar el acceso operativo de una empresa sin perder su historial, usá la acción de cambio de estado (**Desactivar** / **Activar**).
+5. Para suspender o reactivar el acceso operativo de una empresa sin perder su historial, usá la acción **Dar de baja** / **Reactivar**. Marcá la casilla **Mostrar de baja** junto al buscador para listar empresas dadas de baja y poder reactivarlas.
 
-> **Nota operativa:** Una empresa desactivada conserva su historial de evaluaciones y auditoría, pero impide nuevas operaciones por parte de sus usuarios mientras permanezca inactiva.
+> **Nota operativa:** Una empresa dada de baja conserva su historial de evaluaciones y auditoría, pero impide nuevas operaciones por parte de sus usuarios mientras permanezca inactiva.
 
-### 2.2 Alta y gestión de Reclutadores (vista global)
+### 2.2 Alta, gestión y vinculación de Reclutadores (vista global)
 1. Ingresá a **Gestión** y seleccioná la pestaña **Reclutadores** (`/gestion/reclutadores`).
 2. Hacé clic en **Nuevo reclutador**.
 3. Elegí la **Empresa** asociada (por ejemplo, *Norte Logística S.R.L.*), ingresá el nombre completo, correo electrónico y contraseña inicial, y confirmá.
-4. Desde la misma tabla podés editar datos o cambiar el estado activo/inactivo de cualquier reclutador.
+4. Desde la misma tabla podés buscar (`Buscar...`), incluir cuentas inactivas con **Mostrar de baja**, editar datos o ejecutar **Dar de baja** / **Reactivar** sobre cualquier reclutador.
+5. Debajo del listado principal, el panel **Reclutadores independientes sin empresa** muestra a quienes se registraron por su cuenta; elegí una empresa activa en su fila y hacé clic en **Vincular a empresa** para asociarlos conservando sus candidatos y postulaciones previas.
 
 ### 2.3 Gestión de solicitudes de derechos sobre datos personales
 Las personas candidatas pueden presentar solicitudes de acceso, rectificación o supresión/anonimización de sus datos personales desde su perfil.
@@ -70,13 +71,13 @@ El rol **Empresa** administra su propio equipo de reclutadores, define puestos d
 1. Ingresá a **Gestión** → **Reclutadores** (`/gestion/reclutadores`).
 2. Hacé clic en **Nuevo reclutador** (la empresa queda asignada automáticamente según tu sesión).
 3. Completá los datos de la persona reclutadora (por ejemplo, *Lucía Fernández*, `lucia.fernandez@nortelogistica.example`) y confirmá.
-4. Podés editar información o desactivar cuentas cuando un miembro deje el equipo.
+4. Podés editar información, consultar bajas previas con **Mostrar de baja** o dar de baja/reactivar cuentas cuando un miembro entre o salga del equipo.
 
 ### 3.2 Alta y administración de Puestos
 1. Ingresá a **Gestión** → **Puestos** (`/gestion/puestos`).
 2. Hacé clic en **Nuevo puesto**.
-3. Ingresá el **Título del puesto** (ej. *Coordinador de Operaciones*), área o descripción resumida y estado inicial (**Activo**).
-4. Desde el listado podés editar el puesto o cambiar su estado (**Activo** / **Cerrado** / **Pausado**).
+3. Ingresá el **Título del puesto** (ej. *Coordinador de Operaciones*), descripción resumida y confirmá (nace activo).
+4. Desde el listado podés editar el puesto, usar **Mostrar de baja** para consultar puestos previos o ejecutar **Dar de baja** / **Reactivar**.
 
 ### 3.3 Configuración del perfil requerido del puesto
 Cada puesto define los niveles esperados por dimensión psicológica para contrastar los resultados obtenidos por las personas evaluadas:

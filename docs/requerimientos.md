@@ -139,7 +139,7 @@ Dueño: Equipo · Tareas: T2.1, T3.7, T5.2
 
 - [x] Separación identidad/psicometría en el diseño de BD (ADR 0001)
 - [x] Contraseñas con hash y sal (Identity)
-- [ ] Separación verificada en código y tests
+- [x] Separación verificada en código y tests
 - [x] Autorización validada en servidor en cada solicitud
 
 ### RNF-02 — Marco legal (Leyes 25.326 y 23.592)
@@ -215,7 +215,7 @@ Dueño: Equipo · Tareas: T3.1, T4.2
 > Nuevas empresas, puestos e instrumentos sin tocar código; proveedor de IA reemplazable por configuración.
 
 - [x] TipoCorreccion en el diseño de BD (ADR 0003)
-- [ ] Alta de empresa, puesto e instrumento sin modificar código, verificada
+- [x] Alta de empresa, puesto e instrumento sin modificar código, verificada
 - [x] Cambio de proveedor de IA por configuración, verificado
 
 ### RNF-10 — Despliegue y configuración

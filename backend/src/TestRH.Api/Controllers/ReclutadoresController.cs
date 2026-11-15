@@ -40,6 +40,28 @@ public sealed class ReclutadoresController(GestionService servicio) : Controller
         return Created($"/api/reclutadores/{res.Valor!.Id}", res.Valor);
     }
 
+    [HttpGet("independientes")]
+    [Authorize(Roles = Roles.Administrador)]
+    [ProducesResponseType<PaginadoDto<ReclutadorIndependienteDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListarIndependientes(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? q = null,
+        CancellationToken ct = default) =>
+        Ok(await servicio.ListarReclutadoresIndependientesAsync(page, pageSize, q, ct));
+
+    [HttpPost("vincular")]
+    [Authorize(Roles = Roles.Administrador)]
+    [ProducesResponseType<ReclutadorDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Vincular(VincularReclutadorRequest req, CancellationToken ct)
+    {
+        var res = await servicio.VincularReclutadorAsync(req, ct);
+        if (!res.Exito) return ResponderError(res);
+        return Created($"/api/reclutadores/{res.Valor!.Id}", res.Valor);
+    }
+
     [HttpPut("{id:guid}")]
     [ProducesResponseType<ReclutadorDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

@@ -608,7 +608,7 @@ a:hover {
 
 .inicio-grilla {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -979,6 +979,7 @@ a:hover {
 }
 
 .panel-bloque {
+  min-width: 0;
   padding: 22px 24px;
   background: #fff;
   border: 1px solid #dbe4e6;
@@ -1241,6 +1242,7 @@ a:hover {
 }
 
 .tabla-contenedor {
+  max-width: 100%;
   overflow-x: auto;
   background: #fff;
   border: 1px solid #dbe4e6;
@@ -1810,8 +1812,28 @@ a:hover {
   border-color: var(--error);
 }
 
+.panel-vinculacion {
+  margin-top: 20px;
+}
+
+.campo-select-inline {
+  min-width: 190px;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 10px;
+}
+
 /* Móvil: cada fila de la tabla del ABMC pasa a ser una tarjeta con la etiqueta de cada dato. */
 @media (max-width: 640px) {
+  .panel-bloque {
+    padding: 16px;
+  }
+
+  .campo-select-inline {
+    min-width: 0;
+    width: 100%;
+  }
+
   .tabla-abm thead {
     position: absolute;
     width: 1px;
@@ -1838,10 +1860,11 @@ a:hover {
 
   .tabla-abm td {
     display: grid;
-    grid-template-columns: minmax(96px, 35%) 1fr;
+    grid-template-columns: minmax(88px, 34%) minmax(0, 1fr);
     gap: 8px;
     padding: 6px 0;
     border-bottom: 0;
+    overflow-wrap: anywhere;
   }
 
   .tabla-abm td::before {

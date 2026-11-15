@@ -438,6 +438,51 @@ describe('ABM de reclutadores', () => {
 
     expect(screen.getByRole('alertdialog', { name: '¿Dar de baja «Reclutadora Ficticia»?' })).toBeInTheDocument()
   })
+
+  it('el Administrador ve reclutadores independientes, valida selección y los vincula a una empresa', async () => {
+    conRol('Administrador')
+    const independiente = {
+      usuarioId: 'u-indep-1',
+      email: 'sofia.indep@example.com',
+      nombre: 'Sofía',
+      apellido: 'Méndez',
+    }
+    const vinculado = {
+      id: 'rec-vinc-1',
+      empresaId: EMPRESA.id,
+      empresaRazonSocial: EMPRESA.razonSocial,
+      nombre: 'Sofía',
+      apellido: 'Méndez',
+      email: 'sofia.indep@example.com',
+      activo: true,
+    }
+    const fetchFalso = mockFetch(
+      pagina([]),
+      pagina([independiente]),
+      pagina([EMPRESA]),
+      json(vinculado, 201),
+      pagina([vinculado]),
+    )
+
+    const usuario = renderApp('/gestion/reclutadores')
+    expect(await screen.findByRole('cell', { name: 'sofia.indep@example.com' })).toBeInTheDocument()
+
+    // Sin elegir empresa avisa inline sin llamar a la API
+    await usuario.click(screen.getByRole('button', { name: 'Vincular a empresa' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Elegí una empresa activa para vincular')
+    expect(fetchFalso).toHaveBeenCalledTimes(3)
+
+    // Elige empresa y vincula
+    await usuario.selectOptions(screen.getByLabelText('Empresa para sofia.indep@example.com'), EMPRESA.id)
+    await usuario.click(screen.getByRole('button', { name: 'Vincular a empresa' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Sofía Méndez quedó vinculado a Empresa Ficticia S.A..',
+    )
+    expect(fetchFalso.mock.calls[3][0]).toBe('/api/reclutadores/vincular')
+    expect(cuerpoEnviado(fetchFalso, 3)).toEqual({ usuarioId: 'u-indep-1', empresaId: EMPRESA.id })
+    expect(await screen.findByRole('cell', { name: 'Méndez, Sofía' })).toBeInTheDocument()
+  })
 })
 
 describe('ABM de puestos', () => {

@@ -60,6 +60,19 @@ cd backend/src/TestRH.Api
 dotnet user-secrets set "ConnectionStrings:TestRH" "Host=localhost;Port=5432;Database=testrh;Username=postgres;Password=TU_PASSWORD_LOCAL"
 dotnet user-secrets set "Jwt:Key" "clave-secreta-local-de-desarrollo-con-al-menos-32-caracteres"
 dotnet user-secrets set "IA:Proveedor" "Fake"
+# Opcional para sembrar Administrador inicial y datos de demo ficticios al iniciar:
+# dotnet user-secrets set "AdminInicial:Email" "admin.demo@ejemplo.test"
+# dotnet user-secrets set "AdminInicial:Password" "TU_PASSWORD_ADMIN"
+# dotnet user-secrets set "Demo:Sembrar" "true"
+# dotnet user-secrets set "Demo:Password" "TU_PASSWORD_DEMO"
+# Opcional para envío real de correos SMTP (por defecto ModoSimulado = true):
+# dotnet user-secrets set "Smtp:ModoSimulado" "false"
+# dotnet user-secrets set "Smtp:Host" "smtp.ejemplo.test"
+# dotnet user-secrets set "Smtp:Port" "587"
+# dotnet user-secrets set "Smtp:Usuario" "TU_USUARIO_SMTP"
+# dotnet user-secrets set "Smtp:Password" "TU_PASSWORD_SMTP"
+# dotnet user-secrets set "Smtp:Remitente" "no-responder@ejemplo.test"
+# dotnet user-secrets set "Smtp:UsarSsl" "true"
 # Opcional para probar contra Gemini real:
 # dotnet user-secrets set "IA:Proveedor" "Gemini"
 # dotnet user-secrets set "IA:Gemini:ApiKey" "TU_API_KEY"
@@ -73,6 +86,7 @@ cd backend/src/TestRH.Api
 dotnet user-secrets set "ConnectionStrings:TestRH" "Host=localhost;Port=5432;Database=testrh;Username=postgres;Password=TU_PASSWORD_LOCAL"
 dotnet user-secrets set "Jwt:Key" "clave-secreta-local-de-desarrollo-con-al-menos-32-caracteres"
 dotnet user-secrets set "IA:Proveedor" "Fake"
+# Opcional: AdminInicial:Email / AdminInicial:Password, Demo:Sembrar / Demo:Password, Smtp:*
 ```
 
 ### Aplicar migraciones a la base local

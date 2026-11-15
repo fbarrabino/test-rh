@@ -18,6 +18,8 @@ public interface IGestionRepositorio
     Task<Reclutador?> ObtenerReclutadorPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
     Task<ReclutadorDto?> ObtenerReclutadorDtoAsync(Guid id, CancellationToken ct = default);
     Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default);
+    Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(int page, int pageSize, string? busqueda = null, CancellationToken ct = default);
+    Task<UsuarioReclutadorParaVincular?> ObtenerUsuarioReclutadorParaVincularAsync(Guid usuarioId, CancellationToken ct = default);
 
     // Puestos y Perfil Requerido (GES-03)
     Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default);

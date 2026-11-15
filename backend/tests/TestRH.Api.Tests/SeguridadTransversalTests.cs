@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -18,6 +19,9 @@ using TestRH.Application.Gestion;
 using TestRH.Application.Psicometria;
 using TestRH.Domain;
 using TestRH.Domain.Gestion;
+using TestRH.Domain.IA;
+using TestRH.Domain.Psicometria;
+using TestRH.Infrastructure.Persistence;
 
 namespace TestRH.Api.Tests;
 
@@ -242,5 +246,58 @@ public class SeguridadTransversalTests(TestRHFactory factory) : IClassFixture<Te
 
         var swagger = await devClient.GetAsync("/swagger/index.html");
         Assert.Equal(HttpStatusCode.OK, swagger.StatusCode);
+    }
+
+    [Fact]
+    public void Esquemas_psicometria_e_ia_no_contienen_columnas_ni_claves_de_identidad_RNF01()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var propiedadesProhibidas = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Email", "NormalizedEmail", "UserName", "NormalizedUserName", "PasswordHash",
+            "Apellido", "Documento", "TipoDocumento", "NumeroDocumento", "Telefono",
+            "UsuarioId", "CandidatoId",
+        };
+        var entidadesConTituloCatalogo = new HashSet<Type>
+        {
+            typeof(Instrumento), typeof(Dimension), typeof(Bateria),
+        };
+        var entidadesIdentidad = new HashSet<Type>
+        {
+            typeof(TestRH.Infrastructure.Identity.Usuario),
+            typeof(Candidato),
+            typeof(Reclutador),
+            typeof(Empresa),
+        };
+
+        var entidadesAisladas = db.Model.GetEntityTypes()
+            .Where(t => t.GetSchema() is "psicometria" or "ia")
+            .ToList();
+
+        Assert.Contains(entidadesAisladas, t => t.GetSchema() == "psicometria");
+        Assert.Contains(entidadesAisladas, t => t.GetSchema() == "ia");
+
+        foreach (var entidad in entidadesAisladas)
+        {
+            foreach (var prop in entidad.GetProperties())
+            {
+                Assert.False(propiedadesProhibidas.Contains(prop.Name),
+                    $"La entidad {entidad.ClrType.Name} ({entidad.GetSchema()}) expone columna prohibida de identidad: {prop.Name}");
+
+                if (!entidadesConTituloCatalogo.Contains(entidad.ClrType))
+                {
+                    Assert.False(string.Equals(prop.Name, "Nombre", StringComparison.OrdinalIgnoreCase),
+                        $"La entidad operativa {entidad.ClrType.Name} ({entidad.GetSchema()}) no debe almacenar Nombre.");
+                }
+            }
+
+            foreach (var fk in entidad.GetForeignKeys())
+            {
+                Assert.False(entidadesIdentidad.Contains(fk.PrincipalEntityType.ClrType),
+                    $"La entidad {entidad.ClrType.Name} ({entidad.GetSchema()}) no puede tener FK hacia {fk.PrincipalEntityType.ClrType.Name}.");
+            }
+        }
     }
 }

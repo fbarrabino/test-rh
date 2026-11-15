@@ -324,6 +324,12 @@ public sealed class GestionServiciosCoberturaTests
             return Task.CompletedTask;
         }
 
+        public Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(int page, int pageSize, string? busqueda = null, CancellationToken ct = default) =>
+            Task.FromResult(new PaginadoDto<ReclutadorIndependienteDto>([], 0, page, pageSize));
+
+        public Task<UsuarioReclutadorParaVincular?> ObtenerUsuarioReclutadorParaVincularAsync(Guid usuarioId, CancellationToken ct = default) =>
+            Task.FromResult<UsuarioReclutadorParaVincular?>(null);
+
         public Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default)
         {
             var items = puestos

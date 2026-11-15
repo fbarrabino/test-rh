@@ -116,6 +116,8 @@ public sealed class ConsentimientoTests
         public Task<Reclutador?> ObtenerReclutadorPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ReclutadorDto?> ObtenerReclutadorDtoAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(int page, int pageSize, string? busqueda = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<UsuarioReclutadorParaVincular?> ObtenerUsuarioReclutadorParaVincularAsync(Guid usuarioId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Puesto?> ObtenerPuestoConPerfilAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<PuestoDto?> ObtenerPuestoDtoAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
