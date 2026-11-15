@@ -85,6 +85,8 @@ describe('Gestión por rol (GES-11)', () => {
     renderApp('/gestion')
 
     expect(await screen.findByRole('cell', { name: 'Ficticia, Candidata' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ficticia, Candidata' })).toHaveAttribute('href', '/candidatos/c1')
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
     expect(pestanas()).toEqual(['Candidatos'])
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(fetchFalso.mock.calls[0][0]).toBe('/api/candidatos?page=1&pageSize=10')
@@ -321,6 +323,41 @@ describe('ABM de empresas', () => {
     expect(fetchFalso.mock.calls[1][0]).toBe('/api/empresas?page=2&pageSize=10')
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   })
+
+  it('al marcar Mostrar de baja pide incluirInactivas=true para poder reactivar empresas', async () => {
+    conRol('Administrador')
+    const deBaja = { ...EMPRESA, id: 'e-baja', razonSocial: 'Inactiva S.A.', activa: false }
+    const fetchFalso = mockFetch(pagina([EMPRESA]), pagina([EMPRESA, deBaja]))
+
+    const usuario = renderApp('/gestion/empresas')
+    expect(await screen.findByRole('cell', { name: 'Empresa Ficticia S.A.' })).toBeInTheDocument()
+    await usuario.click(screen.getByLabelText('Mostrar de baja'))
+
+    expect(await screen.findByRole('cell', { name: 'Inactiva S.A.' })).toBeInTheDocument()
+    expect(fetchFalso.mock.calls[1][0]).toBe('/api/empresas?page=1&pageSize=10&incluirInactivas=true')
+  })
+
+  it('permite crear empresa junto con su cuenta de acceso opcional', async () => {
+    conRol('Administrador')
+    const nueva = { ...EMPRESA, id: 'e3', razonSocial: 'Con Cuenta S.A.', cuit: '30-00000003-0' }
+    const fetchFalso = mockFetch(pagina([EMPRESA]), json(nueva, 201), pagina([EMPRESA, nueva]))
+
+    const usuario = renderApp('/gestion/empresas')
+    await usuario.click(await screen.findByRole('button', { name: 'Nueva empresa' }))
+    await usuario.type(screen.getByLabelText('Razón social'), 'Con Cuenta S.A.')
+    await usuario.type(screen.getByLabelText('CUIT (00-00000000-0)'), '30-00000003-0')
+    await usuario.type(screen.getByLabelText('Correo de acceso empresa (opcional)'), 'contacto@concuenta.test')
+    await usuario.type(screen.getByLabelText('Contraseña inicial empresa (opcional)'), 'ClaveEmpresa123')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Alta registrada.')
+    expect(cuerpoEnviado(fetchFalso, 1)).toEqual({
+      razonSocial: 'Con Cuenta S.A.',
+      cuit: '30-00000003-0',
+      emailCuenta: 'contacto@concuenta.test',
+      passwordCuenta: 'ClaveEmpresa123',
+    })
+  })
 })
 
 describe('ABM de reclutadores', () => {
@@ -402,6 +439,76 @@ describe('ABM de reclutadores', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Dar de baja' }))
 
     expect(screen.getByRole('alertdialog', { name: '¿Dar de baja «Reclutadora Ficticia»?' })).toBeInTheDocument()
+  })
+
+  it('un Reclutador con rol Dueño gestiona el equipo y cambia el rol de un miembro', async () => {
+    const sesionDueno = {
+      ...SESION,
+      usuario: {
+        ...SESION.usuario,
+        rol: 'Reclutador',
+        rolEnEmpresa: 'Dueno',
+        empresaId: 'e1',
+        reclutadorId: 'r-dueno',
+      },
+    }
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesionDueno))
+    const miembro = { ...RECLUTADOR, id: 'r2', nombre: 'Marcos', apellido: 'Paz', rolEnEmpresa: 'Reclutador' }
+    const miembroActualizado = { ...miembro, rolEnEmpresa: 'Coordinador' }
+    const fetchFalso = mockFetch(pagina([miembro]), json(miembroActualizado), pagina([miembroActualizado]))
+
+    const usuario = renderApp('/gestion/reclutadores')
+    const selectRol = await screen.findByLabelText('Rol de Marcos Paz')
+    await usuario.selectOptions(selectRol, 'Coordinador')
+
+    await waitFor(() => expect(fetchFalso).toHaveBeenCalledTimes(3))
+    expect(fetchFalso.mock.calls[1][0]).toBe('/api/reclutadores/r2/rol')
+    expect(cuerpoEnviado(fetchFalso, 1)).toEqual({ rolEnEmpresa: 'Coordinador' })
+  })
+
+  it('el Administrador ve reclutadores independientes, valida selección y los vincula a una empresa', async () => {
+    conRol('Administrador')
+    const independiente = {
+      usuarioId: 'u-indep-1',
+      email: 'sofia.indep@example.com',
+      nombre: 'Sofía',
+      apellido: 'Méndez',
+    }
+    const vinculado = {
+      id: 'rec-vinc-1',
+      empresaId: EMPRESA.id,
+      empresaRazonSocial: EMPRESA.razonSocial,
+      nombre: 'Sofía',
+      apellido: 'Méndez',
+      email: 'sofia.indep@example.com',
+      activo: true,
+    }
+    const fetchFalso = mockFetch(
+      pagina([]),
+      pagina([independiente]),
+      pagina([EMPRESA]),
+      json(vinculado, 201),
+      pagina([vinculado]),
+    )
+
+    const usuario = renderApp('/gestion/reclutadores')
+    expect(await screen.findByRole('cell', { name: 'sofia.indep@example.com' })).toBeInTheDocument()
+
+    // Sin elegir empresa avisa inline sin llamar a la API
+    await usuario.click(screen.getByRole('button', { name: 'Vincular a empresa' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Elegí una empresa activa para vincular')
+    expect(fetchFalso).toHaveBeenCalledTimes(3)
+
+    // Elige empresa y vincula
+    await usuario.selectOptions(screen.getByLabelText('Empresa para sofia.indep@example.com'), EMPRESA.id)
+    await usuario.click(screen.getByRole('button', { name: 'Vincular a empresa' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Sofía Méndez quedó vinculado a Empresa Ficticia S.A..',
+    )
+    expect(fetchFalso.mock.calls[3][0]).toBe('/api/reclutadores/vincular')
+    expect(cuerpoEnviado(fetchFalso, 3)).toEqual({ usuarioId: 'u-indep-1', empresaId: EMPRESA.id })
+    expect(await screen.findByRole('cell', { name: 'Méndez, Sofía' })).toBeInTheDocument()
   })
 })
 

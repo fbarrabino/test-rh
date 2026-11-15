@@ -11,15 +11,15 @@ namespace TestRH.Api.Controllers;
 [Route("api")]
 public sealed class EvaluacionesController(EvaluacionService servicio) : ControllerBase
 {
-    // ---------- Gestión por Reclutador / Administrador ----------
+    // ---------- Gestión por Reclutador / Empresa / Administrador ----------
 
-    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
+    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador},{Roles.Empresa}")]
     [HttpGet("evaluaciones")]
     [ProducesResponseType<IReadOnlyList<EvaluacionResumenReclutadorDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListarEvaluaciones(CancellationToken ct)
+    public async Task<IActionResult> ListarEvaluaciones([FromQuery] Guid? candidatoId = null, CancellationToken ct = default)
     {
         if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
-        return Ok(await servicio.ListarParaReclutadorAsync(usuarioId, User.IsInRole(Roles.Administrador), ct));
+        return Ok(await servicio.ListarParaReclutadorAsync(usuarioId, User.IsInRole(Roles.Administrador), ct, candidatoId));
     }
 
     [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
@@ -53,7 +53,7 @@ public sealed class EvaluacionesController(EvaluacionService servicio) : Control
     }
 
     /// <summary>Contraste del perfil calculado contra el requerido del puesto (RF-06). Se calcula, no se guarda.</summary>
-    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
+    [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador},{Roles.Empresa}")]
     [HttpGet("evaluaciones/{id:guid}/perfil")]
     [ProducesResponseType<PerfilEvaluacionDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

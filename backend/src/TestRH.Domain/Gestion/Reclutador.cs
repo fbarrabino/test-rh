@@ -13,6 +13,7 @@ public sealed class Reclutador
     public Guid EmpresaId { get; private set; }
     public string Nombre { get; private set; } = "";
     public string Apellido { get; private set; } = "";
+    public string RolEnEmpresa { get; private set; } = RolesEnEmpresa.Reclutador;
     public bool Activo { get; private set; }
 
     public static Reclutador Crear(
@@ -20,7 +21,8 @@ public sealed class Reclutador
         Guid empresaId,
         string nombre,
         string apellido,
-        Guid? id = null)
+        Guid? id = null,
+        string? rolEnEmpresa = null)
     {
         if (usuarioId == Guid.Empty)
             throw new ArgumentException("El usuario asociado es obligatorio.", nameof(usuarioId));
@@ -30,6 +32,8 @@ public sealed class Reclutador
             throw new ArgumentException("El nombre es obligatorio.", nameof(nombre));
         if (string.IsNullOrWhiteSpace(apellido))
             throw new ArgumentException("El apellido es obligatorio.", nameof(apellido));
+        if (!string.IsNullOrWhiteSpace(rolEnEmpresa) && !RolesEnEmpresa.EsValido(rolEnEmpresa))
+            throw new ArgumentException("El rol en la empresa no es válido.", nameof(rolEnEmpresa));
 
         return new Reclutador
         {
@@ -38,6 +42,7 @@ public sealed class Reclutador
             EmpresaId = empresaId,
             Nombre = nombre.Trim(),
             Apellido = apellido.Trim(),
+            RolEnEmpresa = RolesEnEmpresa.Normalizar(rolEnEmpresa),
             Activo = true,
         };
     }
@@ -51,6 +56,14 @@ public sealed class Reclutador
 
         Nombre = nombre.Trim();
         Apellido = apellido.Trim();
+    }
+
+    public void CambiarRolEnEmpresa(string rolEnEmpresa)
+    {
+        if (!RolesEnEmpresa.EsValido(rolEnEmpresa))
+            throw new ArgumentException("El rol en la empresa no es válido.", nameof(rolEnEmpresa));
+
+        RolEnEmpresa = RolesEnEmpresa.Normalizar(rolEnEmpresa);
     }
 
     public void CambiarEstado(bool activo) => Activo = activo;

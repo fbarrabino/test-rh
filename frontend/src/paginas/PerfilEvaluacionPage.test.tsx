@@ -281,4 +281,17 @@ describe('Acceso desde el seguimiento de evaluaciones', () => {
     expect(enlaces).toHaveLength(1)
     expect(enlaces[0]).toHaveAttribute('href', `/evaluaciones/${EVALUACION_ID}/perfil`)
   })
+
+  it('el rol Empresa supervisa el perfil sin pedir la validez psicométrica', async () => {
+    const sesionEmpresa = { ...SESION, usuario: { ...SESION.usuario, rol: 'Empresa' } }
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesionEmpresa))
+    const fetchFalso = mockFetch(json(perfilFicticio(EVALUACION_ID)))
+
+    renderApp(`/evaluaciones/${EVALUACION_ID}/perfil`)
+
+    await screen.findByRole('heading', { level: 1, name: 'Perfil vs. perfil requerido' })
+    expect(fetchFalso.mock.calls.map(([url]) => url)).toEqual([
+      `/api/evaluaciones/${EVALUACION_ID}/perfil`,
+    ])
+  })
 })

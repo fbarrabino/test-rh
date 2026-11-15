@@ -1,6 +1,8 @@
+using System.IdentityModel.Tokens.Jwt;
 using Microsoft.EntityFrameworkCore;
 using TestRH.Application.Gestion;
 using TestRH.Application.IA;
+using TestRH.Domain;
 using TestRH.Domain.Especificaciones;
 using TestRH.Domain.Gestion;
 using TestRH.Domain.Psicometria;
@@ -9,10 +11,22 @@ namespace TestRH.Infrastructure.Persistence;
 
 public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
 {
-    public async Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, CancellationToken ct = default)
+    public async Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(
+        int page,
+        int pageSize,
+        bool incluirInactivas,
+        string? busqueda = null,
+        CancellationToken ct = default)
     {
         var query = db.Empresas.AsNoTracking().AsQueryable();
         if (!incluirInactivas) query = query.Where(e => e.Activa);
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(e =>
+                e.RazonSocial.ToLower().Contains(termino) ||
+                e.Cuit.ToLower().Contains(termino));
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -42,6 +56,7 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         int page,
         int pageSize,
         bool incluirInactivos,
+        string? busqueda = null,
         CancellationToken ct = default)
     {
         var query = from r in db.Reclutadores.AsNoTracking()
@@ -54,6 +69,16 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
 
         if (!incluirInactivos)
             query = query.Where(x => x.r.Activo);
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(x =>
+                x.r.Nombre.ToLower().Contains(termino) ||
+                x.r.Apellido.ToLower().Contains(termino) ||
+                (x.u.Email ?? "").ToLower().Contains(termino) ||
+                x.e.RazonSocial.ToLower().Contains(termino));
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -68,7 +93,8 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
                 x.r.Nombre,
                 x.r.Apellido,
                 x.u.Email ?? "",
-                x.r.Activo))
+                x.r.Activo,
+                x.r.RolEnEmpresa))
             .ToListAsync(ct);
 
         return new PaginadoDto<ReclutadorDto>(items, total, page, pageSize);
@@ -92,7 +118,8 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
                    r.Nombre,
                    r.Apellido,
                    u.Email ?? "",
-                   r.Activo))
+                   r.Activo,
+                   r.RolEnEmpresa))
             .FirstOrDefaultAsync(ct);
 
     public Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default)
@@ -101,6 +128,192 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         return Task.CompletedTask;
     }
 
+    public Task<int> ContarDuenosActivosEmpresaAsync(
+        Guid empresaId,
+        Guid? excluirReclutadorId = null,
+        CancellationToken ct = default) =>
+        db.Reclutadores.AsNoTracking().CountAsync(r =>
+            r.EmpresaId == empresaId
+            && r.Activo
+            && r.RolEnEmpresa == RolesEnEmpresa.Dueno
+            && (excluirReclutadorId == null || r.Id != excluirReclutadorId.Value), ct);
+
+    public async Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(
+        int page,
+        int pageSize,
+        string? busqueda = null,
+        CancellationToken ct = default)
+    {
+        var query = from u in db.Users.AsNoTracking()
+                    join ur in db.UserRoles.AsNoTracking() on u.Id equals ur.UserId
+                    join rol in db.Roles.AsNoTracking() on ur.RoleId equals rol.Id
+                    where rol.Name == Roles.Reclutador
+                          && !db.Reclutadores.Any(r => r.UsuarioId == u.Id)
+                    select new
+                    {
+                        u.Id,
+                        Email = u.Email ?? "",
+                        Nombre = db.UserClaims
+                            .Where(c => c.UserId == u.Id && c.ClaimType == JwtRegisteredClaimNames.GivenName)
+                            .Select(c => c.ClaimValue)
+                            .FirstOrDefault() ?? "",
+                        Apellido = db.UserClaims
+                            .Where(c => c.UserId == u.Id && c.ClaimType == JwtRegisteredClaimNames.FamilyName)
+                            .Select(c => c.ClaimValue)
+                            .FirstOrDefault() ?? "",
+                    };
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(x =>
+                x.Email.ToLower().Contains(termino) ||
+                x.Nombre.ToLower().Contains(termino) ||
+                x.Apellido.ToLower().Contains(termino));
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(x => x.Apellido)
+            .ThenBy(x => x.Nombre)
+            .ThenBy(x => x.Email)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new ReclutadorIndependienteDto(x.Id, x.Email, x.Nombre, x.Apellido))
+            .ToListAsync(ct);
+
+        return new PaginadoDto<ReclutadorIndependienteDto>(items, total, page, pageSize);
+    }
+
+    public async Task<UsuarioReclutadorParaVincular?> ObtenerUsuarioReclutadorParaVincularAsync(
+        Guid usuarioId,
+        CancellationToken ct = default)
+    {
+        var dato = await (from u in db.Users.AsNoTracking()
+                          where u.Id == usuarioId
+                          select new
+                          {
+                              u.Id,
+                              Email = u.Email ?? "",
+                              EsReclutador = (from ur in db.UserRoles
+                                              join rol in db.Roles on ur.RoleId equals rol.Id
+                                              where ur.UserId == u.Id && rol.Name == Roles.Reclutador
+                                              select rol.Id).Any(),
+                              YaTieneReclutador = db.Reclutadores.Any(r => r.UsuarioId == u.Id),
+                              Nombre = db.UserClaims
+                                  .Where(c => c.UserId == u.Id && c.ClaimType == JwtRegisteredClaimNames.GivenName)
+                                  .Select(c => c.ClaimValue)
+                                  .FirstOrDefault() ?? "",
+                              Apellido = db.UserClaims
+                                  .Where(c => c.UserId == u.Id && c.ClaimType == JwtRegisteredClaimNames.FamilyName)
+                                  .Select(c => c.ClaimValue)
+                                  .FirstOrDefault() ?? "",
+                              Bloqueado = u.LockoutEnabled && u.LockoutEnd != null && u.LockoutEnd > DateTimeOffset.UtcNow,
+                          }).FirstOrDefaultAsync(ct);
+
+        if (dato is null || !dato.EsReclutador)
+            return null;
+
+        return new UsuarioReclutadorParaVincular(
+            dato.Id,
+            dato.Email,
+            string.IsNullOrWhiteSpace(dato.Nombre) ? dato.Email : dato.Nombre,
+            string.IsNullOrWhiteSpace(dato.Apellido) ? "Independiente" : dato.Apellido,
+            dato.YaTieneReclutador,
+            dato.Bloqueado);
+    }
+
+    // ---------- Invitaciones a reclutadores ----------
+
+    public async Task<IReadOnlyList<InvitacionReclutadorDto>> ListarInvitacionesAsync(
+        Guid? empresaIdFiltro,
+        DateTime ahoraUtc,
+        CancellationToken ct = default)
+    {
+        var filas = await (from i in db.InvitacionesReclutador.AsNoTracking()
+                           join e in db.Empresas.AsNoTracking() on i.EmpresaId equals e.Id
+                           where empresaIdFiltro == null || i.EmpresaId == empresaIdFiltro
+                           orderby i.FechaCreacionUtc descending
+                           select new { Inv = i, EmpresaRazonSocial = e.RazonSocial })
+            .ToListAsync(ct);
+
+        return filas.Select(f => AInvitacionDto(f.Inv, f.EmpresaRazonSocial, ahoraUtc)).ToList();
+    }
+
+    public async Task<IReadOnlyList<InvitacionReclutadorDto>> ListarInvitacionesPendientesPorEmailAsync(
+        string email,
+        DateTime ahoraUtc,
+        CancellationToken ct = default)
+    {
+        var emailMin = email.Trim().ToLowerInvariant();
+        var filas = await (from i in db.InvitacionesReclutador.AsNoTracking()
+                           join e in db.Empresas.AsNoTracking() on i.EmpresaId equals e.Id
+                           where i.Email.ToLower() == emailMin
+                                 && i.Estado == EstadosInvitacion.Pendiente
+                                 && i.FechaExpiracionUtc > ahoraUtc
+                                 && e.Activa
+                           orderby i.FechaCreacionUtc descending
+                           select new { Inv = i, EmpresaRazonSocial = e.RazonSocial })
+            .ToListAsync(ct);
+
+        return filas.Select(f => AInvitacionDto(f.Inv, f.EmpresaRazonSocial, ahoraUtc)).ToList();
+    }
+
+    public Task<InvitacionReclutador?> ObtenerInvitacionAsync(Guid id, CancellationToken ct = default) =>
+        db.InvitacionesReclutador.FirstOrDefaultAsync(i => i.Id == id, ct);
+
+    public Task<InvitacionReclutador?> ObtenerInvitacionPorCodigoAsync(string codigoNormalizado, CancellationToken ct = default)
+    {
+        var codigo = InvitacionReclutador.NormalizarCodigo(codigoNormalizado);
+        return db.InvitacionesReclutador.FirstOrDefaultAsync(i => i.Codigo == codigo, ct);
+    }
+
+    public Task<bool> ExisteInvitacionPendienteAsync(
+        Guid empresaId,
+        string emailNormalizado,
+        DateTime ahoraUtc,
+        CancellationToken ct = default)
+    {
+        var emailMin = emailNormalizado.Trim().ToLowerInvariant();
+        return db.InvitacionesReclutador.AnyAsync(i =>
+            i.EmpresaId == empresaId
+            && i.Email.ToLower() == emailMin
+            && i.Estado == EstadosInvitacion.Pendiente
+            && i.FechaExpiracionUtc > ahoraUtc, ct);
+    }
+
+    public Task<bool> ExisteReclutadorConEmailAsync(string emailNormalizado, CancellationToken ct = default)
+    {
+        var emailMin = emailNormalizado.Trim().ToLowerInvariant();
+        return (from r in db.Reclutadores.AsNoTracking()
+                join u in db.Users.AsNoTracking() on r.UsuarioId equals u.Id
+                where (u.Email ?? "").ToLower() == emailMin
+                select r.Id).AnyAsync(ct);
+    }
+
+    public Task AgregarInvitacionAsync(InvitacionReclutador invitacion, CancellationToken ct = default)
+    {
+        db.InvitacionesReclutador.Add(invitacion);
+        return Task.CompletedTask;
+    }
+
+    private static InvitacionReclutadorDto AInvitacionDto(
+        InvitacionReclutador inv,
+        string empresaRazonSocial,
+        DateTime ahoraUtc) =>
+        new(
+            inv.Id,
+            inv.EmpresaId,
+            empresaRazonSocial,
+            inv.Email,
+            inv.NombreSugerido,
+            inv.ApellidoSugerido,
+            inv.Codigo,
+            inv.CalcularEstadoEfectivo(ahoraUtc),
+            inv.FechaCreacionUtc,
+            inv.FechaExpiracionUtc,
+            inv.RolEnEmpresa);
+
     // ---------- Puestos y Perfil Requerido (GES-03) ----------
 
     public async Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(
@@ -108,6 +321,7 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         int page,
         int pageSize,
         bool incluirInactivos,
+        string? busqueda = null,
         CancellationToken ct = default)
     {
         var query = from p in db.Puestos.AsNoTracking()
@@ -119,6 +333,15 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
 
         if (!incluirInactivos)
             query = query.Where(x => x.p.Activo);
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(x =>
+                x.p.Titulo.ToLower().Contains(termino) ||
+                x.p.Descripcion.ToLower().Contains(termino) ||
+                x.e.RazonSocial.ToLower().Contains(termino));
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -345,6 +568,7 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         Guid? reclutadorIdActual,
         int page,
         int pageSize,
+        string? busqueda = null,
         CancellationToken ct = default)
     {
         var query = from c in db.Candidatos.AsNoTracking()
@@ -374,6 +598,16 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         {
             query = query.Where(x => db.Postulaciones.AsNoTracking().Any(p =>
                 p.CandidatoId == x.c.Id && p.ReclutadorId == recId));
+        }
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(x =>
+                (x.c.Nombre ?? "").ToLower().Contains(termino) ||
+                (x.c.Apellido ?? "").ToLower().Contains(termino) ||
+                (x.u.Email ?? "").ToLower().Contains(termino) ||
+                (x.c.NumeroDocumento ?? "").ToLower().Contains(termino));
         }
 
         var total = await query.CountAsync(ct);
@@ -544,8 +778,18 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
                         PostulacionId = post.Id,
                         PuestoId = post.PuestoId,
                         PuestoTitulo = puesto != null ? puesto.Titulo : "Puesto general",
-                        EmpresaId = puesto != null ? puesto.EmpresaId : Guid.Empty,
-                        EmpresaRazonSocial = emp != null ? emp.RazonSocial : "",
+                        EmpresaId = puesto != null
+                            ? puesto.EmpresaId
+                            : db.Reclutadores.AsNoTracking()
+                                .Where(r => r.Id == post.ReclutadorId || r.UsuarioId == post.ReclutadorId)
+                                .Select(r => r.EmpresaId)
+                                .FirstOrDefault(),
+                        EmpresaRazonSocial = emp != null
+                            ? emp.RazonSocial
+                            : (from r in db.Reclutadores.AsNoTracking()
+                               join er in db.Empresas.AsNoTracking() on r.EmpresaId equals er.Id
+                               where r.Id == post.ReclutadorId || r.UsuarioId == post.ReclutadorId
+                               select er.RazonSocial).FirstOrDefault() ?? "",
                         CandidatoId = post.CandidatoId,
                         CandidatoUsuarioId = cand.UsuarioId,
                         CandidatoNombre = cand.Nombre ?? "Anonimizado",

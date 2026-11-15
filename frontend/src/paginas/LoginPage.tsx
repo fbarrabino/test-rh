@@ -47,7 +47,7 @@ export function LoginPage() {
         <h1>Iniciar sesión</h1>
         <p>
           {perfil === 'Reclutador'
-            ? 'Ingresá al panel de selección para gestionar puestos, evaluaciones e informes.'
+            ? 'Ingresá con tu correo y contraseña al panel de selección y evaluación.'
             : 'Ingresá con tu correo y tu contraseña para acceder a tus evaluaciones.'}
         </p>
       </header>

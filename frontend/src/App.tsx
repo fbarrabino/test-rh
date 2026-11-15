@@ -1,10 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { AuditoriaPage } from './paginas/AuditoriaPage'
+import { CandidatoPerfilPage } from './paginas/CandidatoPerfilPage'
 import { EvaluacionesReclutadorPage } from './paginas/EvaluacionesReclutadorPage'
 import { GestionPage } from './paginas/GestionPage'
 import { InformeEvaluacionPage } from './paginas/InformeEvaluacionPage'
 import { InicioPage } from './paginas/InicioPage'
 import { InstrumentosPage } from './paginas/InstrumentosPage'
+import { InvitacionesPage } from './paginas/InvitacionesPage'
 import { LoginPage } from './paginas/LoginPage'
 import { MisDatosPage } from './paginas/MisDatosPage'
 import { MiReportePage } from './paginas/MiReportePage'
@@ -22,9 +24,9 @@ import {
   ROLES_ADMINISTRADOR,
   ROLES_CANDIDATO,
   ROLES_GESTION,
-  ROLES_ORGANIZACION,
   ROLES_PSICOMETRIA,
   ROLES_TODOS,
+  puedeGestionarEquipoEmpresa,
 } from './sesion/roles'
 import { RutaProtegida } from './sesion/Sesion'
 
@@ -98,9 +100,25 @@ export function App() {
         }
       />
       <Route
+        path="/candidatos/:id"
+        element={
+          <RutaProtegida roles={['Administrador', 'Reclutador']}>
+            <CandidatoPerfilPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/invitaciones"
+        element={
+          <RutaProtegida roles={ROLES_GESTION} permitido={puedeGestionarEquipoEmpresa}>
+            <InvitacionesPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
         path="/gestion/puestos/:id/perfil"
         element={
-          <RutaProtegida roles={ROLES_ORGANIZACION}>
+          <RutaProtegida roles={ROLES_GESTION} permitido={puedeGestionarEquipoEmpresa}>
             <PerfilPuestoPage />
           </RutaProtegida>
         }

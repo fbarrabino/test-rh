@@ -533,7 +533,7 @@ export function InstrumentosPage() {
                 <p>
                   {esAdmin
                     ? 'Creá y editá instrumentos psicométricos desde cero o a partir de plantillas por puesto, y copiá el código de acceso para que los candidatos desbloqueen el test.'
-                    : 'Consultá el catálogo de instrumentos disponibles y copiá el código de acceso para que los candidatos desbloqueen el test (solo lectura; la creación y edición corresponde al Administrador).'}
+                    : 'Consultá el catálogo de cuestionarios disponibles y copiá el código de acceso para compartir con tus candidatos.'}
                 </p>
               </div>
               {esAdmin && (
@@ -554,13 +554,6 @@ export function InstrumentosPage() {
                 </div>
               )}
             </div>
-
-            {!esAdmin && (
-              <aside className="aviso-versionado" role="note">
-                Solo lectura (rol {sesion.usuario.rol}): por política del sistema (D-07), crear o
-                modificar cuestionarios y baterías corresponde al rol <strong>Administrador</strong>.
-              </aside>
-            )}
 
             {esAdmin && mostrarImportador && (
               <section className="panel-bloque" aria-label="Importar cuestionario desde JSON">
@@ -1238,17 +1231,11 @@ export function InstrumentosPage() {
             <div className="inicio-bienvenida">
               <h1>Baterías de evaluación</h1>
               <p>
-                Agrupá varios cuestionarios activos en una batería ordenada. Cada batería tiene su
-                propio código de acceso para que los candidatos puedan desbloquearla.
+                {esAdmin
+                  ? 'Agrupá varios cuestionarios activos en una batería ordenada. Cada batería tiene su propio código de acceso para que los candidatos puedan desbloquearla.'
+                  : 'Consultá las baterías disponibles y copiá su código de acceso para compartir con tus candidatos.'}
               </p>
             </div>
-
-            {!esAdmin && (
-              <aside className="aviso-versionado" role="note">
-                Solo lectura (rol {sesion.usuario.rol}): por política del sistema (D-07), crear o
-                modificar baterías y cuestionarios corresponde al rol <strong>Administrador</strong>.
-              </aside>
-            )}
 
             {esAdmin && (
               <section className="panel-bloque" aria-label="Crear nueva batería">

@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     // Esquema gestion
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<Reclutador> Reclutadores => Set<Reclutador>();
+    public DbSet<InvitacionReclutador> InvitacionesReclutador => Set<InvitacionReclutador>();
     public DbSet<Puesto> Puestos => Set<Puesto>();
     public DbSet<PuestoDimension> PuestosDimensiones => Set<PuestoDimension>();
     public DbSet<Candidato> Candidatos => Set<Candidato>();
@@ -97,9 +98,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(r => r.Nombre).HasMaxLength(100);
             e.Property(r => r.Apellido).HasMaxLength(100);
             e.HasIndex(r => r.UsuarioId).IsUnique();
+            e.Property(r => r.RolEnEmpresa).HasMaxLength(30).HasDefaultValue(TestRH.Domain.RolesEnEmpresa.Reclutador);
             e.HasIndex(r => r.EmpresaId);
             e.HasOne<Usuario>().WithOne().HasForeignKey<Reclutador>(r => r.UsuarioId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Empresa>().WithMany().HasForeignKey(r => r.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<InvitacionReclutador>(i =>
+        {
+            i.ToTable("InvitacionReclutador", Gestion);
+            i.HasKey(x => x.Id);
+            i.Property(x => x.Email).HasMaxLength(256);
+            i.Property(x => x.NombreSugerido).HasMaxLength(100);
+            i.Property(x => x.ApellidoSugerido).HasMaxLength(100);
+            i.Property(x => x.Codigo).HasMaxLength(40);
+            i.Property(x => x.RolEnEmpresa).HasMaxLength(30).HasDefaultValue(TestRH.Domain.RolesEnEmpresa.Reclutador);
+            i.Property(x => x.Estado).HasMaxLength(20);
+            i.HasIndex(x => x.Codigo).IsUnique();
+            i.HasIndex(x => new { x.EmpresaId, x.Email });
+            i.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Puesto>(e =>

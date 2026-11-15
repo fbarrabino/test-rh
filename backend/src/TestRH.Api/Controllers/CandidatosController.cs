@@ -21,10 +21,11 @@ public sealed class CandidatosController(GestionService gestion, EvaluacionServi
     public async Task<IActionResult> Listar(
         [FromQuery] int? page = null,
         [FromQuery] int pageSize = 10,
+        [FromQuery] string? q = null,
         CancellationToken ct = default)
     {
         if (page is not null)
-            return Ok(await gestion.ListarCandidatosAsync(page.Value, pageSize, ct));
+            return Ok(await gestion.ListarCandidatosAsync(page.Value, pageSize, q, ct));
 
         if (!Guid.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var usuarioId)) return Unauthorized();
         return Ok(await evaluaciones.ListarCandidatosAsignablesAsync(usuarioId, User.IsInRole(Roles.Administrador), ct));

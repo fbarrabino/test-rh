@@ -18,6 +18,8 @@ public sealed class CurrentUser(IHttpContextAccessor http) : ICurrentUser
     public string? Rol => Principal?.FindFirst(JwtTokenService.ClaimRol)?.Value
         ?? Principal?.FindFirst(ClaimTypes.Role)?.Value;
 
+    public string? RolEnEmpresa => Principal?.FindFirst(JwtTokenService.ClaimRolEnEmpresa)?.Value;
+
     public Guid? EmpresaId => LeerGuid(JwtTokenService.ClaimEmpresaId);
 
     public Guid? ReclutadorId => LeerGuid(JwtTokenService.ClaimReclutadorId);

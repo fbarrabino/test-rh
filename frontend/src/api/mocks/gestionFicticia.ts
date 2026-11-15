@@ -10,6 +10,7 @@ import type {
   PuestoDimensionDto,
   PuestoDto,
   ReclutadorDto,
+  ReclutadorIndependienteDto,
   ReunionDto,
   SolicitudDerechosDto,
 } from '../gestion'
@@ -25,6 +26,10 @@ const empresas: EmpresaDto[] = [
 
 const reclutadores: ReclutadorDto[] = [
   { id: 'r0000000-0000-0000-0000-000000000001', empresaId: empresas[0].id, empresaRazonSocial: empresas[0].razonSocial, nombre: 'Reclutadora', apellido: 'Ficticia', email: 'reclutadora@example.com', activo: true },
+]
+
+const independientes: ReclutadorIndependienteDto[] = [
+  { usuarioId: 'u0000000-0000-0000-0000-000000000090', email: 'independiente.ficticio@example.com', nombre: 'Sofía', apellido: 'Méndez' },
 ]
 
 const puestos: PuestoDto[] = [
@@ -201,6 +206,26 @@ export const rutasGestion: RutasFalsas = {
     buscar(empresas, params.id, (e) => void (e.activa = Boolean((cuerpo as Cuerpo).activa))),
 
   'GET /api/reclutadores': (p) => paginar(reclutadores, p),
+  'GET /api/reclutadores/independientes': (p) => paginar(independientes, p),
+  'POST /api/reclutadores/vincular': ({ cuerpo }) => {
+    const c = cuerpo as Cuerpo
+    const idx = independientes.findIndex((i) => i.usuarioId === c.usuarioId)
+    if (idx === -1) return noEncontrado
+    const emp = empresas.find((e) => e.id === c.empresaId)
+    if (!emp) return noEncontrado
+    const [indep] = independientes.splice(idx, 1)
+    const nuevo: ReclutadorDto = {
+      id: nuevoId(),
+      empresaId: emp.id,
+      empresaRazonSocial: emp.razonSocial,
+      nombre: indep.nombre,
+      apellido: indep.apellido,
+      email: indep.email,
+      activo: true,
+    }
+    reclutadores.push(nuevo)
+    return { status: 201, cuerpo: nuevo }
+  },
   'POST /api/reclutadores': ({ cuerpo }) => {
     const c = cuerpo as Cuerpo
     const error = validar([

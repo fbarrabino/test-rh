@@ -1,3 +1,5 @@
+using TestRH.Domain;
+
 namespace TestRH.Application.Gestion;
 
 public sealed record PaginadoDto<T>(
@@ -29,20 +31,66 @@ public sealed record ReclutadorDto(
     string Nombre,
     string Apellido,
     string Email,
-    bool Activo);
+    bool Activo,
+    string RolEnEmpresa = RolesEnEmpresa.Reclutador);
 
 public sealed record CrearReclutadorRequest(
     Guid? EmpresaId,
     string Nombre,
     string Apellido,
     string Email,
-    string Password);
+    string Password,
+    string? RolEnEmpresa = null);
 
 public sealed record EditarReclutadorRequest(
     string Nombre,
-    string Apellido);
+    string Apellido,
+    string? RolEnEmpresa = null);
 
 public sealed record CambiarEstadoReclutadorRequest(bool Activo);
+
+public sealed record CambiarRolReclutadorRequest(string RolEnEmpresa);
+
+public sealed record ReclutadorIndependienteDto(
+    Guid UsuarioId,
+    string Email,
+    string Nombre,
+    string Apellido);
+
+public sealed record VincularReclutadorRequest(
+    Guid UsuarioId,
+    Guid EmpresaId,
+    string? RolEnEmpresa = null);
+
+public sealed record UsuarioReclutadorParaVincular(
+    Guid UsuarioId,
+    string Email,
+    string Nombre,
+    string Apellido,
+    bool YaTieneReclutador,
+    bool Bloqueado);
+
+public sealed record InvitacionReclutadorDto(
+    Guid Id,
+    Guid EmpresaId,
+    string EmpresaRazonSocial,
+    string Email,
+    string? NombreSugerido,
+    string? ApellidoSugerido,
+    string Codigo,
+    string Estado,
+    DateTime FechaCreacionUtc,
+    DateTime FechaExpiracionUtc,
+    string RolEnEmpresa = RolesEnEmpresa.Reclutador);
+
+public sealed record CrearInvitacionReclutadorRequest(
+    Guid? EmpresaId,
+    string Email,
+    string? Nombre = null,
+    string? Apellido = null,
+    string? RolEnEmpresa = null);
+
+public sealed record AceptarInvitacionRequest(string Codigo);
 
 public sealed record CandidatoDto(
     Guid Id,

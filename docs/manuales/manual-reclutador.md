@@ -14,7 +14,7 @@ Los manuales de Administrador y Empresa (DOC-03) y de Candidato (DOC-05) son doc
 
 ### Datos de ejemplo de esta guía
 
-- **Reclutadora:** `reclutador.demo@ejemplo.test`
+- **Reclutadora:** `reclutadordemo@gmail.com`
 - **Puesto:** Analista de Operaciones (demo)
 - **Batería:** Batería Demo para Analista de Operaciones (ficticia), con tres cuestionarios.
 - **Candidatos:** Valentina Suárez (recién dada de alta), Camila Ortiz (evaluación corregida), Lucas Benítez (protocolo marcado), Ignacio Luna (en curso).

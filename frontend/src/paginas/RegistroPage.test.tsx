@@ -105,4 +105,60 @@ describe('Registro', () => {
       rol: 'Reclutador',
     })
   })
+
+  it('permite crear una cuenta de empresa con razón social y CUIT', async () => {
+    const sesionEmpresa = {
+      ...SESION,
+      usuario: { ...SESION.usuario, rol: 'Empresa', empresaId: 'emp-1', nombre: 'Talento Sur S.A.' },
+    }
+    const fetchFalso = mockFetch(json(sesionEmpresa, 201), json(sesionEmpresa.usuario))
+    const usuario = renderApp('/registro')
+
+    await usuario.click(screen.getByRole('button', { name: 'Soy reclutador' }))
+    await usuario.click(screen.getByRole('button', { name: 'Crear mi empresa (Dueño)' }))
+    await usuario.type(screen.getByLabelText(/Razón social/i), 'Talento Sur S.A.')
+    await usuario.type(screen.getByLabelText(/CUIT/i), '30-71234567-1')
+    await completar(usuario)
+    await usuario.click(screen.getByLabelText(/Acepto los términos/))
+    await crearCuenta(usuario)
+
+    expect(await screen.findByRole('link', { name: 'Invitaciones' })).toBeInTheDocument()
+    expect(cuerpoEnviado(fetchFalso)).toEqual({
+      nombre: 'Ficticia',
+      apellido: 'Prueba',
+      email: 'ficticia@example.com',
+      password: 'Prueba123',
+      aceptaTerminos: true,
+      rol: 'Reclutador',
+      razonSocial: 'Talento Sur S.A.',
+      cuit: '30-71234567-1',
+    })
+  })
+
+  it('precarga la invitación desde ?invitacion= al registrar un reclutador', async () => {
+    const sesionVinculada = {
+      ...SESION,
+      usuario: { ...SESION.usuario, rol: 'Reclutador', empresaId: 'emp-1', reclutadorId: 'rec-1' },
+    }
+    const fetchFalso = mockFetch(json(sesionVinculada, 201), json(sesionVinculada.usuario))
+    const usuario = renderApp('/registro?invitacion=INV-DEMO2026')
+
+    const campoCodigo = screen.getByLabelText(/Código de invitación/i)
+    expect(campoCodigo).toHaveValue('INV-DEMO2026')
+
+    await completar(usuario)
+    await usuario.click(screen.getByLabelText(/Acepto los términos/))
+    await crearCuenta(usuario)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Panel de selección y evaluación' })).toBeInTheDocument()
+    expect(cuerpoEnviado(fetchFalso)).toEqual({
+      nombre: 'Ficticia',
+      apellido: 'Prueba',
+      email: 'ficticia@example.com',
+      password: 'Prueba123',
+      aceptaTerminos: true,
+      rol: 'Reclutador',
+      codigoInvitacion: 'INV-DEMO2026',
+    })
+  })
 })

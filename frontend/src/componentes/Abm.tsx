@@ -27,7 +27,8 @@ type Props<T extends { id: string }> = {
   textoNuevo?: string
   columnas: ColumnaAbm<T>[]
   campos: CampoAbm[]
-  listar: (page: number, busqueda: string) => Promise<Paginado<T>>
+  listar: (page: number, busqueda: string, incluirInactivos?: boolean) => Promise<Paginado<T>>
+  permitirInactivos?: boolean
   crear?: (valores: Record<string, string>) => Promise<unknown>
   editar?: (fila: T, valores: Record<string, string>) => Promise<unknown>
   /** Valores del formulario de edición; sin él no hay modificación. */
@@ -40,7 +41,8 @@ type Props<T extends { id: string }> = {
 }
 
 const mensajes = (e: unknown) => (e instanceof ApiError ? e.mensajes : [ERROR_INESPERADO])
-const claveDe = (pagina: number, busqueda: string, recargas: number) => `${pagina}|${busqueda}|${recargas}`
+const claveDe = (pagina: number, busqueda: string, incluirInactivos: boolean, recargas: number) =>
+  `${pagina}|${busqueda}|${incluirInactivos}|${recargas}`
 /** «Cuit», «$.cuit» o «cuit» de ProblemDetails apuntan al mismo campo. */
 const normalizar = (clave: string) => clave.replace(/^\$\./, '').toLowerCase()
 
@@ -59,11 +61,25 @@ function repartirErrores(e: unknown, campos: CampoAbm[]) {
 
 /** Alta, baja lógica, modificación y consulta paginada con búsqueda (RF-02) sobre un recurso de C-9. */
 export function Abm<T extends { id: string }>(props: Props<T>) {
-  const { titulo, textoNuevo, columnas, campos, listar, crear, editar, aFormulario, activo, cambiarEstado, describir, accionesExtra } =
-    props
+  const {
+    titulo,
+    textoNuevo,
+    columnas,
+    campos,
+    listar,
+    permitirInactivos = false,
+    crear,
+    editar,
+    aFormulario,
+    activo,
+    cambiarEstado,
+    describir,
+    accionesExtra,
+  } = props
   const [pagina, setPagina] = useState(1)
   const [busqueda, setBusqueda] = useState('')
   const [textoBusqueda, setTextoBusqueda] = useState('')
+  const [incluirInactivos, setIncluirInactivos] = useState(false)
   const [datos, setDatos] = useState<Paginado<T> | null>(null)
   const [carga, setCarga] = useState<Carga | null>(null)
   const [recargas, setRecargas] = useState(0)
@@ -82,8 +98,8 @@ export function Abm<T extends { id: string }>(props: Props<T>) {
 
   useEffect(() => {
     let vigente = true
-    const clave = claveDe(pagina, busqueda, recargas)
-    listar(pagina, busqueda)
+    const clave = claveDe(pagina, busqueda, incluirInactivos, recargas)
+    listar(pagina, busqueda, incluirInactivos)
       .then((d) => {
         if (!vigente) return
         setDatos(d)
@@ -93,9 +109,9 @@ export function Abm<T extends { id: string }>(props: Props<T>) {
     return () => {
       vigente = false
     }
-  }, [listar, pagina, busqueda, recargas])
+  }, [listar, pagina, busqueda, incluirInactivos, recargas])
 
-  const claveActual = claveDe(pagina, busqueda, recargas)
+  const claveActual = claveDe(pagina, busqueda, incluirInactivos, recargas)
   const cargando = carga?.clave !== claveActual
   const errorListado = !cargando ? carga?.error : null
   const totalPaginas = datos ? Math.max(1, Math.ceil(datos.total / TAMANO_PAGINA)) : 1
@@ -173,34 +189,49 @@ export function Abm<T extends { id: string }>(props: Props<T>) {
         )}
       </div>
 
-      <form className="abm-busqueda" role="search" aria-label={`Buscar en ${titulo}`} onSubmit={buscar}>
-        <label htmlFor={`buscar-${titulo}`} className="solo-lectores">
-          Buscar en {titulo}
-        </label>
-        <input
-          id={`buscar-${titulo}`}
-          type="search"
-          placeholder="Buscar..."
-          value={textoBusqueda}
-          onChange={(e) => setTextoBusqueda(e.target.value)}
-        />
-        <button type="submit" className="boton-secundario boton-chico">
-          Buscar
-        </button>
-        {busqueda && (
-          <button
-            type="button"
-            className="boton-secundario boton-chico"
-            onClick={() => {
-              setTextoBusqueda('')
-              setBusqueda('')
-              setPagina(1)
-            }}
-          >
-            Limpiar
+      <div className="abm-filtros">
+        <form className="abm-busqueda" role="search" aria-label={`Buscar en ${titulo}`} onSubmit={buscar}>
+          <label htmlFor={`buscar-${titulo}`} className="solo-lectores">
+            Buscar en {titulo}
+          </label>
+          <input
+            id={`buscar-${titulo}`}
+            type="search"
+            placeholder="Buscar..."
+            value={textoBusqueda}
+            onChange={(e) => setTextoBusqueda(e.target.value)}
+          />
+          <button type="submit" className="boton-secundario boton-chico">
+            Buscar
           </button>
+          {busqueda && (
+            <button
+              type="button"
+              className="boton-secundario boton-chico"
+              onClick={() => {
+                setTextoBusqueda('')
+                setBusqueda('')
+                setPagina(1)
+              }}
+            >
+              Limpiar
+            </button>
+          )}
+        </form>
+        {permitirInactivos && (
+          <label className="casilla">
+            <input
+              type="checkbox"
+              checked={incluirInactivos}
+              onChange={(e) => {
+                setIncluirInactivos(e.target.checked)
+                setPagina(1)
+              }}
+            />
+            Mostrar de baja
+          </label>
         )}
-      </form>
+      </div>
 
       {errores.length > 0 && (
         <div role="alert" className="aviso-error">

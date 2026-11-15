@@ -258,6 +258,7 @@ export async function pedirAuth<T>(token: string, url: string, init?: RequestIni
   } catch {
     throw new ApiError(0, [SIN_CONEXION])
   }
+  if (!respuesta) throw new ApiError(0, [SIN_CONEXION])
 
   if (respuesta.status === 204) return undefined as T
   if (respuesta.ok) return (await respuesta.json()) as T
@@ -330,8 +331,10 @@ export const crearBateria = (token: string, datos: CrearBateriaRequest) =>
 export const listarCandidatosAsignables = (token: string) =>
   pedirAuth<CandidatoAsignableDto[]>(token, '/api/candidatos')
 
-export const listarEvaluacionesReclutador = (token: string) =>
-  pedirAuth<EvaluacionResumenReclutadorDto[]>(token, '/api/evaluaciones')
+export const listarEvaluacionesReclutador = (token: string, candidatoId?: string) => {
+  const qs = candidatoId ? `?candidatoId=${encodeURIComponent(candidatoId)}` : ''
+  return pedirAuth<EvaluacionResumenReclutadorDto[]>(token, `/api/evaluaciones${qs}`)
+}
 
 export const asignarEvaluacion = (
   token: string,

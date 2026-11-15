@@ -277,7 +277,7 @@ public sealed class GestionServiciosCoberturaTests
         private readonly List<SolicitudDerechos> solicitudes = [];
         private readonly List<Reunion> reuniones = [];
 
-        public Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, CancellationToken ct = default)
+        public Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, string? busqueda = null, CancellationToken ct = default)
         {
             var items = empresas.Where(e => incluirInactivas || e.Activa)
                 .Select(e => new EmpresaDto(e.Id, e.RazonSocial, e.Cuit, e.Activa, e.FechaAlta, e.UsuarioId))
@@ -297,7 +297,7 @@ public sealed class GestionServiciosCoberturaTests
             return Task.CompletedTask;
         }
 
-        public Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, CancellationToken ct = default)
+        public Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default)
         {
             var items = reclutadores
                 .Where(x => (empresaIdFiltro == null || x.Rec.EmpresaId == empresaIdFiltro) && (incluirInactivos || x.Rec.Activo))
@@ -324,7 +324,13 @@ public sealed class GestionServiciosCoberturaTests
             return Task.CompletedTask;
         }
 
-        public Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, CancellationToken ct = default)
+        public Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(int page, int pageSize, string? busqueda = null, CancellationToken ct = default) =>
+            Task.FromResult(new PaginadoDto<ReclutadorIndependienteDto>([], 0, page, pageSize));
+
+        public Task<UsuarioReclutadorParaVincular?> ObtenerUsuarioReclutadorParaVincularAsync(Guid usuarioId, CancellationToken ct = default) =>
+            Task.FromResult<UsuarioReclutadorParaVincular?>(null);
+
+        public Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default)
         {
             var items = puestos
                 .Where(p => (empresaIdFiltro == null || p.EmpresaId == empresaIdFiltro) && (incluirInactivos || p.Activo))
@@ -415,7 +421,7 @@ public sealed class GestionServiciosCoberturaTests
             return Task.CompletedTask;
         }
 
-        public Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, CancellationToken ct = default)
+        public Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, string? busqueda = null, CancellationToken ct = default)
         {
             var items = candidatos.Where(c => !c.Anonimizado).Select(ACandDto).ToList();
             return Task.FromResult(new PaginadoDto<CandidatoDto>(items, items.Count, page, pageSize));

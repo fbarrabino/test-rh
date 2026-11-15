@@ -56,9 +56,9 @@ export function EvaluacionesReclutadorPage() {
   )
 
   const cargarDatos = useCallback(
-    async (token: string) => {
+    async (token: string, esEmpresa: boolean) => {
       const [cands, insts, bats, evals] = await Promise.all([
-        listarCandidatosAsignables(token),
+        esEmpresa ? Promise.resolve([] as CandidatoAsignableDto[]) : listarCandidatosAsignables(token),
         listarInstrumentos(token),
         listarBaterias(token),
         listarEvaluacionesReclutador(token),
@@ -71,8 +71,9 @@ export function EvaluacionesReclutadorPage() {
   useEffect(() => {
     if (!sesion) return
     let vigente = true
+    const esEmpresa = sesion.usuario.rol === 'Empresa'
     Promise.all([
-      listarCandidatosAsignables(sesion.token),
+      esEmpresa ? Promise.resolve([] as CandidatoAsignableDto[]) : listarCandidatosAsignables(sesion.token),
       listarInstrumentos(sesion.token),
       listarBaterias(sesion.token),
       listarEvaluacionesReclutador(sesion.token),
@@ -96,7 +97,7 @@ export function EvaluacionesReclutadorPage() {
   }, [sesion, aplicarDatos])
 
   useEffect(() => {
-    if (!sesion || !candidatoId) return
+    if (!sesion || !candidatoId || sesion.usuario.rol === 'Empresa') return
     let vigente = true
     listarPostulaciones(sesion.token, 1, { candidatoId })
       .then((p) => {
@@ -159,7 +160,7 @@ export function EvaluacionesReclutadorPage() {
       setMensajeExito(
         `Evaluación "${creada.bateriaNombre}" asignada a ${creada.candidatoNombreCompleto}.`,
       )
-      await cargarDatos(sesion.token)
+      await cargarDatos(sesion.token, sesion.usuario.rol === 'Empresa')
     } catch (e) {
       setErrores(e instanceof ApiError ? e.mensajes : ['No se pudo asignar la evaluación.'])
     } finally {
@@ -173,10 +174,15 @@ export function EvaluacionesReclutadorPage() {
 
       <main className="inicio-contenido">
         <div className="inicio-bienvenida">
-          <h1>Evaluaciones y asignaciones</h1>
+          <h1>
+            {sesion.usuario.rol === 'Empresa'
+              ? 'Supervisión de evaluaciones'
+              : 'Evaluaciones y asignaciones'}
+          </h1>
           <p>
-            Asigná cuestionarios o baterías a los candidatos de tus postulaciones y consultá el
-            estado de avance y los puntajes corregidos por dimensión.
+            {sesion.usuario.rol === 'Empresa'
+              ? 'Consultá el estado de avance, los puntajes por dimensión y los informes de todas las evaluaciones de tu empresa.'
+              : 'Asigná cuestionarios o baterías a los candidatos de tus postulaciones y consultá el estado de avance y los puntajes corregidos por dimensión.'}
           </p>
         </div>
 
@@ -202,6 +208,12 @@ export function EvaluacionesReclutadorPage() {
           </div>
         )}
 
+        {sesion.usuario.rol === 'Empresa' ? (
+          <aside className="aviso-versionado" role="note">
+            Consultá las evaluaciones, puntajes, contrastes contra el perfil del puesto e informes
+            IA de tu organización.
+          </aside>
+        ) : (
         <section className="panel-bloque" aria-label="Asignar evaluación">
           <h2 className="inicio-subtitulo">Asignar evaluación a un candidato</h2>
 
@@ -319,6 +331,7 @@ export function EvaluacionesReclutadorPage() {
             </form>
           )}
         </section>
+        )}
 
         <section aria-label="Seguimiento de evaluaciones">
           <h2 className="inicio-subtitulo">
@@ -347,7 +360,13 @@ export function EvaluacionesReclutadorPage() {
                     <div>
                       <span className="codigo-pastilla">{ev.bateriaNombre}</span>
                       <h3>
-                        {ev.candidatoNombreCompleto}{' '}
+                        {sesion.usuario.rol !== 'Empresa' && ev.candidatoId ? (
+                          <Link to={`/candidatos/${ev.candidatoId}`} className="enlace-candidato">
+                            {ev.candidatoNombreCompleto}
+                          </Link>
+                        ) : (
+                          ev.candidatoNombreCompleto
+                        )}{' '}
                         <span className="inicio-correo">({ev.candidatoEmail})</span>
                       </h3>
                     </div>

@@ -506,28 +506,78 @@ a:hover {
 
 .inicio {
   min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'sidebar topbar'
+    'sidebar main';
 }
 
 .inicio-barra {
+  grid-area: topbar;
   position: sticky;
   top: 0;
   z-index: 30;
-  padding: 10px clamp(16px, 3vw, 40px);
+  padding: 12px clamp(16px, 3vw, 32px);
   background: rgb(255 255 255 / 0.94);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid #d5e0e2;
-  box-shadow: 0 2px 12px rgb(15 56 64 / 0.05);
+  box-shadow: 0 2px 12px rgb(15 56 64 / 0.04);
 }
 
 .barra-fila-superior {
-  max-width: 1280px;
-  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.barra-lateral {
+  grid-area: sidebar;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 14px 28px;
+  background: #ffffff;
+  border-right: 1px solid #d5e0e2;
+  z-index: 40;
+}
+
+.barra-lateral-marca {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 6px 12px;
+  border-bottom: 1px solid #e6eef0;
+}
+
+.barra-lateral-subtexto {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--petroleo-claro);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barra-marca-movil {
+  display: none;
+}
+
+.barra-contexto {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--petroleo);
+}
+
+.barra-overlay {
+  display: none;
 }
 
 .inicio-usuario {
@@ -554,7 +604,7 @@ a:hover {
 }
 
 .inicio-correo {
-  max-width: 190px;
+  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -563,10 +613,11 @@ a:hover {
 }
 
 .inicio-contenido {
+  grid-area: main;
   width: 100%;
-  max-width: 1160px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 28px clamp(16px, 4vw, 40px) 60px;
+  padding: 28px clamp(16px, 4vw, 36px) 60px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -608,7 +659,7 @@ a:hover {
 
 .inicio-grilla {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -819,7 +870,7 @@ a:hover {
 .barra-izquierda {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
   flex: 1;
 }
@@ -832,26 +883,44 @@ a:hover {
 
 .barra-nav {
   display: flex;
-  align-items: center;
-  gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-direction: column;
+  gap: 18px;
   min-width: 0;
 }
 
-.barra-nav::-webkit-scrollbar {
-  display: none;
+.barra-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.barra-grupo-titulo {
+  margin: 0;
+  padding: 0 10px 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
+
+.barra-grupo-enlaces {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .barra-enlace {
-  padding: 6px 10px;
-  font-size: 0.835rem;
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  font-size: 0.875rem;
   font-weight: 600;
-  white-space: nowrap;
   color: var(--tinta-suave);
   text-decoration: none;
-  border-radius: 8px;
-  transition: background-color 120ms, color 120ms;
+  border-radius: 9px;
+  border-left: 3px solid transparent;
+  transition: background-color 120ms, color 120ms, border-color 120ms;
 }
 
 .barra-enlace:hover {
@@ -861,7 +930,8 @@ a:hover {
 
 .barra-enlace.activo {
   color: var(--petroleo);
-  background: rgb(13 148 136 / 0.14);
+  background: rgb(13 148 136 / 0.13);
+  border-left-color: var(--turquesa);
 }
 
 @media (max-width: 1120px) {
@@ -871,31 +941,72 @@ a:hover {
 }
 
 @media (max-width: 920px) {
-  .barra-fila-superior {
-    flex-wrap: wrap;
+  .inicio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'topbar'
+      'main';
   }
 
   .barra-menu-toggle {
     display: inline-flex;
   }
 
-  .barra-nav {
+  .barra-marca-movil {
+    display: inline-flex;
+  }
+
+  .barra-contexto {
     display: none;
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-    order: 3;
-    padding-top: 8px;
-    border-top: 1px solid #e3ecef;
   }
 
-  .barra-nav.abierta {
-    display: flex;
+  .barra-lateral {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(280px, 84vw);
+    transform: translateX(-100%);
+    transition: transform 180ms ease;
+    box-shadow: none;
   }
 
-  .barra-izquierda {
-    display: contents;
+  .barra-lateral.abierta {
+    transform: translateX(0);
+    box-shadow: 0 16px 40px rgb(15 56 64 / 0.22);
   }
+
+  .barra-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgb(15 56 64 / 0.35);
+    backdrop-filter: blur(2px);
+  }
+}
+
+.abm-estado.pendiente {
+  color: #92400e;
+  background: var(--ambar-suave);
+}
+
+.invitacion-destacada {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.tarjeta-invitacion-pendiente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #ffffff;
+  border: 1px solid #d5e0e2;
+  border-left: 4px solid var(--turquesa);
+  border-radius: var(--radio);
 }
 
 .cabecera-seccion {
@@ -979,6 +1090,7 @@ a:hover {
 }
 
 .panel-bloque {
+  min-width: 0;
   padding: 22px 24px;
   background: #fff;
   border: 1px solid #dbe4e6;
@@ -1241,6 +1353,7 @@ a:hover {
 }
 
 .tabla-contenedor {
+  max-width: 100%;
   overflow-x: auto;
   background: #fff;
   border: 1px solid #dbe4e6;
@@ -1752,10 +1865,19 @@ a:hover {
   border: 0;
 }
 
+.abm-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 12px 0;
+}
+
 .abm-busqueda {
   display: flex;
+  flex: 1 1 280px;
   gap: 8px;
-  margin: 12px 0;
+  margin: 0;
 }
 
 .abm-busqueda input {
@@ -1801,8 +1923,28 @@ a:hover {
   border-color: var(--error);
 }
 
+.panel-vinculacion {
+  margin-top: 20px;
+}
+
+.campo-select-inline {
+  min-width: 190px;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 10px;
+}
+
 /* Móvil: cada fila de la tabla del ABMC pasa a ser una tarjeta con la etiqueta de cada dato. */
 @media (max-width: 640px) {
+  .panel-bloque {
+    padding: 16px;
+  }
+
+  .campo-select-inline {
+    min-width: 0;
+    width: 100%;
+  }
+
   .tabla-abm thead {
     position: absolute;
     width: 1px;
@@ -1829,10 +1971,11 @@ a:hover {
 
   .tabla-abm td {
     display: grid;
-    grid-template-columns: minmax(96px, 35%) 1fr;
+    grid-template-columns: minmax(88px, 34%) minmax(0, 1fr);
     gap: 8px;
     padding: 6px 0;
     border-bottom: 0;
+    overflow-wrap: anywhere;
   }
 
   .tabla-abm td::before {
@@ -2143,4 +2286,89 @@ a:hover {
   .no-imprimir, nav, header { display: none !important; }
   .inicio-contenido { padding: 0; max-width: none; }
   body { background: #fff; }
+}
+
+/* Roles de empresa, registro de dueño y perfil de candidato */
+.selector-modalidad-reclutador {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--fondo-suave, #f1f5f9);
+  border: 1px solid var(--borde, #e2e8f0);
+}
+
+@media (max-width: 560px) {
+  .selector-modalidad-reclutador {
+    grid-template-columns: 1fr;
+  }
+}
+
+.campo-select-chico {
+  min-width: 140px;
+  padding: 6px 10px;
+  font-size: 0.875rem;
+}
+
+.rol-insignia {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--fondo-suave, #f1f5f9);
+  border: 1px solid var(--borde, #cbd5e1);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.enlace-candidato {
+  color: var(--petroleo, #0f766e);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.enlace-candidato:hover {
+  color: var(--tinta, #0f172a);
+}
+
+.perfil-migas {
+  margin-bottom: 12px;
+}
+
+.perfil-datos-grilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.perfil-datos-grilla dt {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.perfil-datos-grilla dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.perfil-dimensiones-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+
+.dimension-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  font-size: 0.82rem;
 }

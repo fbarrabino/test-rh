@@ -280,6 +280,21 @@ public class AuthEndpointsTests : IClassFixture<TestRHFactory>
         Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
         var body = await loginResp.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.Equal(Roles.Administrador, body!.Usuario.Rol);
+
+        // Resembrar con una nueva contraseña debe sincronizar la clave del usuario existente.
+        var nuevaClave = "Hola1234";
+        var seederActualizado = new TestRH.Infrastructure.Auth.AdminInicialSeeder(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            Microsoft.Extensions.Options.Options.Create(new TestRH.Infrastructure.Auth.AdminInicialOptions
+            {
+                Email = adminEmail,
+                Password = nuevaClave,
+            }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<TestRH.Infrastructure.Auth.AdminInicialSeeder>.Instance);
+        await seederActualizado.StartAsync(CancellationToken.None);
+
+        var loginNuevo = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(adminEmail, nuevaClave));
+        Assert.Equal(HttpStatusCode.OK, loginNuevo.StatusCode);
     }
 
     [Fact]

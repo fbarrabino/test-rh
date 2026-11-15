@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using TestRH.Application.Auditoria;
 using TestRH.Application.Auth;
 using TestRH.Application.IA;
@@ -20,14 +21,20 @@ public sealed class GestionService(
     IAuditoriaRegistro auditoria,
     ICatalogoInstrumentos catalogoInstrumentos,
     IUnidadDeTrabajo uow,
-    TimeProvider reloj) : IPerfilRequeridoLectura, IPostulacionLectura, ICandidatoDelUsuarioLectura
+    TimeProvider reloj,
+    ITokenService? tokenService = null) : IPerfilRequeridoLectura, IPostulacionLectura, ICandidatoDelUsuarioLectura
 {
     // ---------- Empresas (solo Administrador) ----------
 
-    public Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page = 1, int pageSize = 10, bool incluirInactivas = false, CancellationToken ct = default)
+    public Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(
+        int page = 1,
+        int pageSize = 10,
+        bool incluirInactivas = false,
+        string? q = null,
+        CancellationToken ct = default)
     {
         var (p, ps) = NormalizarPaginacion(page, pageSize);
-        return repo.ListarEmpresasAsync(p, ps, incluirInactivas, ct);
+        return repo.ListarEmpresasAsync(p, ps, incluirInactivas, q, ct);
     }
 
     public async Task<EmpresaDto?> ObtenerEmpresaAsync(Guid id, CancellationToken ct = default)
@@ -96,14 +103,19 @@ public sealed class GestionService(
 
     // ---------- Reclutadores (Administrador o Empresa) ----------
 
-    public async Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(int page = 1, int pageSize = 10, bool incluirInactivos = false, CancellationToken ct = default)
+    public async Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(
+        int page = 1,
+        int pageSize = 10,
+        bool incluirInactivos = false,
+        string? q = null,
+        CancellationToken ct = default)
     {
         var (p, ps) = NormalizarPaginacion(page, pageSize);
         Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
         if (currentUser.Rol != Roles.Administrador && filtroEmpresa is null)
             return new PaginadoDto<ReclutadorDto>([], 0, p, ps);
 
-        return await repo.ListarReclutadoresAsync(filtroEmpresa, p, ps, incluirInactivos, ct);
+        return await repo.ListarReclutadoresAsync(filtroEmpresa, p, ps, incluirInactivos, q, ct);
     }
 
     public async Task<ResultadoGestion<ReclutadorDto>> ObtenerReclutadorAsync(Guid id, CancellationToken ct = default)
@@ -125,23 +137,25 @@ public sealed class GestionService(
         if (string.IsNullOrWhiteSpace(req.Apellido)) errores["apellido"] = ["El apellido es obligatorio."];
         if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@')) errores["email"] = ["El correo no es válido."];
         if (string.IsNullOrWhiteSpace(req.Password)) errores["password"] = ["La contraseña es obligatoria."];
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa) && !RolesEnEmpresa.EsValido(req.RolEnEmpresa))
+            errores["rolEnEmpresa"] = ["El rol en la empresa no es válido."];
         if (errores.Count > 0) return ResultadoGestion<ReclutadorDto>.FalloMultiple(errores);
 
-        var empresaId = currentUser.Rol == Roles.Administrador ? req.EmpresaId : currentUser.EmpresaId;
-        if (empresaId is null || empresaId == Guid.Empty)
-            return ResultadoGestion<ReclutadorDto>.Fallo("empresaId", "La empresa es obligatoria.");
+        var rolEnEmpresa = RolesEnEmpresa.Normalizar(req.RolEnEmpresa);
+        if (rolEnEmpresa != RolesEnEmpresa.Reclutador && !PuedeAdministrarRolesEquipo())
+            return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
 
-        var empresa = await repo.ObtenerEmpresaAsync(empresaId.Value, ct);
-        if (empresa is null || !PuedeAccederAEmpresa(empresa.Id))
-            return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
-        if (!empresa.Activa)
-            return ResultadoGestion<ReclutadorDto>.Fallo("empresaId", "No se pueden dar de alta reclutadores en una empresa inactiva.");
+        var (empresa, falloEmpresa) = await ResolverEmpresaActivaAsync<ReclutadorDto>(
+            req.EmpresaId,
+            "No se pueden dar de alta reclutadores en una empresa inactiva.",
+            ct);
+        if (empresa is null) return falloEmpresa!;
 
         var creado = await identidad.CrearCuentaConRolAsync(req.Email.Trim(), req.Password, Roles.Reclutador, ct);
         if (creado.Usuario is null)
             return ResultadoGestion<ReclutadorDto>.Fallo("email", creado.Errores.FirstOrDefault() ?? "No se pudo crear el usuario.");
 
-        var reclutador = Reclutador.Crear(creado.Usuario.Id, empresa.Id, req.Nombre, req.Apellido);
+        var reclutador = Reclutador.Crear(creado.Usuario.Id, empresa.Id, req.Nombre, req.Apellido, rolEnEmpresa: rolEnEmpresa);
         await repo.AgregarReclutadorAsync(reclutador, ct);
         await repo.GuardarCambiosAsync(ct);
 
@@ -152,7 +166,8 @@ public sealed class GestionService(
             reclutador.Nombre,
             reclutador.Apellido,
             creado.Usuario.Email,
-            reclutador.Activo));
+            reclutador.Activo,
+            reclutador.RolEnEmpresa));
     }
 
     public async Task<ResultadoGestion<ReclutadorDto>> EditarReclutadorAsync(Guid id, EditarReclutadorRequest req, CancellationToken ct = default)
@@ -161,10 +176,35 @@ public sealed class GestionService(
         if (rec is null || !PuedeAccederAEmpresa(rec.EmpresaId))
             return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
 
+        if (!PuedeModificarMiembro(rec))
+            return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
+
         var errores = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(req.Nombre)) errores["nombre"] = ["El nombre es obligatorio."];
         if (string.IsNullOrWhiteSpace(req.Apellido)) errores["apellido"] = ["El apellido es obligatorio."];
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa) && !RolesEnEmpresa.EsValido(req.RolEnEmpresa))
+            errores["rolEnEmpresa"] = ["El rol en la empresa no es válido."];
         if (errores.Count > 0) return ResultadoGestion<ReclutadorDto>.FalloMultiple(errores);
+
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa))
+        {
+            var nuevoRol = RolesEnEmpresa.Normalizar(req.RolEnEmpresa);
+            if (!string.Equals(nuevoRol, rec.RolEnEmpresa, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!PuedeAdministrarRolesEquipo())
+                    return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
+                if (rec.Activo
+                    && RolesEnEmpresa.EsDueno(rec.RolEnEmpresa)
+                    && !RolesEnEmpresa.EsDueno(nuevoRol)
+                    && currentUser.Rol != Roles.Administrador)
+                {
+                    var otrosDuenos = await repo.ContarDuenosActivosEmpresaAsync(rec.EmpresaId, rec.Id, ct);
+                    if (otrosDuenos == 0)
+                        return ResultadoGestion<ReclutadorDto>.Fallo("rolEnEmpresa", "La empresa debe conservar al menos un Dueño activo.");
+                }
+                rec.CambiarRolEnEmpresa(nuevoRol);
+            }
+        }
 
         rec.Actualizar(req.Nombre, req.Apellido);
         await repo.GuardarCambiosAsync(ct);
@@ -179,6 +219,16 @@ public sealed class GestionService(
         if (rec is null || !PuedeAccederAEmpresa(rec.EmpresaId))
             return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
 
+        if (!PuedeModificarMiembro(rec))
+            return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
+
+        if (!activo && rec.Activo && RolesEnEmpresa.EsDueno(rec.RolEnEmpresa) && currentUser.Rol != Roles.Administrador)
+        {
+            var otrosDuenos = await repo.ContarDuenosActivosEmpresaAsync(rec.EmpresaId, rec.Id, ct);
+            if (otrosDuenos == 0)
+                return ResultadoGestion<ReclutadorDto>.Fallo("activo", "La empresa debe conservar al menos un Dueño activo.");
+        }
+
         rec.CambiarEstado(activo);
         await repo.GuardarCambiosAsync(ct);
 
@@ -186,16 +236,349 @@ public sealed class GestionService(
         return ResultadoGestion<ReclutadorDto>.Ok(dto!);
     }
 
+    public async Task<ResultadoGestion<ReclutadorDto>> CambiarRolReclutadorAsync(Guid id, string rolEnEmpresa, CancellationToken ct = default)
+    {
+        if (!PuedeAdministrarRolesEquipo())
+            return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
+
+        if (!RolesEnEmpresa.EsValido(rolEnEmpresa))
+            return ResultadoGestion<ReclutadorDto>.Fallo("rolEnEmpresa", "El rol en la empresa debe ser Dueno, Coordinador o Reclutador.");
+
+        var rec = await repo.ObtenerReclutadorAsync(id, ct);
+        if (rec is null || !PuedeAccederAEmpresa(rec.EmpresaId))
+            return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
+
+        var rolNormalizado = RolesEnEmpresa.Normalizar(rolEnEmpresa);
+        if (rec.Activo
+            && RolesEnEmpresa.EsDueno(rec.RolEnEmpresa)
+            && !RolesEnEmpresa.EsDueno(rolNormalizado)
+            && currentUser.Rol != Roles.Administrador)
+        {
+            var otrosDuenos = await repo.ContarDuenosActivosEmpresaAsync(rec.EmpresaId, rec.Id, ct);
+            if (otrosDuenos == 0)
+                return ResultadoGestion<ReclutadorDto>.Fallo("rolEnEmpresa", "La empresa debe conservar al menos un Dueño activo.");
+        }
+
+        rec.CambiarRolEnEmpresa(rolNormalizado);
+        await repo.GuardarCambiosAsync(ct);
+        await auditoria.RegistrarAsync(
+            AccionesAuditoria.Modificacion,
+            nameof(Reclutador),
+            rec.Id,
+            $"Operacion=CambioRolEnEmpresa Rol={rec.RolEnEmpresa}",
+            ct);
+
+        var dto = await repo.ObtenerReclutadorDtoAsync(id, ct);
+        return ResultadoGestion<ReclutadorDto>.Ok(dto!);
+    }
+
+    private bool PuedeAdministrarRolesEquipo() =>
+        currentUser.Rol == Roles.Administrador
+        || currentUser.Rol == Roles.Empresa
+        || (currentUser.Rol == Roles.Reclutador && RolesEnEmpresa.EsDueno(currentUser.RolEnEmpresa));
+
+    private bool PuedeModificarMiembro(Reclutador objetivo)
+    {
+        if (currentUser.Rol == Roles.Administrador || currentUser.Rol == Roles.Empresa)
+            return true;
+        if (currentUser.Rol != Roles.Reclutador)
+            return false;
+        if (RolesEnEmpresa.EsDueno(currentUser.RolEnEmpresa))
+            return true;
+        return RolesEnEmpresa.PuedeGestionarEquipo(currentUser.RolEnEmpresa)
+            && !RolesEnEmpresa.EsDueno(objetivo.RolEnEmpresa);
+    }
+
+    public Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(
+        int page = 1,
+        int pageSize = 10,
+        string? q = null,
+        CancellationToken ct = default)
+    {
+        var (p, ps) = NormalizarPaginacion(page, pageSize);
+        return repo.ListarReclutadoresIndependientesAsync(p, ps, q, ct);
+    }
+
+    public async Task<ResultadoGestion<ReclutadorDto>> VincularReclutadorAsync(
+        VincularReclutadorRequest req,
+        CancellationToken ct = default)
+    {
+        var errores = new Dictionary<string, string[]>();
+        if (req.UsuarioId == Guid.Empty) errores["usuarioId"] = ["El reclutador a vincular es obligatorio."];
+        if (req.EmpresaId == Guid.Empty) errores["empresaId"] = ["La empresa es obligatoria."];
+        if (errores.Count > 0) return ResultadoGestion<ReclutadorDto>.FalloMultiple(errores);
+
+        var empresa = await repo.ObtenerEmpresaAsync(req.EmpresaId, ct);
+        if (empresa is null)
+            return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
+        if (!empresa.Activa)
+            return ResultadoGestion<ReclutadorDto>.Fallo("empresaId", "No se pueden vincular reclutadores a una empresa inactiva.");
+
+        var usuario = await repo.ObtenerUsuarioReclutadorParaVincularAsync(req.UsuarioId, ct);
+        if (usuario is null)
+            return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
+        if (usuario.YaTieneReclutador)
+            return ResultadoGestion<ReclutadorDto>.Fallo("usuarioId", "El reclutador ya está vinculado a una empresa.");
+        if (usuario.Bloqueado)
+            return ResultadoGestion<ReclutadorDto>.Fallo("usuarioId", "La cuenta del reclutador está bloqueada.");
+
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa) && !RolesEnEmpresa.EsValido(req.RolEnEmpresa))
+            return ResultadoGestion<ReclutadorDto>.Fallo("rolEnEmpresa", "El rol en la empresa no es válido.");
+
+        var reclutador = Reclutador.Crear(
+            usuario.UsuarioId,
+            empresa.Id,
+            usuario.Nombre,
+            usuario.Apellido,
+            rolEnEmpresa: req.RolEnEmpresa);
+        await uow.EjecutarAsync(async ctUow =>
+        {
+            await repo.AgregarReclutadorAsync(reclutador, ctUow);
+            await auditoria.RegistrarAsync(
+                AccionesAuditoria.Creacion,
+                nameof(Reclutador),
+                reclutador.Id,
+                "Operacion=VinculacionReclutadorIndependiente",
+                ctUow);
+        }, ct);
+
+        return ResultadoGestion<ReclutadorDto>.Ok(new ReclutadorDto(
+            reclutador.Id,
+            empresa.Id,
+            empresa.RazonSocial,
+            reclutador.Nombre,
+            reclutador.Apellido,
+            usuario.Email,
+            reclutador.Activo,
+            reclutador.RolEnEmpresa));
+    }
+
+    // ---------- Invitaciones a reclutadores ----------
+
+    public async Task<IReadOnlyList<InvitacionReclutadorDto>> ListarInvitacionesAsync(CancellationToken ct = default)
+    {
+        Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
+        if (currentUser.Rol != Roles.Administrador && filtroEmpresa is null)
+            return [];
+
+        return await repo.ListarInvitacionesAsync(filtroEmpresa, reloj.GetUtcNow().UtcDateTime, ct);
+    }
+
+    public async Task<ResultadoGestion<InvitacionReclutadorDto>> CrearInvitacionAsync(
+        CrearInvitacionReclutadorRequest req,
+        CancellationToken ct = default)
+    {
+        var emailLimpio = (req.Email ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(emailLimpio) || !new EmailAddressAttribute().IsValid(emailLimpio))
+            return ResultadoGestion<InvitacionReclutadorDto>.Fallo("email", "Ingresá un correo electrónico válido.");
+
+        var (empresa, falloEmpresa) = await ResolverEmpresaActivaAsync<InvitacionReclutadorDto>(
+            req.EmpresaId,
+            "No se pueden emitir invitaciones desde una empresa inactiva.",
+            ct);
+        if (empresa is null) return falloEmpresa!;
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        var emailNormalizado = emailLimpio.ToLowerInvariant();
+
+        if (await repo.ExisteReclutadorConEmailAsync(emailNormalizado, ct))
+            return ResultadoGestion<InvitacionReclutadorDto>.Fallo("email", "Ese correo ya corresponde a un reclutador vinculado a una empresa.");
+
+        if (await repo.ExisteInvitacionPendienteAsync(empresa.Id, emailNormalizado, ahora, ct))
+            return ResultadoGestion<InvitacionReclutadorDto>.Fallo("email", "Ya existe una invitación pendiente vigente para ese correo en esta empresa.");
+
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa) && !RolesEnEmpresa.EsValido(req.RolEnEmpresa))
+            return ResultadoGestion<InvitacionReclutadorDto>.Fallo("rolEnEmpresa", "El rol en la empresa no es válido.");
+
+        var rolInv = RolesEnEmpresa.Normalizar(req.RolEnEmpresa);
+        if (rolInv != RolesEnEmpresa.Reclutador && !PuedeAdministrarRolesEquipo())
+            return ResultadoGestion<InvitacionReclutadorDto>.AccesoProhibido();
+
+        var invitacion = InvitacionReclutador.Crear(
+            empresa.Id,
+            emailNormalizado,
+            req.Nombre,
+            req.Apellido,
+            ahora,
+            rolEnEmpresa: rolInv);
+        await uow.EjecutarAsync(async ctUow =>
+        {
+            await repo.AgregarInvitacionAsync(invitacion, ctUow);
+            await auditoria.RegistrarAsync(
+                AccionesAuditoria.Creacion,
+                nameof(InvitacionReclutador),
+                invitacion.Id,
+                "Operacion=InvitacionReclutador",
+                ctUow);
+        }, ct);
+
+        return ResultadoGestion<InvitacionReclutadorDto>.Ok(AInvitacionDto(invitacion, empresa.RazonSocial, ahora));
+    }
+
+    public async Task<ResultadoGestion<InvitacionReclutadorDto>> RevocarInvitacionAsync(Guid id, CancellationToken ct = default)
+    {
+        var invitacion = await repo.ObtenerInvitacionAsync(id, ct);
+        if (invitacion is null || !PuedeAccederAEmpresa(invitacion.EmpresaId))
+            return ResultadoGestion<InvitacionReclutadorDto>.RecursoNoEncontrado();
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        if (invitacion.CalcularEstadoEfectivo(ahora) != EstadosInvitacion.Pendiente)
+            return ResultadoGestion<InvitacionReclutadorDto>.Fallo("estado", "Solo se pueden revocar invitaciones pendientes vigentes.");
+
+        var empresa = await repo.ObtenerEmpresaAsync(invitacion.EmpresaId, ct);
+        await uow.EjecutarAsync(async ctUow =>
+        {
+            invitacion.Revocar(ahora);
+            await auditoria.RegistrarAsync(
+                AccionesAuditoria.Modificacion,
+                nameof(InvitacionReclutador),
+                invitacion.Id,
+                "Operacion=RevocacionInvitacion",
+                ctUow);
+        }, ct);
+
+        return ResultadoGestion<InvitacionReclutadorDto>.Ok(
+            AInvitacionDto(invitacion, empresa?.RazonSocial ?? "", ahora));
+    }
+
+    public async Task<IReadOnlyList<InvitacionReclutadorDto>> ListarMisInvitacionesAsync(CancellationToken ct = default)
+    {
+        if (currentUser.UsuarioId is not { } usuarioId || usuarioId == Guid.Empty)
+            return [];
+        if (currentUser.ReclutadorId is { } recId && recId != Guid.Empty)
+            return [];
+
+        var usuario = await repo.ObtenerUsuarioReclutadorParaVincularAsync(usuarioId, ct);
+        if (usuario is null || usuario.YaTieneReclutador || string.IsNullOrWhiteSpace(usuario.Email))
+            return [];
+
+        return await repo.ListarInvitacionesPendientesPorEmailAsync(usuario.Email, reloj.GetUtcNow().UtcDateTime, ct);
+    }
+
+    public async Task<ResultadoGestion<AuthResponse>> AceptarInvitacionAsync(
+        AceptarInvitacionRequest req,
+        CancellationToken ct = default)
+    {
+        if (currentUser.UsuarioId is not { } usuarioId || usuarioId == Guid.Empty)
+            return ResultadoGestion<AuthResponse>.AccesoProhibido();
+
+        var codigo = InvitacionReclutador.NormalizarCodigo(req.Codigo ?? "");
+        if (string.IsNullOrEmpty(codigo))
+            return ResultadoGestion<AuthResponse>.Fallo("codigo", "Ingresá el código de invitación.");
+
+        var usuario = await repo.ObtenerUsuarioReclutadorParaVincularAsync(usuarioId, ct);
+        if (usuario is null)
+            return ResultadoGestion<AuthResponse>.RecursoNoEncontrado();
+        if (usuario.YaTieneReclutador)
+            return ResultadoGestion<AuthResponse>.Fallo("codigo", "Tu cuenta ya pertenece a una empresa.");
+        if (usuario.Bloqueado)
+            return ResultadoGestion<AuthResponse>.Fallo("codigo", "Tu cuenta se encuentra bloqueada.");
+
+        var invitacion = await repo.ObtenerInvitacionPorCodigoAsync(codigo, ct);
+        if (invitacion is null)
+            return ResultadoGestion<AuthResponse>.Fallo("codigo", "El código de invitación no existe o no es válido.");
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        if (invitacion.Estado != EstadosInvitacion.Pendiente)
+            return ResultadoGestion<AuthResponse>.Fallo("codigo", "La invitación ya fue utilizada, rechazada o revocada.");
+        if (!invitacion.EstaVigente(ahora))
+            return ResultadoGestion<AuthResponse>.Fallo("codigo", "La invitación venció.");
+        if (!invitacion.CorrespondeACorreo(usuario.Email))
+            return ResultadoGestion<AuthResponse>.Fallo("codigo", "Esta invitación fue emitida para otro correo electrónico.");
+
+        var empresa = await repo.ObtenerEmpresaAsync(invitacion.EmpresaId, ct);
+        if (empresa is null || !empresa.Activa)
+            return ResultadoGestion<AuthResponse>.Fallo("codigo", "La empresa que emitió la invitación no se encuentra activa.");
+
+        var nombreFinal = usuario.Nombre == usuario.Email && !string.IsNullOrWhiteSpace(invitacion.NombreSugerido)
+            ? invitacion.NombreSugerido
+            : usuario.Nombre;
+        var apellidoFinal = usuario.Apellido == "Independiente" && !string.IsNullOrWhiteSpace(invitacion.ApellidoSugerido)
+            ? invitacion.ApellidoSugerido
+            : usuario.Apellido;
+
+        var reclutador = Reclutador.Crear(
+            usuario.UsuarioId,
+            empresa.Id,
+            nombreFinal,
+            apellidoFinal,
+            rolEnEmpresa: invitacion.RolEnEmpresa);
+        await uow.EjecutarAsync(async ctUow =>
+        {
+            await repo.AgregarReclutadorAsync(reclutador, ctUow);
+            invitacion.Aceptar(reclutador.Id, ahora);
+            await auditoria.RegistrarAsync(
+                AccionesAuditoria.Creacion,
+                nameof(Reclutador),
+                reclutador.Id,
+                "Operacion=VinculacionPorInvitacion",
+                ctUow);
+        }, ct);
+
+        var usuarioActualizado = new UsuarioDto(
+            usuario.UsuarioId,
+            usuario.Email,
+            Roles.Reclutador,
+            reclutador.Nombre,
+            EmpresaId: empresa.Id,
+            ReclutadorId: reclutador.Id,
+            RolEnEmpresa: reclutador.RolEnEmpresa);
+
+        if (tokenService is null)
+            throw new InvalidOperationException("ITokenService es obligatorio para emitir la nueva sesión del reclutador.");
+
+        var token = tokenService.Emitir(usuarioActualizado);
+        return ResultadoGestion<AuthResponse>.Ok(new AuthResponse(token.Token, token.ExpiraEn, usuarioActualizado));
+    }
+
+    public async Task<ResultadoGestion<InvitacionReclutadorDto>> RechazarInvitacionAsync(Guid id, CancellationToken ct = default)
+    {
+        if (currentUser.UsuarioId is not { } usuarioId || usuarioId == Guid.Empty)
+            return ResultadoGestion<InvitacionReclutadorDto>.AccesoProhibido();
+
+        var usuario = await repo.ObtenerUsuarioReclutadorParaVincularAsync(usuarioId, ct);
+        if (usuario is null)
+            return ResultadoGestion<InvitacionReclutadorDto>.RecursoNoEncontrado();
+
+        var invitacion = await repo.ObtenerInvitacionAsync(id, ct);
+        if (invitacion is null || !invitacion.CorrespondeACorreo(usuario.Email))
+            return ResultadoGestion<InvitacionReclutadorDto>.RecursoNoEncontrado();
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        if (invitacion.CalcularEstadoEfectivo(ahora) != EstadosInvitacion.Pendiente)
+            return ResultadoGestion<InvitacionReclutadorDto>.Fallo("estado", "Solo se pueden rechazar invitaciones pendientes vigentes.");
+
+        var empresa = await repo.ObtenerEmpresaAsync(invitacion.EmpresaId, ct);
+        await uow.EjecutarAsync(async ctUow =>
+        {
+            invitacion.Rechazar(ahora);
+            await auditoria.RegistrarAsync(
+                AccionesAuditoria.Modificacion,
+                nameof(InvitacionReclutador),
+                invitacion.Id,
+                "Operacion=RechazoInvitacion",
+                ctUow);
+        }, ct);
+
+        return ResultadoGestion<InvitacionReclutadorDto>.Ok(
+            AInvitacionDto(invitacion, empresa?.RazonSocial ?? "", ahora));
+    }
+
     // ---------- Puestos y Perfil Requerido (GES-03, C-2, C-3) ----------
 
-    public async Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(int page = 1, int pageSize = 10, bool incluirInactivos = false, CancellationToken ct = default)
+    public async Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(
+        int page = 1,
+        int pageSize = 10,
+        bool incluirInactivos = false,
+        string? q = null,
+        CancellationToken ct = default)
     {
         var (p, ps) = NormalizarPaginacion(page, pageSize);
         Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
         if (currentUser.Rol != Roles.Administrador && filtroEmpresa is null)
             return new PaginadoDto<PuestoDto>([], 0, p, ps);
 
-        return await repo.ListarPuestosAsync(filtroEmpresa, p, ps, incluirInactivos, ct);
+        return await repo.ListarPuestosAsync(filtroEmpresa, p, ps, incluirInactivos, q, ct);
     }
 
     public async Task<ResultadoGestion<PuestoDto>> ObtenerPuestoAsync(Guid id, CancellationToken ct = default)
@@ -509,13 +892,17 @@ public sealed class GestionService(
 
     // ---------- Candidatos (Administrador y Reclutador) ----------
 
-    public async Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(int page = 1, int pageSize = 10, CancellationToken ct = default)
+    public async Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(
+        int page = 1,
+        int pageSize = 10,
+        string? q = null,
+        CancellationToken ct = default)
     {
         var (p, ps) = NormalizarPaginacion(page, pageSize);
         Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
         Guid? reclutadorId = currentUser.Rol == Roles.Administrador ? null : (currentUser.ReclutadorId ?? currentUser.UsuarioId);
 
-        var resultado = await repo.ListarCandidatosAsync(filtroEmpresa, reclutadorId, p, ps, ct);
+        var resultado = await repo.ListarCandidatosAsync(filtroEmpresa, reclutadorId, p, ps, q, ct);
         return resultado;
     }
 
@@ -778,4 +1165,36 @@ public sealed class GestionService(
 
     private static EmpresaDto AEmpresaDto(Empresa e) =>
         new(e.Id, e.RazonSocial, e.Cuit, e.Activa, e.FechaAlta, e.UsuarioId);
+
+    private static InvitacionReclutadorDto AInvitacionDto(InvitacionReclutador inv, string razonSocial, DateTime ahoraUtc) =>
+        new(
+            inv.Id,
+            inv.EmpresaId,
+            razonSocial,
+            inv.Email,
+            inv.NombreSugerido,
+            inv.ApellidoSugerido,
+            inv.Codigo,
+            inv.CalcularEstadoEfectivo(ahoraUtc),
+            inv.FechaCreacionUtc,
+            inv.FechaExpiracionUtc,
+            inv.RolEnEmpresa);
+
+    private async Task<(Empresa? Empresa, ResultadoGestion<T>? Fallo)> ResolverEmpresaActivaAsync<T>(
+        Guid? empresaSolicitadaId,
+        string mensajeEmpresaInactiva,
+        CancellationToken ct)
+    {
+        var empresaId = currentUser.Rol == Roles.Administrador ? empresaSolicitadaId : currentUser.EmpresaId;
+        if (empresaId is null || empresaId == Guid.Empty)
+            return (null, ResultadoGestion<T>.Fallo("empresaId", "La empresa es obligatoria."));
+
+        var empresa = await repo.ObtenerEmpresaAsync(empresaId.Value, ct);
+        if (empresa is null || !PuedeAccederAEmpresa(empresa.Id))
+            return (null, ResultadoGestion<T>.RecursoNoEncontrado());
+        if (!empresa.Activa)
+            return (null, ResultadoGestion<T>.Fallo("empresaId", mensajeEmpresaInactiva));
+
+        return (empresa, null);
+    }
 }

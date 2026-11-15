@@ -14,23 +14,12 @@ import {
   type PuestoDto,
 } from '../api/gestion'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
+import {
+  ESTADOS_POSTULACION_SIGUIENTES as ESTADOS_SIGUIENTES,
+  ETIQUETAS_ESTADO_POSTULACION as ETIQUETAS_ESTADO,
+} from '../sesion/postulaciones'
+import { puedeGestionarEquipoEmpresa } from '../sesion/roles'
 import { useSesion } from '../sesion/Sesion'
-
-const ESTADOS_SIGUIENTES: Record<string, string[]> = {
-  Registrada: ['EnEvaluacion', 'Cerrada'],
-  EnEvaluacion: ['Evaluada', 'Cerrada'],
-  Evaluada: ['EnEntrevista', 'Cerrada'],
-  EnEntrevista: ['Cerrada'],
-  Cerrada: [],
-}
-
-const ETIQUETAS_ESTADO: Record<string, string> = {
-  Registrada: 'Registrada',
-  EnEvaluacion: 'En evaluación',
-  Evaluada: 'Evaluada',
-  EnEntrevista: 'En entrevista',
-  Cerrada: 'Cerrada',
-}
 
 const formatoFecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' })
 
@@ -121,14 +110,18 @@ export function PostulacionesPage() {
     setErrores([])
     setMensajeExito(null)
 
-    if (!puestoAltaId) {
-      setErrores(['Seleccioná un puesto activo.'])
-      return
-    }
-
     setGuardando(true)
     try {
       if (modoAlta === 'existente') {
+        if (!puestoAltaId) {
+          setErrores([
+            puestos.length === 0
+              ? 'No hay puestos de empresa disponibles. Usá «Alta rápida de candidato + postulación» para registrar candidatos independientes.'
+              : 'Seleccioná un puesto activo.',
+          ])
+          setGuardando(false)
+          return
+        }
         if (!candidatoAltaId) {
           setErrores(['Seleccioná un candidato existente o cambiá al alta con candidato nuevo.'])
           setGuardando(false)
@@ -137,6 +130,11 @@ export function PostulacionesPage() {
         await crearPostulacion(sesion.token, { puestoId: puestoAltaId, candidatoId: candidatoAltaId })
         setMensajeExito('Postulación registrada correctamente.')
       } else {
+        if (puestos.length > 0 && !puestoAltaId) {
+          setErrores(['Seleccioná un puesto activo.'])
+          setGuardando(false)
+          return
+        }
         if (Boolean(nuevoTipoDoc.trim()) !== Boolean(nuevoNroDoc.trim())) {
           setErrores(['Si informás documento, debés indicar tanto el tipo (DNI o CUIL) como el número.'])
           setGuardando(false)
@@ -149,7 +147,7 @@ export function PostulacionesPage() {
           tipoDocumento: nuevoTipoDoc.trim() || undefined,
           numeroDocumento: nuevoNroDoc.trim() || undefined,
           telefono: nuevoTelefono.trim() || undefined,
-          puestoId: puestoAltaId,
+          puestoId: puestoAltaId || undefined,
         })
         setNuevoNombre('')
         setNuevoApellido('')
@@ -157,11 +155,17 @@ export function PostulacionesPage() {
         setNuevoTipoDoc('')
         setNuevoNroDoc('')
         setNuevoTelefono('')
+        const [cands] = await Promise.all([
+          puedeElegirCandidato ? listarCandidatos(sesion.token, 1, '', 100) : Promise.resolve({ items: [] }),
+        ])
         if (puedeElegirCandidato) {
-          const cands = await listarCandidatos(sesion.token, 1, '', 100)
           setCandidatos(cands.items)
         }
-        setMensajeExito('Candidato creado y vinculado al puesto en una misma operación.')
+        setMensajeExito(
+          puestoAltaId
+            ? 'Candidato creado y vinculado al puesto en una misma operación.'
+            : 'Candidato creado y vinculado a Puesto general (proceso independiente).',
+        )
       }
       await cargarLista(sesion.token, 1, filtroPuestoId, filtroEstado)
     } catch (e) {
@@ -251,10 +255,19 @@ export function PostulacionesPage() {
 
             {!cargando && puestos.length === 0 && (
               <aside className="aviso-versionado" role="note">
-                No hay puestos activos visibles para tu cuenta. Si te registraste como
-                reclutador independiente sin empresa asignada, pedile a una cuenta{' '}
-                <strong>Empresa</strong> o <strong>Administrador</strong> que te vincule o
-                cree un puesto activo desde <Link to="/gestion">Gestión</Link>.
+                {puedeGestionarEquipoEmpresa(sesion.usuario) ? (
+                  <>
+                    Todavía no hay puestos activos creados. Podés crear uno desde{' '}
+                    <Link to="/gestion/puestos">Gestión → Puestos</Link> o incorporar candidatos
+                    directamente con <strong>«Alta rápida de candidato + postulación»</strong>.
+                  </>
+                ) : (
+                  <>
+                    Todavía no hay puestos activos asignados. Podés incorporar candidatos igualmente
+                    con <strong>«Alta rápida de candidato + postulación»</strong> en{' '}
+                    <em>Puesto general</em>.
+                  </>
+                )}
               </aside>
             )}
 
@@ -268,7 +281,11 @@ export function PostulacionesPage() {
                     value={puestoAltaId}
                     onChange={(e) => setPuestoAltaId(e.target.value)}
                   >
-                    <option value="">Seleccionar puesto</option>
+                    <option value="">
+                      {puestos.length === 0 && modoAlta === 'nuevoCandidato'
+                        ? 'Puesto general (sin empresa / proceso independiente)'
+                        : 'Seleccionar puesto'}
+                    </option>
                     {puestos.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.titulo} ({p.empresaRazonSocial})
@@ -435,9 +452,17 @@ export function PostulacionesPage() {
                     return (
                       <tr key={p.id}>
                         <td>
-                          <strong>
-                            {p.candidatoApellido}, {p.candidatoNombre}
-                          </strong>
+                          {sesion.usuario.rol !== 'Empresa' ? (
+                            <Link to={`/candidatos/${p.candidatoId}`} className="enlace-candidato">
+                              <strong>
+                                {p.candidatoApellido}, {p.candidatoNombre}
+                              </strong>
+                            </Link>
+                          ) : (
+                            <strong>
+                              {p.candidatoApellido}, {p.candidatoNombre}
+                            </strong>
+                          )}
                           <div className="texto-secundario">{p.candidatoEmail}</div>
                         </td>
                         <td>{p.puestoTitulo}</td>
