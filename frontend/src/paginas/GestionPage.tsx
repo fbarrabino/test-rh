@@ -65,13 +65,32 @@ const campoEmpresa = (opciones: { valor: string; texto: string }[]): CampoAbm =>
 })
 
 function SeccionEmpresas({ token }: { token: string }) {
-  const listar = useCallback((p: number, q: string) => listarEmpresas(token, p, q), [token])
-  const datos = (v: Record<string, string>) => ({ razonSocial: v.razonSocial, cuit: v.cuit })
+  const listar = useCallback(
+    (p: number, q: string, incluirInactivas?: boolean) => listarEmpresas(token, p, q, undefined, incluirInactivas),
+    [token],
+  )
+  const crearDatos = (v: Record<string, string>) => {
+    const emailCuenta = v.emailCuenta?.trim()
+    return {
+      razonSocial: v.razonSocial,
+      cuit: v.cuit,
+      ...(emailCuenta ? { emailCuenta, passwordCuenta: v.passwordCuenta } : {}),
+    }
+  }
+  const validarEmailCuenta = (v: string, todos: Record<string, string>) => {
+    if (v.trim()) return errorEmail(v)
+    if (todos.passwordCuenta?.trim()) return 'Ingresá el correo para crear la cuenta de acceso.'
+    return undefined
+  }
+  const validarPasswordCuenta = (v: string, todos: Record<string, string>) =>
+    todos.emailCuenta?.trim() || v.trim() ? errorPasswordNueva(v) : undefined
+
   return (
     <Abm<EmpresaDto>
       titulo="Empresas"
       textoNuevo="Nueva empresa"
       listar={listar}
+      permitirInactivos
       columnas={[
         { titulo: 'Razón social', valor: (e) => e.razonSocial },
         { titulo: 'CUIT', valor: (e) => e.cuit },
@@ -80,10 +99,24 @@ function SeccionEmpresas({ token }: { token: string }) {
       campos={[
         { nombre: 'razonSocial', etiqueta: 'Razón social', validar: obligatorio('Ingresá la razón social.') },
         { nombre: 'cuit', etiqueta: 'CUIT (00-00000000-0)', validar: errorCuit },
+        {
+          nombre: 'emailCuenta',
+          etiqueta: 'Correo de acceso empresa (opcional)',
+          tipo: 'email',
+          soloAlta: true,
+          validar: validarEmailCuenta,
+        },
+        {
+          nombre: 'passwordCuenta',
+          etiqueta: 'Contraseña inicial empresa (opcional)',
+          tipo: 'password',
+          soloAlta: true,
+          validar: validarPasswordCuenta,
+        },
       ]}
       describir={(e) => e.razonSocial}
-      crear={(v) => crearEmpresa(token, datos(v))}
-      editar={(e, v) => editarEmpresa(token, e.id, datos(v))}
+      crear={(v) => crearEmpresa(token, crearDatos(v))}
+      editar={(e, v) => editarEmpresa(token, e.id, { razonSocial: v.razonSocial, cuit: v.cuit })}
       aFormulario={(e) => ({ razonSocial: e.razonSocial, cuit: e.cuit })}
       activo={(e) => e.activa}
       cambiarEstado={(e, activa) => cambiarEstadoEmpresa(token, e.id, activa)}
@@ -92,7 +125,10 @@ function SeccionEmpresas({ token }: { token: string }) {
 }
 
 function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boolean }) {
-  const listar = useCallback((p: number, q: string) => listarReclutadores(token, p, q), [token])
+  const listar = useCallback(
+    (p: number, q: string, incluirInactivos?: boolean) => listarReclutadores(token, p, q, incluirInactivos),
+    [token],
+  )
   const empresas = useOpcionesEmpresa(token, esAdmin)
   const campos: CampoAbm[] = [
     ...(esAdmin ? [campoEmpresa(empresas)] : []),
@@ -106,6 +142,7 @@ function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boole
       titulo="Reclutadores"
       textoNuevo="Nuevo reclutador"
       listar={listar}
+      permitirInactivos
       columnas={[
         { titulo: 'Nombre', valor: (r) => `${r.apellido}, ${r.nombre}` },
         { titulo: 'Correo', valor: (r) => r.email },
@@ -131,13 +168,17 @@ function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boole
 }
 
 function SeccionPuestos({ token, esAdmin }: { token: string; esAdmin: boolean }) {
-  const listar = useCallback((p: number, q: string) => listarPuestos(token, p, q), [token])
+  const listar = useCallback(
+    (p: number, q: string, incluirInactivos?: boolean) => listarPuestos(token, p, q, undefined, incluirInactivos),
+    [token],
+  )
   const empresas = useOpcionesEmpresa(token, esAdmin)
   return (
     <Abm<PuestoDto>
       titulo="Puestos"
       textoNuevo="Nuevo puesto"
       listar={listar}
+      permitirInactivos
       columnas={[
         { titulo: 'Título', valor: (p) => p.titulo },
         ...(esAdmin ? [{ titulo: 'Empresa', valor: (p: PuestoDto) => p.empresaRazonSocial }] : []),
@@ -262,11 +303,12 @@ export function GestionPage() {
 
         {rol === 'Reclutador' && (
           <aside className="aviso-versionado" role="note">
-            Como <strong>Reclutador</strong> ves únicamente los candidatos con postulaciones
-            en tu empresa (solo lectura). Para incorporar candidatos o crear postulaciones usá{' '}
-            <Link to="/postulaciones">Postulaciones</Link>; la administración de empresas,
-            reclutadores y puestos se realiza desde una cuenta <strong>Empresa</strong> o{' '}
-            <strong>Administrador</strong>.
+            Como <strong>Reclutador</strong> consultás únicamente los candidatos vinculados a tus
+            procesos o a tu empresa (solo lectura). Para incorporar candidatos o registrar
+            postulaciones usá <Link to="/postulaciones">Postulaciones</Link>. La gestión de{' '}
+            <strong>Empresas</strong> la realiza la consultora (<strong>Administrador</strong>),
+            y la de <strong>Reclutadores</strong> y <strong>Puestos</strong> corresponde a{' '}
+            <strong>Empresa</strong> o <strong>Administrador</strong>.
           </aside>
         )}
 

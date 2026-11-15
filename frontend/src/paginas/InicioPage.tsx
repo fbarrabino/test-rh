@@ -121,10 +121,12 @@ const MODULOS_CANDIDATO: TarjetaModulo[] = [
   {
     titulo: 'Reporte devolutivo',
     descripcion:
-      'Informe de autoconocimiento con tus fortalezas y estilo de trabajo, disponible al completar el proceso.',
+      'Informe de autoconocimiento con tus fortalezas y estilo de trabajo, disponible desde tus evaluaciones completadas.',
     estado: 'Disponible al finalizar',
     acento: 'indigo',
     etiquetaCategoria: 'Devolución',
+    ruta: '/mis-evaluaciones',
+    accion: 'Ver mis evaluaciones',
   },
   {
     titulo: 'Privacidad y datos personales',
@@ -167,6 +169,32 @@ export function InicioPage() {
         if ((m.ruta === '/auditoria' || m.ruta === '/ia/solicitudes') && !esAdmin) return false
         if ((m.ruta === '/instrumentos' || m.ruta === '/evaluaciones') && !esPsicometria) return false
         return true
+      }).map((m) => {
+        if (m.ruta !== '/gestion') return m
+        if (esAdmin) {
+          return {
+            ...m,
+            titulo: 'Empresas, reclutadores y puestos',
+            descripcion:
+              'Alta y activación de empresas clientes, reclutadores asignados, puestos de trabajo y perfiles psicológicos.',
+          }
+        }
+        if (usuario.rol === 'Empresa') {
+          return {
+            ...m,
+            titulo: 'Mi organización y puestos',
+            descripcion:
+              'Administración de reclutadores de tu empresa, puestos activos y rangos requeridos por dimensión.',
+          }
+        }
+        return {
+          ...m,
+          titulo: 'Candidatos vinculados',
+          descripcion:
+            'Consulta de candidatos en tus procesos y acceso directo a postulaciones para nuevas incorporaciones.',
+          rutaSecundaria: '/postulaciones',
+          accionSecundaria: 'Postulaciones',
+        }
       })
     : MODULOS_CANDIDATO
 

@@ -24,10 +24,15 @@ public sealed class GestionService(
 {
     // ---------- Empresas (solo Administrador) ----------
 
-    public Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page = 1, int pageSize = 10, bool incluirInactivas = false, CancellationToken ct = default)
+    public Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(
+        int page = 1,
+        int pageSize = 10,
+        bool incluirInactivas = false,
+        string? q = null,
+        CancellationToken ct = default)
     {
         var (p, ps) = NormalizarPaginacion(page, pageSize);
-        return repo.ListarEmpresasAsync(p, ps, incluirInactivas, ct);
+        return repo.ListarEmpresasAsync(p, ps, incluirInactivas, q, ct);
     }
 
     public async Task<EmpresaDto?> ObtenerEmpresaAsync(Guid id, CancellationToken ct = default)
@@ -96,14 +101,19 @@ public sealed class GestionService(
 
     // ---------- Reclutadores (Administrador o Empresa) ----------
 
-    public async Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(int page = 1, int pageSize = 10, bool incluirInactivos = false, CancellationToken ct = default)
+    public async Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(
+        int page = 1,
+        int pageSize = 10,
+        bool incluirInactivos = false,
+        string? q = null,
+        CancellationToken ct = default)
     {
         var (p, ps) = NormalizarPaginacion(page, pageSize);
         Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
         if (currentUser.Rol != Roles.Administrador && filtroEmpresa is null)
             return new PaginadoDto<ReclutadorDto>([], 0, p, ps);
 
-        return await repo.ListarReclutadoresAsync(filtroEmpresa, p, ps, incluirInactivos, ct);
+        return await repo.ListarReclutadoresAsync(filtroEmpresa, p, ps, incluirInactivos, q, ct);
     }
 
     public async Task<ResultadoGestion<ReclutadorDto>> ObtenerReclutadorAsync(Guid id, CancellationToken ct = default)
@@ -188,14 +198,19 @@ public sealed class GestionService(
 
     // ---------- Puestos y Perfil Requerido (GES-03, C-2, C-3) ----------
 
-    public async Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(int page = 1, int pageSize = 10, bool incluirInactivos = false, CancellationToken ct = default)
+    public async Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(
+        int page = 1,
+        int pageSize = 10,
+        bool incluirInactivos = false,
+        string? q = null,
+        CancellationToken ct = default)
     {
         var (p, ps) = NormalizarPaginacion(page, pageSize);
         Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
         if (currentUser.Rol != Roles.Administrador && filtroEmpresa is null)
             return new PaginadoDto<PuestoDto>([], 0, p, ps);
 
-        return await repo.ListarPuestosAsync(filtroEmpresa, p, ps, incluirInactivos, ct);
+        return await repo.ListarPuestosAsync(filtroEmpresa, p, ps, incluirInactivos, q, ct);
     }
 
     public async Task<ResultadoGestion<PuestoDto>> ObtenerPuestoAsync(Guid id, CancellationToken ct = default)
@@ -509,13 +524,17 @@ public sealed class GestionService(
 
     // ---------- Candidatos (Administrador y Reclutador) ----------
 
-    public async Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(int page = 1, int pageSize = 10, CancellationToken ct = default)
+    public async Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(
+        int page = 1,
+        int pageSize = 10,
+        string? q = null,
+        CancellationToken ct = default)
     {
         var (p, ps) = NormalizarPaginacion(page, pageSize);
         Guid? filtroEmpresa = currentUser.Rol == Roles.Administrador ? null : currentUser.EmpresaId;
         Guid? reclutadorId = currentUser.Rol == Roles.Administrador ? null : (currentUser.ReclutadorId ?? currentUser.UsuarioId);
 
-        var resultado = await repo.ListarCandidatosAsync(filtroEmpresa, reclutadorId, p, ps, ct);
+        var resultado = await repo.ListarCandidatosAsync(filtroEmpresa, reclutadorId, p, ps, q, ct);
         return resultado;
     }
 

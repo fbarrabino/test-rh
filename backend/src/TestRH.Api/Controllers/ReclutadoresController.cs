@@ -16,8 +16,9 @@ public sealed class ReclutadoresController(GestionService servicio) : Controller
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] bool incluirInactivos = false,
+        [FromQuery] string? q = null,
         CancellationToken ct = default) =>
-        Ok(await servicio.ListarReclutadoresAsync(page, pageSize, incluirInactivos, ct));
+        Ok(await servicio.ListarReclutadoresAsync(page, pageSize, incluirInactivos, q, ct));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<ReclutadorDto>(StatusCodes.Status200OK)]

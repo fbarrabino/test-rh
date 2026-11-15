@@ -47,7 +47,7 @@ export function LoginPage() {
         <h1>Iniciar sesión</h1>
         <p>
           {perfil === 'Reclutador'
-            ? 'Ingresá al panel de selección para gestionar puestos, evaluaciones e informes.'
+            ? 'Ingresá con tu correo y contraseña al panel de selección, empresa o administración.'
             : 'Ingresá con tu correo y tu contraseña para acceder a tus evaluaciones.'}
         </p>
       </header>
@@ -70,6 +70,11 @@ export function LoginPage() {
           Soy reclutador
         </button>
       </div>
+
+      <p className="texto-secundario">
+        Las cuentas de <strong>Empresa</strong> y <strong>Administrador</strong> (asignadas por la
+        consultora) también inician sesión aquí con su correo y contraseña.
+      </p>
 
       <form className="formulario" onSubmit={enviar} noValidate>
         <AvisoError mensajes={errorServidor} />

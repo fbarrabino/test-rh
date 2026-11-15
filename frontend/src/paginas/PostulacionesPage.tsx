@@ -121,14 +121,18 @@ export function PostulacionesPage() {
     setErrores([])
     setMensajeExito(null)
 
-    if (!puestoAltaId) {
-      setErrores(['Seleccioná un puesto activo.'])
-      return
-    }
-
     setGuardando(true)
     try {
       if (modoAlta === 'existente') {
+        if (!puestoAltaId) {
+          setErrores([
+            puestos.length === 0
+              ? 'No hay puestos de empresa disponibles. Usá «Alta rápida de candidato + postulación» para registrar candidatos independientes.'
+              : 'Seleccioná un puesto activo.',
+          ])
+          setGuardando(false)
+          return
+        }
         if (!candidatoAltaId) {
           setErrores(['Seleccioná un candidato existente o cambiá al alta con candidato nuevo.'])
           setGuardando(false)
@@ -137,6 +141,11 @@ export function PostulacionesPage() {
         await crearPostulacion(sesion.token, { puestoId: puestoAltaId, candidatoId: candidatoAltaId })
         setMensajeExito('Postulación registrada correctamente.')
       } else {
+        if (puestos.length > 0 && !puestoAltaId) {
+          setErrores(['Seleccioná un puesto activo.'])
+          setGuardando(false)
+          return
+        }
         if (Boolean(nuevoTipoDoc.trim()) !== Boolean(nuevoNroDoc.trim())) {
           setErrores(['Si informás documento, debés indicar tanto el tipo (DNI o CUIL) como el número.'])
           setGuardando(false)
@@ -149,7 +158,7 @@ export function PostulacionesPage() {
           tipoDocumento: nuevoTipoDoc.trim() || undefined,
           numeroDocumento: nuevoNroDoc.trim() || undefined,
           telefono: nuevoTelefono.trim() || undefined,
-          puestoId: puestoAltaId,
+          puestoId: puestoAltaId || undefined,
         })
         setNuevoNombre('')
         setNuevoApellido('')
@@ -157,11 +166,17 @@ export function PostulacionesPage() {
         setNuevoTipoDoc('')
         setNuevoNroDoc('')
         setNuevoTelefono('')
+        const [cands] = await Promise.all([
+          puedeElegirCandidato ? listarCandidatos(sesion.token, 1, '', 100) : Promise.resolve({ items: [] }),
+        ])
         if (puedeElegirCandidato) {
-          const cands = await listarCandidatos(sesion.token, 1, '', 100)
           setCandidatos(cands.items)
         }
-        setMensajeExito('Candidato creado y vinculado al puesto en una misma operación.')
+        setMensajeExito(
+          puestoAltaId
+            ? 'Candidato creado y vinculado al puesto en una misma operación.'
+            : 'Candidato creado y vinculado a Puesto general (proceso independiente).',
+        )
       }
       await cargarLista(sesion.token, 1, filtroPuestoId, filtroEstado)
     } catch (e) {
@@ -251,10 +266,20 @@ export function PostulacionesPage() {
 
             {!cargando && puestos.length === 0 && (
               <aside className="aviso-versionado" role="note">
-                No hay puestos activos visibles para tu cuenta. Si te registraste como
-                reclutador independiente sin empresa asignada, pedile a una cuenta{' '}
-                <strong>Empresa</strong> o <strong>Administrador</strong> que te vincule o
-                cree un puesto activo desde <Link to="/gestion">Gestión</Link>.
+                {sesion.usuario.rol === 'Administrador' ? (
+                  <>
+                    No hay puestos activos cargados en el sistema. Creá una empresa y un puesto
+                    activo desde <Link to="/gestion/puestos">Gestión → Puestos</Link>.
+                  </>
+                ) : (
+                  <>
+                    No tenés puestos de empresa asignados (reclutador independiente o empresa
+                    sin puestos activos). Podés incorporar candidatos igualmente con{' '}
+                    <strong>«Alta rápida de candidato + postulación»</strong> (se vinculan a{' '}
+                    <em>Puesto general</em>), o pedirle a tu cuenta <strong>Empresa</strong> o{' '}
+                    <strong>Administrador</strong> que cree un puesto activo.
+                  </>
+                )}
               </aside>
             )}
 
@@ -268,7 +293,11 @@ export function PostulacionesPage() {
                     value={puestoAltaId}
                     onChange={(e) => setPuestoAltaId(e.target.value)}
                   >
-                    <option value="">Seleccionar puesto</option>
+                    <option value="">
+                      {puestos.length === 0 && modoAlta === 'nuevoCandidato'
+                        ? 'Puesto general (sin empresa / proceso independiente)'
+                        : 'Seleccionar puesto'}
+                    </option>
                     {puestos.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.titulo} ({p.empresaRazonSocial})

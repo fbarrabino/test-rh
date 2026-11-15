@@ -9,10 +9,22 @@ namespace TestRH.Infrastructure.Persistence;
 
 public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
 {
-    public async Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, CancellationToken ct = default)
+    public async Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(
+        int page,
+        int pageSize,
+        bool incluirInactivas,
+        string? busqueda = null,
+        CancellationToken ct = default)
     {
         var query = db.Empresas.AsNoTracking().AsQueryable();
         if (!incluirInactivas) query = query.Where(e => e.Activa);
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(e =>
+                e.RazonSocial.ToLower().Contains(termino) ||
+                e.Cuit.ToLower().Contains(termino));
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -42,6 +54,7 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         int page,
         int pageSize,
         bool incluirInactivos,
+        string? busqueda = null,
         CancellationToken ct = default)
     {
         var query = from r in db.Reclutadores.AsNoTracking()
@@ -54,6 +67,16 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
 
         if (!incluirInactivos)
             query = query.Where(x => x.r.Activo);
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(x =>
+                x.r.Nombre.ToLower().Contains(termino) ||
+                x.r.Apellido.ToLower().Contains(termino) ||
+                (x.u.Email ?? "").ToLower().Contains(termino) ||
+                x.e.RazonSocial.ToLower().Contains(termino));
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -108,6 +131,7 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         int page,
         int pageSize,
         bool incluirInactivos,
+        string? busqueda = null,
         CancellationToken ct = default)
     {
         var query = from p in db.Puestos.AsNoTracking()
@@ -119,6 +143,15 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
 
         if (!incluirInactivos)
             query = query.Where(x => x.p.Activo);
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(x =>
+                x.p.Titulo.ToLower().Contains(termino) ||
+                x.p.Descripcion.ToLower().Contains(termino) ||
+                x.e.RazonSocial.ToLower().Contains(termino));
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -345,6 +378,7 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         Guid? reclutadorIdActual,
         int page,
         int pageSize,
+        string? busqueda = null,
         CancellationToken ct = default)
     {
         var query = from c in db.Candidatos.AsNoTracking()
@@ -374,6 +408,16 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         {
             query = query.Where(x => db.Postulaciones.AsNoTracking().Any(p =>
                 p.CandidatoId == x.c.Id && p.ReclutadorId == recId));
+        }
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var termino = busqueda.Trim().ToLower();
+            query = query.Where(x =>
+                (x.c.Nombre ?? "").ToLower().Contains(termino) ||
+                (x.c.Apellido ?? "").ToLower().Contains(termino) ||
+                (x.u.Email ?? "").ToLower().Contains(termino) ||
+                (x.c.NumeroDocumento ?? "").ToLower().Contains(termino));
         }
 
         var total = await query.CountAsync(ct);

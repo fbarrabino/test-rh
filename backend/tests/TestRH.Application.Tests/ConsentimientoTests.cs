@@ -107,16 +107,16 @@ public sealed class ConsentimientoTests
             return Task.CompletedTask;
         }
 
-        public Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, string? busqueda = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Empresa?> ObtenerEmpresaAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<bool> ExisteCuitEmpresaAsync(string cuitNormalizado, Guid? excluirId = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AgregarEmpresaAsync(Empresa empresa, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Reclutador?> ObtenerReclutadorAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Reclutador?> ObtenerReclutadorPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ReclutadorDto?> ObtenerReclutadorDtoAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Puesto?> ObtenerPuestoConPerfilAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<PuestoDto?> ObtenerPuestoDtoAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<bool> PuestoTienePostulacionesAsync(Guid puestoId, CancellationToken ct = default) => throw new NotImplementedException();
@@ -131,7 +131,7 @@ public sealed class ConsentimientoTests
         public Task<PostulacionDto?> ObtenerPostulacionDtoAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<bool> ExistePostulacionAsync(Guid puestoId, Guid candidatoId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AgregarPostulacionAsync(Postulacion postulacion, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, string? busqueda = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Candidato?> ObtenerCandidatoPorDocumentoAsync(string tipoDocumento, string numeroDocumento, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<bool> ExisteDocumentoCandidatoAsync(string tipoDocumento, string numeroDocumento, Guid? excluirId = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<CandidatoDto?> ObtenerCandidatoDtoAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();

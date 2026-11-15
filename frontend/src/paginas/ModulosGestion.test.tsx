@@ -90,6 +90,33 @@ describe('Pantallas operativas de Gestión (GES-04, GES-06, GES-07, GES-08, GES-
     })
   })
 
+  it('postulaciones permite alta rápida en Puesto general a un reclutador independiente sin puestos', async () => {
+    conRol('Reclutador')
+    const fetchFalso = mockFetch(
+      pagina([]),
+      pagina([]),
+      pagina([]),
+      json({ id: 'c3', usuarioId: 'u3', email: 'indep-cand@example.com', anonimizado: false }, 201),
+      pagina([]),
+      pagina([]),
+    )
+
+    const usuario = renderApp('/postulaciones')
+    await usuario.type(await screen.findByLabelText('Nombre'), 'Bruno')
+    await usuario.type(screen.getByLabelText('Apellido'), 'Silva')
+    await usuario.type(screen.getByLabelText('Correo electrónico'), 'indep-cand@example.com')
+    await usuario.click(screen.getByRole('button', { name: 'Registrar postulación' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Puesto general')
+    const cuerpo = cuerpoEnviado(fetchFalso, 3) as Record<string, unknown>
+    expect(cuerpo).toMatchObject({
+      nombre: 'Bruno',
+      apellido: 'Silva',
+      email: 'indep-cand@example.com',
+    })
+    expect(cuerpo.puestoId).toBeUndefined()
+  })
+
   it('reuniones lista entrevistas y permite agendar una nueva', async () => {
     conRol('Reclutador')
     const postulacion = {

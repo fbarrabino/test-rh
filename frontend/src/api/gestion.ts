@@ -146,17 +146,31 @@ const pagina = (page: number, q = '', pageSize = TAMANO_PAGINA) =>
   `page=${page}&pageSize=${pageSize}${q ? `&q=${encodeURIComponent(q)}` : ''}`
 const json = (method: string, cuerpo: unknown): RequestInit => ({ method, body: JSON.stringify(cuerpo) })
 
-export const listarEmpresas = (token: string, page: number, q?: string, pageSize?: number) =>
-  pedirAuth<Paginado<EmpresaDto>>(token, `/api/empresas?${pagina(page, q, pageSize)}`)
-export const crearEmpresa = (token: string, datos: { razonSocial: string; cuit: string }) =>
-  pedirAuth<EmpresaDto>(token, '/api/empresas', json('POST', datos))
+export const listarEmpresas = (
+  token: string,
+  page: number,
+  q?: string,
+  pageSize?: number,
+  incluirInactivas?: boolean,
+) =>
+  pedirAuth<Paginado<EmpresaDto>>(
+    token,
+    `/api/empresas?${pagina(page, q, pageSize)}${incluirInactivas ? '&incluirInactivas=true' : ''}`,
+  )
+export const crearEmpresa = (
+  token: string,
+  datos: { razonSocial: string; cuit: string; emailCuenta?: string; passwordCuenta?: string },
+) => pedirAuth<EmpresaDto>(token, '/api/empresas', json('POST', datos))
 export const editarEmpresa = (token: string, id: string, datos: { razonSocial: string; cuit: string }) =>
   pedirAuth<EmpresaDto>(token, `/api/empresas/${id}`, json('PUT', datos))
 export const cambiarEstadoEmpresa = (token: string, id: string, activa: boolean) =>
   pedirAuth<EmpresaDto>(token, `/api/empresas/${id}/estado`, json('PATCH', { activa }))
 
-export const listarReclutadores = (token: string, page: number, q?: string) =>
-  pedirAuth<Paginado<ReclutadorDto>>(token, `/api/reclutadores?${pagina(page, q)}`)
+export const listarReclutadores = (token: string, page: number, q?: string, incluirInactivos?: boolean) =>
+  pedirAuth<Paginado<ReclutadorDto>>(
+    token,
+    `/api/reclutadores?${pagina(page, q)}${incluirInactivos ? '&incluirInactivos=true' : ''}`,
+  )
 export const crearReclutador = (
   token: string,
   datos: { empresaId?: string; nombre: string; apellido: string; email: string; password: string },
@@ -166,8 +180,17 @@ export const editarReclutador = (token: string, id: string, datos: { nombre: str
 export const cambiarEstadoReclutador = (token: string, id: string, activo: boolean) =>
   pedirAuth<ReclutadorDto>(token, `/api/reclutadores/${id}/estado`, json('PATCH', { activo }))
 
-export const listarPuestos = (token: string, page: number, q?: string, pageSize?: number) =>
-  pedirAuth<Paginado<PuestoDto>>(token, `/api/puestos?${pagina(page, q, pageSize)}`)
+export const listarPuestos = (
+  token: string,
+  page: number,
+  q?: string,
+  pageSize?: number,
+  incluirInactivos?: boolean,
+) =>
+  pedirAuth<Paginado<PuestoDto>>(
+    token,
+    `/api/puestos?${pagina(page, q, pageSize)}${incluirInactivos ? '&incluirInactivos=true' : ''}`,
+  )
 export const crearPuesto = (token: string, datos: { empresaId?: string; titulo: string; descripcion: string }) =>
   pedirAuth<PuestoDto>(token, '/api/puestos', json('POST', datos))
 export const editarPuesto = (token: string, id: string, datos: { titulo: string; descripcion: string }) =>

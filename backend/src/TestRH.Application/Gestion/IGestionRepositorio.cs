@@ -7,20 +7,20 @@ namespace TestRH.Application.Gestion;
 public interface IGestionRepositorio
 {
     // Empresas
-    Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, CancellationToken ct = default);
+    Task<PaginadoDto<EmpresaDto>> ListarEmpresasAsync(int page, int pageSize, bool incluirInactivas, string? busqueda = null, CancellationToken ct = default);
     Task<Empresa?> ObtenerEmpresaAsync(Guid id, CancellationToken ct = default);
     Task<bool> ExisteCuitEmpresaAsync(string cuitNormalizado, Guid? excluirId = null, CancellationToken ct = default);
     Task AgregarEmpresaAsync(Empresa empresa, CancellationToken ct = default);
 
     // Reclutadores
-    Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, CancellationToken ct = default);
+    Task<PaginadoDto<ReclutadorDto>> ListarReclutadoresAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default);
     Task<Reclutador?> ObtenerReclutadorAsync(Guid id, CancellationToken ct = default);
     Task<Reclutador?> ObtenerReclutadorPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
     Task<ReclutadorDto?> ObtenerReclutadorDtoAsync(Guid id, CancellationToken ct = default);
     Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default);
 
     // Puestos y Perfil Requerido (GES-03)
-    Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, CancellationToken ct = default);
+    Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default);
     Task<Puesto?> ObtenerPuestoConPerfilAsync(Guid id, CancellationToken ct = default);
     Task<PuestoDto?> ObtenerPuestoDtoAsync(Guid id, CancellationToken ct = default);
     Task<bool> PuestoTienePostulacionesAsync(Guid puestoId, CancellationToken ct = default);
@@ -47,7 +47,7 @@ public interface IGestionRepositorio
     Task AgregarPostulacionAsync(Postulacion postulacion, CancellationToken ct = default);
 
     // Candidatos
-    Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, CancellationToken ct = default);
+    Task<PaginadoDto<CandidatoDto>> ListarCandidatosAsync(Guid? empresaIdReclutador, Guid? reclutadorIdActual, int page, int pageSize, string? busqueda = null, CancellationToken ct = default);
     Task<Candidato?> ObtenerCandidatoAsync(Guid id, CancellationToken ct = default);
     Task<Candidato?> ObtenerCandidatoPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
     Task<Candidato?> ObtenerCandidatoPorEmailAsync(string email, CancellationToken ct = default) => Task.FromResult<Candidato?>(null);

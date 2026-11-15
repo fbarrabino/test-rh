@@ -16,8 +16,9 @@ public sealed class EmpresasController(GestionService servicio) : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] bool incluirInactivas = false,
+        [FromQuery] string? q = null,
         CancellationToken ct = default) =>
-        Ok(await servicio.ListarEmpresasAsync(page, pageSize, incluirInactivas, ct));
+        Ok(await servicio.ListarEmpresasAsync(page, pageSize, incluirInactivas, q, ct));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<EmpresaDto>(StatusCodes.Status200OK)]

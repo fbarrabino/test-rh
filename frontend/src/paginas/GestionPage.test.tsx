@@ -321,6 +321,41 @@ describe('ABM de empresas', () => {
     expect(fetchFalso.mock.calls[1][0]).toBe('/api/empresas?page=2&pageSize=10')
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   })
+
+  it('al marcar Mostrar de baja pide incluirInactivas=true para poder reactivar empresas', async () => {
+    conRol('Administrador')
+    const deBaja = { ...EMPRESA, id: 'e-baja', razonSocial: 'Inactiva S.A.', activa: false }
+    const fetchFalso = mockFetch(pagina([EMPRESA]), pagina([EMPRESA, deBaja]))
+
+    const usuario = renderApp('/gestion/empresas')
+    expect(await screen.findByRole('cell', { name: 'Empresa Ficticia S.A.' })).toBeInTheDocument()
+    await usuario.click(screen.getByLabelText('Mostrar de baja'))
+
+    expect(await screen.findByRole('cell', { name: 'Inactiva S.A.' })).toBeInTheDocument()
+    expect(fetchFalso.mock.calls[1][0]).toBe('/api/empresas?page=1&pageSize=10&incluirInactivas=true')
+  })
+
+  it('permite crear empresa junto con su cuenta de acceso opcional', async () => {
+    conRol('Administrador')
+    const nueva = { ...EMPRESA, id: 'e3', razonSocial: 'Con Cuenta S.A.', cuit: '30-00000003-0' }
+    const fetchFalso = mockFetch(pagina([EMPRESA]), json(nueva, 201), pagina([EMPRESA, nueva]))
+
+    const usuario = renderApp('/gestion/empresas')
+    await usuario.click(await screen.findByRole('button', { name: 'Nueva empresa' }))
+    await usuario.type(screen.getByLabelText('Razón social'), 'Con Cuenta S.A.')
+    await usuario.type(screen.getByLabelText('CUIT (00-00000000-0)'), '30-00000003-0')
+    await usuario.type(screen.getByLabelText('Correo de acceso empresa (opcional)'), 'contacto@concuenta.test')
+    await usuario.type(screen.getByLabelText('Contraseña inicial empresa (opcional)'), 'ClaveEmpresa123')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Alta registrada.')
+    expect(cuerpoEnviado(fetchFalso, 1)).toEqual({
+      razonSocial: 'Con Cuenta S.A.',
+      cuit: '30-00000003-0',
+      emailCuenta: 'contacto@concuenta.test',
+      passwordCuenta: 'ClaveEmpresa123',
+    })
+  })
 })
 
 describe('ABM de reclutadores', () => {

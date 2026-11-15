@@ -745,10 +745,69 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
         var evaluaciones = await clienteDemo.GetFromJsonAsync<IReadOnlyList<EvaluacionResumenReclutadorDto>>("/api/evaluaciones");
         var reuniones = await clienteDemo.GetFromJsonAsync<IReadOnlyList<ReunionDto>>("/api/reuniones");
 
-        Assert.NotEmpty(puestos!.Items);
-        Assert.Equal(2, candidatos!.Items.Count);
-        Assert.Equal(2, postulaciones!.Items.Count);
-        Assert.NotEmpty(evaluaciones!);
-        Assert.Single(reuniones!);
+        Assert.Equal(2, puestos!.Items.Count);
+        var analista = Assert.Single(puestos.Items, p => p.Titulo == "Analista de Operaciones (demo)");
+        var perfilAnalista = await clienteDemo.GetFromJsonAsync<IReadOnlyList<PuestoDimensionDto>>($"/api/puestos/{analista.Id}/perfil");
+        Assert.Equal(3, perfilAnalista!.Count);
+        Assert.All(perfilAnalista, d => Assert.True(d.ValorMin >= 40m && d.ValorMax <= 90m));
+
+        Assert.Equal(6, candidatos!.Items.Count);
+        Assert.Equal(6, postulaciones!.Items.Count);
+        Assert.Equal(6, evaluaciones!.Count);
+        Assert.NotEmpty(reuniones!);
+        Assert.DoesNotContain(candidatos.Items, c => c.Email is "diego.demo@ejemplo.test" or "bruno.demo@ejemplo.test");
+
+        // Reclutador independiente sin empresa asignada
+        using var clienteIndep = factory.CreateClient();
+        var rIndep = await clienteIndep.PostAsJsonAsync("/api/auth/login",
+            new LoginRequest("independiente.demo@ejemplo.test", claveDemo));
+        Assert.Equal(HttpStatusCode.OK, rIndep.StatusCode);
+        var authIndep = await rIndep.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.Null(authIndep!.Usuario.EmpresaId);
+        clienteIndep.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authIndep.Token);
+
+        var candsIndep = await clienteIndep.GetFromJsonAsync<PaginadoDto<CandidatoDto>>("/api/candidatos?page=1&pageSize=20");
+        var postsIndep = await clienteIndep.GetFromJsonAsync<PaginadoDto<PostulacionDto>>("/api/postulaciones?page=1&pageSize=20");
+        Assert.Single(candsIndep!.Items, c => c.Email == "bruno.demo@ejemplo.test");
+        Assert.Single(postsIndep!.Items, p => p.PuestoTitulo == "Puesto general");
+
+        // Aislamiento entre empresas: Norte Logística solo ve sus propios procesos
+        using var clienteNorte = factory.CreateClient();
+        var rNorte = await clienteNorte.PostAsJsonAsync("/api/auth/login",
+            new LoginRequest("lucia.demo@ejemplo.test", claveDemo));
+        Assert.Equal(HttpStatusCode.OK, rNorte.StatusCode);
+        var authNorte = await rNorte.Content.ReadFromJsonAsync<AuthResponse>();
+        clienteNorte.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authNorte!.Token);
+
+        var candsNorte = await clienteNorte.GetFromJsonAsync<PaginadoDto<CandidatoDto>>("/api/candidatos?page=1&pageSize=20");
+        Assert.Single(candsNorte!.Items, c => c.Email == "diego.demo@ejemplo.test");
+    }
+
+    [Fact]
+    public async Task Listar_empresas_y_candidatos_filtran_por_parametro_q()
+    {
+        using var admin = EscenarioEvaluaciones.ClienteConRol(factory, Roles.Administrador);
+        var cuit = CuitUnico();
+        var rEmp = await admin.PostAsJsonAsync("/api/empresas", new GuardarEmpresaRequest("Buscable Alpha S.A.", cuit));
+        Assert.Equal(HttpStatusCode.Created, rEmp.StatusCode);
+        var emp = await rEmp.Content.ReadFromJsonAsync<EmpresaDto>();
+
+        var rPuesto = await admin.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(emp!.Id, "Puesto Buscable", "Desc"));
+        Assert.Equal(HttpStatusCode.Created, rPuesto.StatusCode);
+        var puesto = await rPuesto.Content.ReadFromJsonAsync<PuestoDto>();
+
+        var emailCand = $"buscable.{Guid.NewGuid():N}@ejemplo.test";
+        var rCand = await admin.PostAsJsonAsync("/api/candidatos", new CrearCandidatoRequest("Zoe", "Buscable", emailCand, PuestoId: puesto!.Id));
+        Assert.Equal(HttpStatusCode.Created, rCand.StatusCode);
+
+        var empsFiltradas = await admin.GetFromJsonAsync<PaginadoDto<EmpresaDto>>("/api/empresas?page=1&pageSize=20&q=Alpha");
+        Assert.Contains(empsFiltradas!.Items, e => e.Id == emp.Id);
+        var empsSinMatch = await admin.GetFromJsonAsync<PaginadoDto<EmpresaDto>>("/api/empresas?page=1&pageSize=20&q=Inexistente9999");
+        Assert.DoesNotContain(empsSinMatch!.Items, e => e.Id == emp.Id);
+
+        var candsFiltrados = await admin.GetFromJsonAsync<PaginadoDto<CandidatoDto>>($"/api/candidatos?page=1&pageSize=20&q={Uri.EscapeDataString("Zoe")}");
+        Assert.Contains(candsFiltrados!.Items, c => c.Email == emailCand);
     }
 }
