@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using TestRH.Application.Auth;
 using TestRH.Domain;
+using TestRH.Domain.Auditoria;
 using TestRH.Domain.Gestion;
 using TestRH.Infrastructure.Persistence;
 
@@ -41,9 +42,111 @@ public sealed class IdentidadService(
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
+        var (usuario, errores) = await CrearUsuarioConNombreAsync(email, password, Roles.Reclutador, nombre, apellido);
+        if (usuario is null)
+            return new ResultadoCreacion(null, errores);
+
+        await tx.CommitAsync(ct);
+
+        return new ResultadoCreacion(new UsuarioDto(usuario.Id, email, Roles.Reclutador, nombre.Trim()), []);
+    }
+
+    public async Task<ResultadoCreacion> RegistrarReclutadorPorInvitacionAsync(
+        string email, string password, string nombre, string apellido, string codigoInvitacion, CancellationToken ct)
+    {
+        var codigo = InvitacionReclutador.NormalizarCodigo(codigoInvitacion);
+        if (string.IsNullOrEmpty(codigo))
+            return new ResultadoCreacion(null, ["El código de invitación es obligatorio."]);
+
+        var invitacion = await db.InvitacionesReclutador.FirstOrDefaultAsync(i => i.Codigo == codigo, ct);
+        if (invitacion is null)
+            return new ResultadoCreacion(null, ["El código de invitación no es válido o no existe."]);
+
+        var ahora = DateTime.UtcNow;
+        if (invitacion.Estado != EstadosInvitacion.Pendiente)
+            return new ResultadoCreacion(null, ["La invitación ya fue utilizada, rechazada o revocada."]);
+        if (!invitacion.EstaVigente(ahora))
+            return new ResultadoCreacion(null, ["La invitación venció. Solicitá una nueva a la empresa."]);
+        if (!invitacion.CorrespondeACorreo(email))
+            return new ResultadoCreacion(null, ["Esta invitación corresponde a otro correo electrónico."]);
+
+        var empresa = await db.Empresas.FirstOrDefaultAsync(e => e.Id == invitacion.EmpresaId, ct);
+        if (empresa is null || !empresa.Activa)
+            return new ResultadoCreacion(null, ["La empresa que emitió la invitación no se encuentra activa."]);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var (usuario, errores) = await CrearUsuarioConNombreAsync(email, password, Roles.Reclutador, nombre, apellido);
+        if (usuario is null)
+            return new ResultadoCreacion(null, errores);
+
+        var reclutador = Reclutador.Crear(usuario.Id, empresa.Id, nombre, apellido);
+        db.Reclutadores.Add(reclutador);
+        invitacion.Aceptar(reclutador.Id, ahora);
+        db.BitacorasAuditoria.Add(BitacoraAuditoria.Crear(
+            usuario.Id,
+            ahora,
+            AccionesAuditoria.Creacion,
+            nameof(Reclutador),
+            reclutador.Id,
+            "Operacion=RegistroPorInvitacion"));
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return new ResultadoCreacion(
+            new UsuarioDto(
+                usuario.Id,
+                email,
+                Roles.Reclutador,
+                reclutador.Nombre,
+                EmpresaId: empresa.Id,
+                ReclutadorId: reclutador.Id),
+            []);
+    }
+
+    public async Task<ResultadoCreacion> RegistrarEmpresaAsync(
+        string email, string password, string nombre, string apellido, string razonSocial, string cuitNormalizado, CancellationToken ct)
+    {
+        if (await db.Empresas.IgnoreQueryFilters().AnyAsync(e => e.Cuit == cuitNormalizado, ct))
+            return new ResultadoCreacion(null, ["Ya existe una empresa registrada con ese CUIT."]);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var (usuario, errores) = await CrearUsuarioConNombreAsync(email, password, Roles.Empresa, nombre, apellido);
+        if (usuario is null)
+            return new ResultadoCreacion(null, errores);
+
+        var ahora = DateTime.UtcNow;
+        var empresa = Empresa.Crear(razonSocial, cuitNormalizado, ahora, usuario.Id);
+        db.Empresas.Add(empresa);
+        db.BitacorasAuditoria.Add(BitacoraAuditoria.Crear(
+            usuario.Id,
+            ahora,
+            AccionesAuditoria.Creacion,
+            nameof(Empresa),
+            empresa.Id,
+            "Operacion=AutoregistroEmpresa"));
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return new ResultadoCreacion(
+            new UsuarioDto(
+                usuario.Id,
+                email,
+                Roles.Empresa,
+                empresa.RazonSocial,
+                EmpresaId: empresa.Id),
+            []);
+    }
+
+    private async Task<(Usuario? Usuario, IReadOnlyList<string> Errores)> CrearUsuarioConNombreAsync(
+        string email, string password, string rol, string nombre, string apellido)
+    {
         var usuario = new Usuario { UserName = email, Email = email };
         var resultado = await usuarios.CreateAsync(usuario, password);
-        if (resultado.Succeeded) resultado = await usuarios.AddToRoleAsync(usuario, Roles.Reclutador);
+        if (resultado.Succeeded) resultado = await usuarios.AddToRoleAsync(usuario, rol);
         if (resultado.Succeeded)
         {
             resultado = await usuarios.AddClaimsAsync(usuario, [
@@ -51,12 +154,11 @@ public sealed class IdentidadService(
                 new Claim(JwtRegisteredClaimNames.FamilyName, apellido.Trim()),
             ]);
         }
+
         if (!resultado.Succeeded)
-            return new ResultadoCreacion(null, resultado.Errors.Select(e => e.Description).Distinct().ToList());
+            return (null, resultado.Errors.Select(e => e.Description).Distinct().ToList());
 
-        await tx.CommitAsync(ct);
-
-        return new ResultadoCreacion(new UsuarioDto(usuario.Id, email, Roles.Reclutador, nombre.Trim()), []);
+        return (usuario, []);
     }
 
     public async Task<ResultadoCreacion> CrearCuentaConRolAsync(
@@ -158,6 +260,28 @@ public sealed class IdentidadService(
                 ? recClaim
                 : null);
 
+        IReadOnlyList<InvitacionUsuarioDto>? invitacionesPendientes = null;
+        if (rol == Roles.Reclutador && reclutador is null && empresaId is null && !string.IsNullOrWhiteSpace(usuario.Email))
+        {
+            var ahora = DateTime.UtcNow;
+            var emailMin = usuario.Email.Trim().ToLowerInvariant();
+            var lista = await (from i in db.InvitacionesReclutador.AsNoTracking()
+                               join e in db.Empresas.AsNoTracking() on i.EmpresaId equals e.Id
+                               where i.Email.ToLower() == emailMin
+                                     && i.Estado == EstadosInvitacion.Pendiente
+                                     && i.FechaExpiracionUtc > ahora
+                                     && e.Activa
+                               orderby i.FechaCreacionUtc descending
+                               select new InvitacionUsuarioDto(
+                                   i.Id,
+                                   i.EmpresaId,
+                                   e.RazonSocial,
+                                   i.Codigo,
+                                   i.FechaExpiracionUtc))
+                .ToListAsync(ct);
+            if (lista.Count > 0) invitacionesPendientes = lista;
+        }
+
         return new UsuarioDto(
             usuario.Id,
             usuario.Email!,
@@ -165,6 +289,7 @@ public sealed class IdentidadService(
             nombre,
             EmpresaId: empresaId,
             ReclutadorId: reclutadorId,
-            CandidatoId: candidato?.Id);
+            CandidatoId: candidato?.Id,
+            InvitacionesPendientes: invitacionesPendientes);
     }
 }

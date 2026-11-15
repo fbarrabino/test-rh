@@ -62,6 +62,26 @@ public sealed record UsuarioReclutadorParaVincular(
     bool YaTieneReclutador,
     bool Bloqueado);
 
+public sealed record InvitacionReclutadorDto(
+    Guid Id,
+    Guid EmpresaId,
+    string EmpresaRazonSocial,
+    string Email,
+    string? NombreSugerido,
+    string? ApellidoSugerido,
+    string Codigo,
+    string Estado,
+    DateTime FechaCreacionUtc,
+    DateTime FechaExpiracionUtc);
+
+public sealed record CrearInvitacionReclutadorRequest(
+    Guid? EmpresaId,
+    string Email,
+    string? Nombre = null,
+    string? Apellido = null);
+
+public sealed record AceptarInvitacionRequest(string Codigo);
+
 public sealed record CandidatoDto(
     Guid Id,
     Guid UsuarioId,

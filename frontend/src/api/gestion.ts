@@ -1,3 +1,4 @@
+import type { Sesion } from './auth'
 import { pedirAuth } from './psicometria'
 
 // Contratos REST de Gestión (C-9, docs/arquitectura/contratos-gestion.md).
@@ -21,6 +22,19 @@ export type ReclutadorIndependienteDto = {
   email: string
   nombre: string
   apellido: string
+}
+
+export type InvitacionReclutadorDto = {
+  id: string
+  empresaId: string
+  empresaRazonSocial: string
+  email: string
+  nombreSugerido?: string | null
+  apellidoSugerido?: string | null
+  codigo: string
+  estado: string
+  fechaCreacionUtc: string
+  fechaExpiracionUtc: string
 }
 
 export type PuestoDto = {
@@ -232,6 +246,26 @@ export const listarReclutadoresIndependientes = (token: string, page: number, q 
 
 export const vincularReclutador = (token: string, datos: { usuarioId: string; empresaId: string }) =>
   pedirAuth<ReclutadorDto>(token, '/api/reclutadores/vincular', json('POST', datos))
+
+export const listarInvitacionesReclutador = (token: string) =>
+  pedirAuth<InvitacionReclutadorDto[]>(token, '/api/reclutadores/invitaciones')
+
+export const crearInvitacionReclutador = (
+  token: string,
+  datos: { empresaId?: string; email: string; nombre?: string; apellido?: string },
+) => pedirAuth<InvitacionReclutadorDto>(token, '/api/reclutadores/invitaciones', json('POST', datos))
+
+export const revocarInvitacionReclutador = (token: string, id: string) =>
+  pedirAuth<InvitacionReclutadorDto>(token, `/api/reclutadores/invitaciones/${id}/revocar`, { method: 'PATCH' })
+
+export const listarMisInvitacionesReclutador = (token: string) =>
+  pedirAuth<InvitacionReclutadorDto[]>(token, '/api/reclutadores/invitaciones/mias')
+
+export const aceptarInvitacionReclutador = (token: string, codigo: string) =>
+  pedirAuth<Sesion>(token, '/api/reclutadores/invitaciones/aceptar', json('POST', { codigo }))
+
+export const rechazarInvitacionReclutador = (token: string, id: string) =>
+  pedirAuth<InvitacionReclutadorDto>(token, `/api/reclutadores/invitaciones/${id}/rechazar`, { method: 'POST' })
 
 export const editarCandidato = (
   token: string,

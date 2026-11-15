@@ -133,6 +133,20 @@ public sealed class DemoSeeder(
         // 8. Bruno Silva (Reclutador independiente Sofía Méndez en Puesto general + Reunión virtual)
         await SembrarBrunoIndependienteAsync(db, usuarios, uIndependiente, batGeneral, ahora, ct);
 
+        if (!await db.Reclutadores.AnyAsync(r => r.UsuarioId == uIndependiente.Id, ct)
+            && !await db.InvitacionesReclutador.AnyAsync(i => i.Codigo == "INV-DEMO2026", ct))
+        {
+            db.InvitacionesReclutador.Add(InvitacionReclutador.Crear(
+                empDemo.Id,
+                "independientedemo@gmail.com",
+                "Sofía",
+                "Méndez",
+                ahora,
+                codigo: "INV-DEMO2026",
+                diasValidez: 30));
+            await db.SaveChangesAsync(ct);
+        }
+
         log.LogInformation("Datos de demo ficticios verificados/sembrados correctamente.");
     }
 

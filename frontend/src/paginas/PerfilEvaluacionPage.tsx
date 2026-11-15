@@ -53,9 +53,11 @@ export function PerfilEvaluacionPage() {
     obtenerPerfilEvaluacion(sesion.token, id)
       .then((p) => vigente && setPerfil(p))
       .catch((e: unknown) => vigente && setErrores(mensajesDeError(e)))
-    obtenerValidezEvaluacion(sesion.token, id)
-      .then((v) => vigente && setValidez(v))
-      .catch((e: unknown) => vigente && setErroresValidez(mensajesDeError(e)))
+    if (sesion.usuario.rol !== 'Empresa') {
+      obtenerValidezEvaluacion(sesion.token, id)
+        .then((v) => vigente && setValidez(v))
+        .catch((e: unknown) => vigente && setErroresValidez(mensajesDeError(e)))
+    }
     return () => {
       vigente = false
     }
@@ -137,7 +139,7 @@ export function PerfilEvaluacionPage() {
           </>
         )}
 
-        {errores.length === 0 && (
+        {errores.length === 0 && sesion.usuario.rol !== 'Empresa' && (
         <section className="panel-bloque" aria-label="Validez del protocolo">
           <h2 className="inicio-subtitulo">Validez del protocolo</h2>
           {erroresValidez.length > 0 && (

@@ -8,11 +8,21 @@ public sealed record RegistroRequest(
     [Required(ErrorMessage = "El correo es obligatorio."), EmailAddress(ErrorMessage = "El correo no es válido."), MaxLength(256)] string Email,
     [Required(ErrorMessage = "La contraseña es obligatoria."), MaxLength(128)] string Password,
     bool AceptaTerminos,
-    string? Rol = null);
+    string? Rol = null,
+    [MaxLength(200)] string? RazonSocial = null,
+    [MaxLength(20)] string? Cuit = null,
+    [MaxLength(40)] string? CodigoInvitacion = null);
 
 public sealed record LoginRequest(
     [Required(ErrorMessage = "El correo es obligatorio."), EmailAddress(ErrorMessage = "El correo no es válido.")] string Email,
     [Required(ErrorMessage = "La contraseña es obligatoria.")] string Password);
+
+public sealed record InvitacionUsuarioDto(
+    Guid Id,
+    Guid EmpresaId,
+    string EmpresaRazonSocial,
+    string Codigo,
+    DateTime FechaExpiracionUtc);
 
 public sealed record UsuarioDto(
     Guid Id,
@@ -21,7 +31,8 @@ public sealed record UsuarioDto(
     string? Nombre,
     Guid? EmpresaId = null,
     Guid? ReclutadorId = null,
-    Guid? CandidatoId = null);
+    Guid? CandidatoId = null,
+    IReadOnlyList<InvitacionUsuarioDto>? InvitacionesPendientes = null);
 
 public sealed record AuthResponse(string Token, DateTime ExpiraEn, UsuarioDto Usuario);
 

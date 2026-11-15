@@ -6,7 +6,7 @@ using TestRH.Domain;
 namespace TestRH.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]
+[Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador},{Roles.Empresa}")]
 [Route("api")]
 public sealed class InstrumentosController(InstrumentoService servicio) : ControllerBase
 {

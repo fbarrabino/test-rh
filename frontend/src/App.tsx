@@ -5,6 +5,7 @@ import { GestionPage } from './paginas/GestionPage'
 import { InformeEvaluacionPage } from './paginas/InformeEvaluacionPage'
 import { InicioPage } from './paginas/InicioPage'
 import { InstrumentosPage } from './paginas/InstrumentosPage'
+import { InvitacionesPage } from './paginas/InvitacionesPage'
 import { LoginPage } from './paginas/LoginPage'
 import { MisDatosPage } from './paginas/MisDatosPage'
 import { MiReportePage } from './paginas/MiReportePage'
@@ -94,6 +95,14 @@ export function App() {
         element={
           <RutaProtegida roles={ROLES_GESTION}>
             <GestionPage />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/invitaciones"
+        element={
+          <RutaProtegida roles={ROLES_ORGANIZACION}>
+            <InvitacionesPage />
           </RutaProtegida>
         }
       />

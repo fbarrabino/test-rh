@@ -1,8 +1,25 @@
-export type Usuario = { id: string; email: string; rol: string; nombre: string | null }
+export type InvitacionPendienteUsuario = {
+  id: string
+  empresaId: string
+  empresaRazonSocial: string
+  codigo: string
+  fechaExpiracionUtc: string
+}
+
+export type Usuario = {
+  id: string
+  email: string
+  rol: string
+  nombre: string | null
+  empresaId?: string | null
+  reclutadorId?: string | null
+  candidatoId?: string | null
+  invitacionesPendientes?: InvitacionPendienteUsuario[] | null
+}
 
 export type Sesion = { token: string; expiraEn: string; usuario: Usuario }
 
-export type RolRegistro = 'Candidato' | 'Reclutador'
+export type RolRegistro = 'Candidato' | 'Reclutador' | 'Empresa'
 
 export type DatosRegistro = {
   nombre: string
@@ -11,6 +28,9 @@ export type DatosRegistro = {
   password: string
   aceptaTerminos: boolean
   rol?: RolRegistro
+  razonSocial?: string
+  cuit?: string
+  codigoInvitacion?: string
 }
 
 export const SIN_CONEXION = 'No pudimos conectarnos con el servidor. Revisá tu conexión e intentá de nuevo.'

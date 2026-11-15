@@ -345,6 +345,60 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TestRH.Domain.Gestion.InvitacionReclutador", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApellidoSugerido")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("FechaCreacionUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("FechaExpiracionUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FechaResolucionUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NombreSugerido")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ReclutadorIdResultante")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("EmpresaId", "Email");
+
+                    b.ToTable("InvitacionReclutador", "gestion");
+                });
+
             modelBuilder.Entity("TestRH.Domain.Gestion.Postulacion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1537,6 +1591,15 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .WithOne()
                         .HasForeignKey("TestRH.Domain.Gestion.Empresa", "UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TestRH.Domain.Gestion.InvitacionReclutador", b =>
+                {
+                    b.HasOne("TestRH.Domain.Gestion.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TestRH.Domain.Gestion.Postulacion", b =>

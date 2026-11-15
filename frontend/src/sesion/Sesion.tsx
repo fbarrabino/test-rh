@@ -8,6 +8,8 @@ type ContextoSesion = {
   sesion: Sesion | null
   /** recordar: localStorage (sobrevive al cierre del navegador); si no, sessionStorage. */
   iniciar: (sesion: Sesion, recordar: boolean) => void
+  /** Reemplaza la sesión manteniendo el mismo almacenamiento elegido al iniciar. */
+  actualizar: (sesion: Sesion) => void
   cerrar: () => void
 }
 
@@ -39,13 +41,21 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     setSesion(nueva)
   }, [])
 
+  const actualizar = useCallback((nueva: Sesion) => {
+    const enLocal = localStorage.getItem(CLAVE_SESION) !== null
+    localStorage.removeItem(CLAVE_SESION)
+    sessionStorage.removeItem(CLAVE_SESION)
+    ;(enLocal ? localStorage : sessionStorage).setItem(CLAVE_SESION, JSON.stringify(nueva))
+    setSesion(nueva)
+  }, [])
+
   const cerrar = useCallback(() => {
     localStorage.removeItem(CLAVE_SESION)
     sessionStorage.removeItem(CLAVE_SESION)
     setSesion(null)
   }, [])
 
-  const valor = useMemo(() => ({ sesion, iniciar, cerrar }), [sesion, iniciar, cerrar])
+  const valor = useMemo(() => ({ sesion, iniciar, actualizar, cerrar }), [sesion, iniciar, actualizar, cerrar])
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }
 

@@ -315,6 +315,20 @@ function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boole
         cambiarEstado={(r, activo) => cambiarEstadoReclutador(token, r.id, activo)}
         describir={(r) => `${r.nombre} ${r.apellido}`}
       />
+      <section className="panel-bloque panel-vinculacion" aria-label="Invitaciones a reclutadores">
+        <div className="cabecera-seccion">
+          <div>
+            <h2 className="inicio-subtitulo">Invitaciones por enlace o código</h2>
+            <p className="texto-secundario">
+              Generá enlaces y códigos de acceso para que nuevos reclutadores o reclutadores
+              independientes se incorporen a la empresa creando su propia contraseña.
+            </p>
+          </div>
+          <Link to="/invitaciones" className="boton-primario boton-enlace">
+            Invitar y ver historial
+          </Link>
+        </div>
+      </section>
       {esAdmin && (
         <PanelVincularIndependientes
           token={token}

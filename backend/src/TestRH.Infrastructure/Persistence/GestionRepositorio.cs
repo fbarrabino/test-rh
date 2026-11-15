@@ -211,6 +211,96 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
             dato.Bloqueado);
     }
 
+    // ---------- Invitaciones a reclutadores ----------
+
+    public async Task<IReadOnlyList<InvitacionReclutadorDto>> ListarInvitacionesAsync(
+        Guid? empresaIdFiltro,
+        DateTime ahoraUtc,
+        CancellationToken ct = default)
+    {
+        var filas = await (from i in db.InvitacionesReclutador.AsNoTracking()
+                           join e in db.Empresas.AsNoTracking() on i.EmpresaId equals e.Id
+                           where empresaIdFiltro == null || i.EmpresaId == empresaIdFiltro
+                           orderby i.FechaCreacionUtc descending
+                           select new { Inv = i, EmpresaRazonSocial = e.RazonSocial })
+            .ToListAsync(ct);
+
+        return filas.Select(f => AInvitacionDto(f.Inv, f.EmpresaRazonSocial, ahoraUtc)).ToList();
+    }
+
+    public async Task<IReadOnlyList<InvitacionReclutadorDto>> ListarInvitacionesPendientesPorEmailAsync(
+        string email,
+        DateTime ahoraUtc,
+        CancellationToken ct = default)
+    {
+        var emailMin = email.Trim().ToLowerInvariant();
+        var filas = await (from i in db.InvitacionesReclutador.AsNoTracking()
+                           join e in db.Empresas.AsNoTracking() on i.EmpresaId equals e.Id
+                           where i.Email.ToLower() == emailMin
+                                 && i.Estado == EstadosInvitacion.Pendiente
+                                 && i.FechaExpiracionUtc > ahoraUtc
+                                 && e.Activa
+                           orderby i.FechaCreacionUtc descending
+                           select new { Inv = i, EmpresaRazonSocial = e.RazonSocial })
+            .ToListAsync(ct);
+
+        return filas.Select(f => AInvitacionDto(f.Inv, f.EmpresaRazonSocial, ahoraUtc)).ToList();
+    }
+
+    public Task<InvitacionReclutador?> ObtenerInvitacionAsync(Guid id, CancellationToken ct = default) =>
+        db.InvitacionesReclutador.FirstOrDefaultAsync(i => i.Id == id, ct);
+
+    public Task<InvitacionReclutador?> ObtenerInvitacionPorCodigoAsync(string codigoNormalizado, CancellationToken ct = default)
+    {
+        var codigo = InvitacionReclutador.NormalizarCodigo(codigoNormalizado);
+        return db.InvitacionesReclutador.FirstOrDefaultAsync(i => i.Codigo == codigo, ct);
+    }
+
+    public Task<bool> ExisteInvitacionPendienteAsync(
+        Guid empresaId,
+        string emailNormalizado,
+        DateTime ahoraUtc,
+        CancellationToken ct = default)
+    {
+        var emailMin = emailNormalizado.Trim().ToLowerInvariant();
+        return db.InvitacionesReclutador.AnyAsync(i =>
+            i.EmpresaId == empresaId
+            && i.Email.ToLower() == emailMin
+            && i.Estado == EstadosInvitacion.Pendiente
+            && i.FechaExpiracionUtc > ahoraUtc, ct);
+    }
+
+    public Task<bool> ExisteReclutadorConEmailAsync(string emailNormalizado, CancellationToken ct = default)
+    {
+        var emailMin = emailNormalizado.Trim().ToLowerInvariant();
+        return (from r in db.Reclutadores.AsNoTracking()
+                join u in db.Users.AsNoTracking() on r.UsuarioId equals u.Id
+                where (u.Email ?? "").ToLower() == emailMin
+                select r.Id).AnyAsync(ct);
+    }
+
+    public Task AgregarInvitacionAsync(InvitacionReclutador invitacion, CancellationToken ct = default)
+    {
+        db.InvitacionesReclutador.Add(invitacion);
+        return Task.CompletedTask;
+    }
+
+    private static InvitacionReclutadorDto AInvitacionDto(
+        InvitacionReclutador inv,
+        string empresaRazonSocial,
+        DateTime ahoraUtc) =>
+        new(
+            inv.Id,
+            inv.EmpresaId,
+            empresaRazonSocial,
+            inv.Email,
+            inv.NombreSugerido,
+            inv.ApellidoSugerido,
+            inv.Codigo,
+            inv.CalcularEstadoEfectivo(ahoraUtc),
+            inv.FechaCreacionUtc,
+            inv.FechaExpiracionUtc);
+
     // ---------- Puestos y Perfil Requerido (GES-03) ----------
 
     public async Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(

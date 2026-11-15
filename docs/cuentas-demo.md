@@ -33,7 +33,7 @@ Al iniciar `TestRH.Api`, el sembrador crea o actualiza automáticamente todas la
 
 | Razón social (ficticia) | CUIT | Correo | Contraseña | Estado inicial | Qué permite probar |
 |---|---|---|---|---|---|
-| Empresa Demo S.A. | `30-71234567-1` | `empresademo@gmail.com` | `Hola1234` | Activa | Gestión de sus propios reclutadores, puestos, perfiles requeridos y tablero/procesos de la empresa. |
+| Empresa Demo S.A. | `30-71234567-1` | `empresademo@gmail.com` | `Hola1234` | Activa | Dirección de empresa: reclutadores, invitaciones (`/invitaciones` con código `INV-DEMO2026`), puestos, perfiles, tablero y supervisión de evaluaciones/catálogo. |
 | Norte Logística Demo S.R.L. | `30-72345678-5` | `nortedemo@gmail.com` | `Hola1234` | Activa | Segunda empresa activa para demostrar **aislamiento multi-tenant**: no ve datos de Empresa Demo. |
 | Austral Servicios Demo S.A. | `30-73456789-9` | `australdemo@gmail.com` | `Hola1234` | **Inactiva** | No permite iniciar sesión hasta que el Administrador (`admindemo@gmail.com`) la **active desde Gestión**. |
 
@@ -46,7 +46,15 @@ Al iniciar `TestRH.Api`, el sembrador crea o actualiza automáticamente todas la
 | Reclutadora Demo | Empresa Demo S.A. | `reclutadordemo@gmail.com` | `Hola1234` | Reclutador principal: 2 puestos, baterías, 6 candidatos propios, tablero, evaluaciones con informe IA, reporte devolutivo, solicitud ARCO y reuniones. |
 | Marcos Paz | Empresa Demo S.A. | `marcosdemo@gmail.com` | `Hola1234` | Segundo reclutador dentro de la misma empresa (comparte puestos de Empresa Demo; atiende a Mateo y Tomás). |
 | Lucía Vera | Norte Logística Demo S.R.L. | `luciademo@gmail.com` | `Hola1234` | Reclutadora de otra empresa: solo ve el puesto *Supervisor de Depósito (demo)* y al candidato Diego Acosta. |
-| Sofía Méndez | *Independiente (sin empresa)* | `independientedemo@gmail.com` | `Hola1234` | Trabaja con *Puesto general* y su candidato Bruno Silva; lista para probar la vinculación a una empresa desde el panel de Admin. |
+| Sofía Méndez | *Independiente (sin empresa)* | `independientedemo@gmail.com` | `Hola1234` | Trabaja con *Puesto general* y su candidato Bruno Silva; tiene la invitación pendiente **`INV-DEMO2026`** de *Empresa Demo S.A.* en `/inicio` para aceptar o rechazar al instante (o puede vincularse desde Admin). |
+
+---
+
+## Flujos nuevos para demostrar en vivo
+
+- **Alta autogestionada de empresa:** en `/registro`, elegí la pestaña **Soy empresa**, completá razón social y CUIT válido y quedás habilitado como director de la nueva organización.
+- **Invitación de reclutadores (`/invitaciones`):** con `empresademo@gmail.com` (o `admindemo@gmail.com`), podés generar códigos `INV-XXXXXXXX` y enlaces `/registro?invitacion=CODIGO`, copiarlos o revocarlos.
+- **Aceptar invitación como reclutador independiente:** con `independientedemo@gmail.com`, en `/inicio` aparece el recuadro **Unirme a una empresa** con la invitación `INV-DEMO2026` lista para probar **Aceptar y unirme** (renueva la sesión automáticamente) o **Rechazar**.
 
 ---
 

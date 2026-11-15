@@ -21,6 +21,22 @@ public interface IGestionRepositorio
     Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(int page, int pageSize, string? busqueda = null, CancellationToken ct = default);
     Task<UsuarioReclutadorParaVincular?> ObtenerUsuarioReclutadorParaVincularAsync(Guid usuarioId, CancellationToken ct = default);
 
+    // Invitaciones a reclutadores
+    Task<IReadOnlyList<InvitacionReclutadorDto>> ListarInvitacionesAsync(Guid? empresaIdFiltro, DateTime ahoraUtc, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<InvitacionReclutadorDto>>([]);
+    Task<IReadOnlyList<InvitacionReclutadorDto>> ListarInvitacionesPendientesPorEmailAsync(string email, DateTime ahoraUtc, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<InvitacionReclutadorDto>>([]);
+    Task<InvitacionReclutador?> ObtenerInvitacionAsync(Guid id, CancellationToken ct = default) =>
+        Task.FromResult<InvitacionReclutador?>(null);
+    Task<InvitacionReclutador?> ObtenerInvitacionPorCodigoAsync(string codigoNormalizado, CancellationToken ct = default) =>
+        Task.FromResult<InvitacionReclutador?>(null);
+    Task<bool> ExisteInvitacionPendienteAsync(Guid empresaId, string emailNormalizado, DateTime ahoraUtc, CancellationToken ct = default) =>
+        Task.FromResult(false);
+    Task<bool> ExisteReclutadorConEmailAsync(string emailNormalizado, CancellationToken ct = default) =>
+        Task.FromResult(false);
+    Task AgregarInvitacionAsync(InvitacionReclutador invitacion, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
     // Puestos y Perfil Requerido (GES-03)
     Task<PaginadoDto<PuestoDto>> ListarPuestosAsync(Guid? empresaIdFiltro, int page, int pageSize, bool incluirInactivos, string? busqueda = null, CancellationToken ct = default);
     Task<Puesto?> ObtenerPuestoConPerfilAsync(Guid id, CancellationToken ct = default);

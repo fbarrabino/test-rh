@@ -4,17 +4,37 @@ import { ApiError, ERROR_INESPERADO, registrar, type RolRegistro } from '../api/
 import { AuthLayout } from '../componentes/AuthLayout'
 import { AvisoError, Campo } from '../componentes/Campo'
 import { useSesion } from '../sesion/Sesion'
-import { REGLAS_PASSWORD, errorEmail, errorPasswordNueva, soloErrores } from './validacion'
+import { REGLAS_PASSWORD, errorCuit, errorEmail, errorPasswordNueva, soloErrores } from './validacion'
 
-type Errores = Partial<Record<'nombre' | 'apellido' | 'email' | 'password' | 'repetir' | 'terminos', string>>
+type Errores = Partial<
+  Record<
+    'nombre' | 'apellido' | 'email' | 'password' | 'repetir' | 'terminos' | 'razonSocial' | 'cuit',
+    string
+  >
+>
 
 export function RegistroPage() {
   const { sesion, iniciar } = useSesion()
   const navegar = useNavigate()
   const [parametros] = useSearchParams()
-  const rolInicial: RolRegistro = parametros.get('rol') === 'Reclutador' ? 'Reclutador' : 'Candidato'
+  const codigoInvitacionInicial = (parametros.get('invitacion') ?? '').trim().toUpperCase()
+  const rolParam = parametros.get('rol')
+  const rolInicial: RolRegistro = codigoInvitacionInicial || rolParam === 'Reclutador'
+    ? 'Reclutador'
+    : rolParam === 'Empresa'
+      ? 'Empresa'
+      : 'Candidato'
   const [rol, setRol] = useState<RolRegistro>(rolInicial)
-  const [datos, setDatos] = useState({ nombre: '', apellido: '', email: '', password: '', repetir: '' })
+  const [datos, setDatos] = useState({
+    nombre: '',
+    apellido: '',
+    email: '',
+    password: '',
+    repetir: '',
+    razonSocial: '',
+    cuit: '',
+    codigoInvitacion: codigoInvitacionInicial,
+  })
   const [aceptaTerminos, setAceptaTerminos] = useState(false)
   const [errores, setErrores] = useState<Errores>({})
   const [errorServidor, setErrorServidor] = useState<string[]>([])
@@ -35,10 +55,17 @@ export function RegistroPage() {
       password: errorPasswordNueva(datos.password),
       repetir: datos.repetir === datos.password ? undefined : 'Las contraseñas no coinciden.',
       terminos: aceptaTerminos ? undefined : 'Para crear la cuenta tenés que aceptar los términos.',
+      ...(rol === 'Empresa'
+        ? {
+            razonSocial: datos.razonSocial.trim() ? undefined : 'Ingresá la razón social.',
+            cuit: errorCuit(datos.cuit),
+          }
+        : {}),
     })
     setErrores(nuevos)
     if (Object.keys(nuevos).length > 0) return
 
+    const codigoNormalizado = datos.codigoInvitacion.trim().toUpperCase()
     setEnviando(true)
     try {
       const sesionNueva = await registrar({
@@ -47,7 +74,13 @@ export function RegistroPage() {
         email: datos.email.trim(),
         password: datos.password,
         aceptaTerminos,
-        ...(rol === 'Reclutador' ? { rol: 'Reclutador' } : {}),
+        ...(rol !== 'Candidato' ? { rol } : {}),
+        ...(rol === 'Empresa'
+          ? { razonSocial: datos.razonSocial.trim(), cuit: datos.cuit.trim() }
+          : {}),
+        ...(rol === 'Reclutador' && codigoNormalizado
+          ? { codigoInvitacion: codigoNormalizado }
+          : {}),
       })
       iniciar(sesionNueva, false)
       navegar('/inicio', { replace: true })
@@ -62,9 +95,11 @@ export function RegistroPage() {
       <header className="auth-encabezado">
         <h1>Crear cuenta</h1>
         <p>
-          {rol === 'Reclutador'
-            ? 'Creá tu cuenta de reclutador para gestionar puestos, evaluaciones e informes.'
-            : 'Creá tu cuenta de candidato para responder las evaluaciones que te asignen.'}
+          {rol === 'Empresa'
+            ? 'Creá la cuenta de dirección de tu empresa para invitar reclutadores, definir puestos y supervisar evaluaciones.'
+            : rol === 'Reclutador'
+              ? 'Creá tu cuenta de reclutador independiente o unite directamente con un código de invitación.'
+              : 'Creá tu cuenta de candidato para responder las evaluaciones que te asignen.'}
         </p>
       </header>
 
@@ -85,10 +120,44 @@ export function RegistroPage() {
         >
           Soy reclutador
         </button>
+        <button
+          type="button"
+          className="selector-rol-opcion"
+          aria-pressed={rol === 'Empresa'}
+          onClick={() => setRol('Empresa')}
+        >
+          Soy empresa
+        </button>
       </div>
 
       <form className="formulario" onSubmit={enviar} noValidate>
         <AvisoError mensajes={errorServidor} />
+        {rol === 'Empresa' && (
+          <div className="formulario-fila">
+            <Campo
+              etiqueta="Razón social"
+              value={datos.razonSocial}
+              onChange={cambiar('razonSocial')}
+              error={errores.razonSocial}
+            />
+            <Campo
+              etiqueta="CUIT (00-00000000-0)"
+              value={datos.cuit}
+              onChange={cambiar('cuit')}
+              error={errores.cuit}
+              placeholder="30-71234567-1"
+            />
+          </div>
+        )}
+        {rol === 'Reclutador' && (
+          <Campo
+            etiqueta="Código de invitación (opcional)"
+            value={datos.codigoInvitacion}
+            onChange={cambiar('codigoInvitacion')}
+            placeholder="Ej.: INV-DEMO2026"
+            ayuda="Si una empresa te envió un código o enlace, ingresalo acá para sumarte a su equipo."
+          />
+        )}
         <div className="formulario-fila">
           <Campo etiqueta="Nombre" autoComplete="given-name" value={datos.nombre} onChange={cambiar('nombre')} error={errores.nombre} />
           <Campo etiqueta="Apellido" autoComplete="family-name" value={datos.apellido} onChange={cambiar('apellido')} error={errores.apellido} />
