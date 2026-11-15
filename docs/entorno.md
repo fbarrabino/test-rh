@@ -61,7 +61,7 @@ dotnet user-secrets set "ConnectionStrings:TestRH" "Host=localhost;Port=5432;Dat
 dotnet user-secrets set "Jwt:Key" "clave-secreta-local-de-desarrollo-con-al-menos-32-caracteres"
 dotnet user-secrets set "IA:Proveedor" "Fake"
 # Opcional para sembrar Administrador inicial y datos de demo ficticios al iniciar:
-# dotnet user-secrets set "AdminInicial:Email" "admin.demo@ejemplo.test"
+# dotnet user-secrets set "AdminInicial:Email" "admindemo@gmail.com"
 # dotnet user-secrets set "AdminInicial:Password" "TU_PASSWORD_ADMIN"
 # dotnet user-secrets set "Demo:Sembrar" "true"
 # dotnet user-secrets set "Demo:Password" "TU_PASSWORD_DEMO"
@@ -88,6 +88,8 @@ dotnet user-secrets set "Jwt:Key" "clave-secreta-local-de-desarrollo-con-al-meno
 dotnet user-secrets set "IA:Proveedor" "Fake"
 # Opcional: AdminInicial:Email / AdminInicial:Password, Demo:Sembrar / Demo:Password, Smtp:*
 ```
+
+> Listado completo de cuentas demo (`@gmail.com` y clave `Hola1234`) en [cuentas-demo.md](cuentas-demo.md).
 
 ### Aplicar migraciones a la base local
 

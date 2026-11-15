@@ -49,7 +49,7 @@ Tiempo de consultas (EF Core InMemory, máquina de desarrollo, 20 corridas tras 
 **Preparación (antes de entrar, 10 min antes):**
 1. PostgreSQL arriba. `dotnet user-secrets` de `TestRH.Api` con `ConnectionStrings:TestRH`, `Jwt:Key`, `Demo:Sembrar=true`, `Demo:Password=<la del equipo, no se muestra>` y `IA:Proveedor=Gemini` (o `Fake`).
 2. `cd backend && dotnet run --project src/TestRH.Api --launch-profile http` y, en otra terminal, `cd frontend && npm run dev` (http://localhost:5173).
-3. Cuentas de la semilla (ficticias): `empresa.demo@ejemplo.test` (Empresa «Empresa Demo S.A. (ficticia)») y `reclutador.demo@ejemplo.test` (Reclutador). Instrumentos ficticios sembrados: `CPS-FICT` y compañía.
+3. Cuentas de la semilla (ficticias, ver [cuentas-demo.md](../cuentas-demo.md)): `admindemo@gmail.com` (Administrador), `empresademo@gmail.com` (Empresa «Empresa Demo S.A. (ficticia)») y `reclutadordemo@gmail.com` (Reclutador). Instrumentos ficticios sembrados: `CPS-FICT` y compañía.
 4. Abrir de antemano: pestaña de la app, Swagger/OpenAPI y la bitácora de auditoría.
 
 | Min | Quién | Paso | Qué mostrar / decir |

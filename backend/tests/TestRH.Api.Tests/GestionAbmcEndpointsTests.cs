@@ -717,7 +717,7 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
     [Fact]
     public async Task DemoSeeder_siembra_operacion_completa_e_idempotente_para_reclutador_demo()
     {
-        const string claveDemo = "DemoSegura123!";
+        const string claveDemo = "Hola1234";
         var seeder = new DemoSeeder(
             factory.Services.GetRequiredService<IServiceScopeFactory>(),
             Microsoft.Extensions.Options.Options.Create(new DemoOptions
@@ -731,9 +731,16 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
         await seeder.StartAsync(CancellationToken.None);
         await seeder.StartAsync(CancellationToken.None);
 
+        using var clienteAdmin = factory.CreateClient();
+        var rAdmin = await clienteAdmin.PostAsJsonAsync("/api/auth/login",
+            new LoginRequest("admindemo@gmail.com", claveDemo));
+        Assert.Equal(HttpStatusCode.OK, rAdmin.StatusCode);
+        var authAdmin = await rAdmin.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.Equal(Roles.Administrador, authAdmin!.Usuario.Rol);
+
         using var clienteDemo = factory.CreateClient();
         var rLogin = await clienteDemo.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest("reclutador.demo@ejemplo.test", claveDemo));
+            new LoginRequest("reclutadordemo@gmail.com", claveDemo));
         Assert.Equal(HttpStatusCode.OK, rLogin.StatusCode);
         var auth = await rLogin.Content.ReadFromJsonAsync<AuthResponse>();
         clienteDemo.DefaultRequestHeaders.Authorization =
@@ -755,12 +762,12 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
         Assert.Equal(6, postulaciones!.Items.Count);
         Assert.Equal(6, evaluaciones!.Count);
         Assert.NotEmpty(reuniones!);
-        Assert.DoesNotContain(candidatos.Items, c => c.Email is "diego.demo@ejemplo.test" or "bruno.demo@ejemplo.test");
+        Assert.DoesNotContain(candidatos.Items, c => c.Email is "diegodemo@gmail.com" or "brunodemo@gmail.com");
 
         // Reclutador independiente sin empresa asignada
         using var clienteIndep = factory.CreateClient();
         var rIndep = await clienteIndep.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest("independiente.demo@ejemplo.test", claveDemo));
+            new LoginRequest("independientedemo@gmail.com", claveDemo));
         Assert.Equal(HttpStatusCode.OK, rIndep.StatusCode);
         var authIndep = await rIndep.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.Null(authIndep!.Usuario.EmpresaId);
@@ -769,20 +776,31 @@ public sealed class GestionAbmcEndpointsTests(TestRHFactory factory) : IClassFix
 
         var candsIndep = await clienteIndep.GetFromJsonAsync<PaginadoDto<CandidatoDto>>("/api/candidatos?page=1&pageSize=20");
         var postsIndep = await clienteIndep.GetFromJsonAsync<PaginadoDto<PostulacionDto>>("/api/postulaciones?page=1&pageSize=20");
-        Assert.Single(candsIndep!.Items, c => c.Email == "bruno.demo@ejemplo.test");
+        Assert.Single(candsIndep!.Items, c => c.Email == "brunodemo@gmail.com");
         Assert.Single(postsIndep!.Items, p => p.PuestoTitulo == "Puesto general");
 
         // Aislamiento entre empresas: Norte Logística solo ve sus propios procesos
         using var clienteNorte = factory.CreateClient();
         var rNorte = await clienteNorte.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest("lucia.demo@ejemplo.test", claveDemo));
+            new LoginRequest("luciademo@gmail.com", claveDemo));
         Assert.Equal(HttpStatusCode.OK, rNorte.StatusCode);
         var authNorte = await rNorte.Content.ReadFromJsonAsync<AuthResponse>();
         clienteNorte.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authNorte!.Token);
 
         var candsNorte = await clienteNorte.GetFromJsonAsync<PaginadoDto<CandidatoDto>>("/api/candidatos?page=1&pageSize=20");
-        Assert.Single(candsNorte!.Items, c => c.Email == "diego.demo@ejemplo.test");
+        Assert.Single(candsNorte!.Items, c => c.Email == "diegodemo@gmail.com");
+
+        // Empresa Demo y Candidata Camila también pueden ingresar con Hola1234
+        using var clienteEmpresa = factory.CreateClient();
+        var rEmpLogin = await clienteEmpresa.PostAsJsonAsync("/api/auth/login",
+            new LoginRequest("empresademo@gmail.com", claveDemo));
+        Assert.Equal(HttpStatusCode.OK, rEmpLogin.StatusCode);
+
+        using var clienteCand = factory.CreateClient();
+        var rCandLogin = await clienteCand.PostAsJsonAsync("/api/auth/login",
+            new LoginRequest("camilademo@gmail.com", claveDemo));
+        Assert.Equal(HttpStatusCode.OK, rCandLogin.StatusCode);
     }
 
     [Fact]

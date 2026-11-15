@@ -41,24 +41,8 @@ public sealed class AdminInicialSeeder(
             await roles.CreateAsync(new IdentityRole<Guid>(Roles.Administrador));
         }
 
-        var existente = await usuarios.FindByEmailAsync(email);
-        if (existente is not null)
-        {
-            if (!await usuarios.IsInRoleAsync(existente, Roles.Administrador))
-                await usuarios.AddToRoleAsync(existente, Roles.Administrador);
-            return;
-        }
-
-        var admin = new Usuario { UserName = email, Email = email, EmailConfirmed = true };
-        var res = await usuarios.CreateAsync(admin, password);
-        if (!res.Succeeded)
-        {
-            log.LogWarning("No se pudo crear el administrador inicial configurado: {Errores}",
-                string.Join("; ", res.Errors.Select(e => e.Description)));
-            return;
-        }
-
-        await usuarios.AddToRoleAsync(admin, Roles.Administrador);
+        await SeederUsuariosHelper.AsegurarUsuarioAsync(
+            usuarios, email, Roles.Administrador, password, log);
         log.LogInformation("Cuenta de Administrador inicial asegurada desde configuración.");
     }
 

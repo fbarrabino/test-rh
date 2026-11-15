@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
 using TestRH.Application.IA;
 using TestRH.Domain;
 using TestRH.Domain.Gestion;
@@ -26,11 +24,11 @@ public sealed class DemoOptions
 
 /// <summary>
 /// INT-01: conjunto completo de datos ficticios para demostrar el flujo por rol:
-/// 3 empresas (una inactiva), múltiples reclutadores de empresa + 1 reclutador independiente,
+/// 1 Administrador de demo, 3 empresas (una inactiva), múltiples reclutadores de empresa + 1 reclutador independiente,
 /// puestos con perfiles calibrados en percentiles (0-100), instrumentos con umbrales de validez,
 /// baterías y 8 perfiles de candidatos cubriendo todos los estados (asignada, en curso, evaluada,
 /// con marcas de validez, en entrevista, cerrada, informe IA, reporte devolutivo revisado y solicitud ARCO).
-/// Completamente idempotente; el Administrador lo siembra AdminInicialSeeder desde configuración.
+/// Completamente idempotente y capaz de migrar correos o sincronizar la contraseña configurada en Demo:Password.
 /// </summary>
 public sealed class DemoSeeder(
     IServiceScopeFactory scopes,
@@ -55,22 +53,28 @@ public sealed class DemoSeeder(
 
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var usuarios = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
         var correctores = scope.ServiceProvider.GetRequiredService<ICorrectorFactory>();
         var ahora = reloj.GetUtcNow().UtcDateTime;
 
+        if (!await roles.RoleExistsAsync(Roles.Administrador))
+            await roles.CreateAsync(new IdentityRole<Guid>(Roles.Administrador));
+
+        await AsegurarAdminDemoAsync(usuarios, "admindemo@gmail.com", "admin.demo@ejemplo.test", "Admin", "Demo");
+
         var empDemo = await AsegurarEmpresaAsync(
-            db, usuarios, "Empresa Demo S.A. (ficticia)", CuitEmpresaDemo, "empresa.demo@ejemplo.test", activa: true, ahora, ct);
+            db, usuarios, "Empresa Demo S.A. (ficticia)", CuitEmpresaDemo, "empresademo@gmail.com", "empresa.demo@ejemplo.test", activa: true, ahora, ct);
         var empNorte = await AsegurarEmpresaAsync(
-            db, usuarios, "Norte Logística Demo S.R.L. (ficticia)", CuitNorte, "norte.demo@ejemplo.test", activa: true, ahora, ct);
+            db, usuarios, "Norte Logística Demo S.R.L. (ficticia)", CuitNorte, "nortedemo@gmail.com", "norte.demo@ejemplo.test", activa: true, ahora, ct);
         await AsegurarEmpresaAsync(
-            db, usuarios, "Austral Servicios Demo S.A. (ficticia)", CuitAustralInactiva, "austral.demo@ejemplo.test", activa: false, ahora, ct);
+            db, usuarios, "Austral Servicios Demo S.A. (ficticia)", CuitAustralInactiva, "australdemo@gmail.com", "austral.demo@ejemplo.test", activa: false, ahora, ct);
         if (empDemo is null || empNorte is null) return;
 
-        var recPrincipal = await AsegurarReclutadorAsync(db, usuarios, empDemo.Id, "reclutador.demo@ejemplo.test", "Reclutadora", "Demo", ct);
-        var recMarcos = await AsegurarReclutadorAsync(db, usuarios, empDemo.Id, "marcos.demo@ejemplo.test", "Marcos", "Paz", ct);
-        var recLucia = await AsegurarReclutadorAsync(db, usuarios, empNorte.Id, "lucia.demo@ejemplo.test", "Lucía", "Vera", ct);
-        var uIndependiente = await AsegurarReclutadorIndependienteAsync(usuarios, "independiente.demo@ejemplo.test", "Sofía", "Méndez");
+        var recPrincipal = await AsegurarReclutadorAsync(db, usuarios, empDemo.Id, "reclutadordemo@gmail.com", "reclutador.demo@ejemplo.test", "Reclutadora", "Demo", ct);
+        var recMarcos = await AsegurarReclutadorAsync(db, usuarios, empDemo.Id, "marcosdemo@gmail.com", "marcos.demo@ejemplo.test", "Marcos", "Paz", ct);
+        var recLucia = await AsegurarReclutadorAsync(db, usuarios, empNorte.Id, "luciademo@gmail.com", "lucia.demo@ejemplo.test", "Lucía", "Vera", ct);
+        var uIndependiente = await AsegurarReclutadorIndependienteAsync(usuarios, "independientedemo@gmail.com", "independiente.demo@ejemplo.test", "Sofía", "Méndez");
         if (recPrincipal is null || recMarcos is null || recLucia is null || uIndependiente is null) return;
 
         var autog = await AsegurarInstrumentoAsync(
@@ -138,7 +142,7 @@ public sealed class DemoSeeder(
         AppDbContext db, UserManager<Usuario> usuarios, ICorrectorFactory correctores,
         Puesto puesto, Reclutador rec, Bateria bateria, IReadOnlyList<Instrumento> insts, DateTime ahora, CancellationToken ct)
     {
-        var par = await AsegurarCandidatoAsync(db, usuarios, "camila.demo@ejemplo.test", "Camila", "Ortiz", "38111222", "11-4000-1111", ahora, ct);
+        var par = await AsegurarCandidatoAsync(db, usuarios, "camilademo@gmail.com", "camila.demo@ejemplo.test", "Camila", "Ortiz", "38111222", "11-4000-1111", ahora, ct);
         if (par is null) return;
         var (uCand, cand) = par.Value;
         if (await db.Postulaciones.AnyAsync(p => p.CandidatoId == cand.Id && p.PuestoId == puesto.Id, ct)) return;
@@ -214,7 +218,7 @@ public sealed class DemoSeeder(
         AppDbContext db, UserManager<Usuario> usuarios, ICorrectorFactory correctores,
         Puesto puesto, Reclutador rec, Bateria bateria, IReadOnlyList<Instrumento> insts, DateTime ahora, CancellationToken ct)
     {
-        var par = await AsegurarCandidatoAsync(db, usuarios, "valentina.demo@ejemplo.test", "Valentina", "Suárez", "39444555", "11-4000-2222", ahora, ct);
+        var par = await AsegurarCandidatoAsync(db, usuarios, "valentinademo@gmail.com", "valentina.demo@ejemplo.test", "Valentina", "Suárez", "39444555", "11-4000-2222", ahora, ct);
         if (par is null) return;
         var (_, cand) = par.Value;
         if (await db.Postulaciones.AnyAsync(p => p.CandidatoId == cand.Id && p.PuestoId == puesto.Id, ct)) return;
@@ -247,7 +251,7 @@ public sealed class DemoSeeder(
         AppDbContext db, UserManager<Usuario> usuarios, ICorrectorFactory correctores,
         Puesto puesto, Reclutador rec, Bateria bateria, IReadOnlyList<Instrumento> insts, DateTime ahora, CancellationToken ct)
     {
-        var par = await AsegurarCandidatoAsync(db, usuarios, "mateo.demo@ejemplo.test", "Mateo", "Pereyra", "40123456", "11-4000-3333", ahora, ct);
+        var par = await AsegurarCandidatoAsync(db, usuarios, "mateodemo@gmail.com", "mateo.demo@ejemplo.test", "Mateo", "Pereyra", "40123456", "11-4000-3333", ahora, ct);
         if (par is null) return;
         var (uCand, cand) = par.Value;
         if (await db.Postulaciones.AnyAsync(p => p.CandidatoId == cand.Id && p.PuestoId == puesto.Id, ct)) return;
@@ -273,7 +277,7 @@ public sealed class DemoSeeder(
         AppDbContext db, UserManager<Usuario> usuarios,
         Puesto puesto, Reclutador rec, Bateria bateria, Instrumento cpsFict, DateTime ahora, CancellationToken ct)
     {
-        var par = await AsegurarCandidatoAsync(db, usuarios, "julieta.demo@ejemplo.test", "Julieta", "Navarro", "41222333", "11-4000-4444", ahora, ct);
+        var par = await AsegurarCandidatoAsync(db, usuarios, "julietademo@gmail.com", "julieta.demo@ejemplo.test", "Julieta", "Navarro", "41222333", "11-4000-4444", ahora, ct);
         if (par is null) return;
         var (_, cand) = par.Value;
         if (await db.Postulaciones.AnyAsync(p => p.CandidatoId == cand.Id && p.PuestoId == puesto.Id, ct)) return;
@@ -300,7 +304,7 @@ public sealed class DemoSeeder(
         AppDbContext db, UserManager<Usuario> usuarios,
         Puesto puesto, Reclutador rec, Bateria bateria, DateTime ahora, CancellationToken ct)
     {
-        var par = await AsegurarCandidatoAsync(db, usuarios, "tomas.demo@ejemplo.test", "Tomás", "Romero", "42333444", "11-4000-5555", ahora, ct, registrarConsentimiento: false);
+        var par = await AsegurarCandidatoAsync(db, usuarios, "tomasdemo@gmail.com", "tomas.demo@ejemplo.test", "Tomás", "Romero", "42333444", "11-4000-5555", ahora, ct, registrarConsentimiento: false);
         if (par is null) return;
         var (_, cand) = par.Value;
         if (await db.Postulaciones.AnyAsync(p => p.CandidatoId == cand.Id && p.PuestoId == puesto.Id, ct)) return;
@@ -320,7 +324,7 @@ public sealed class DemoSeeder(
         AppDbContext db, UserManager<Usuario> usuarios, ICorrectorFactory correctores,
         Puesto puesto, Reclutador rec, Bateria bateria, IReadOnlyList<Instrumento> insts, DateTime ahora, CancellationToken ct)
     {
-        var par = await AsegurarCandidatoAsync(db, usuarios, "laura.demo@ejemplo.test", "Laura", "Benítez", "37999888", "11-4000-6666", ahora, ct);
+        var par = await AsegurarCandidatoAsync(db, usuarios, "laurademo@gmail.com", "laura.demo@ejemplo.test", "Laura", "Benítez", "37999888", "11-4000-6666", ahora, ct);
         if (par is null) return;
         var (_, cand) = par.Value;
         if (await db.Postulaciones.AnyAsync(p => p.CandidatoId == cand.Id && p.PuestoId == puesto.Id, ct)) return;
@@ -342,7 +346,7 @@ public sealed class DemoSeeder(
         AppDbContext db, UserManager<Usuario> usuarios,
         Puesto puesto, Reclutador rec, Bateria bateria, DateTime ahora, CancellationToken ct)
     {
-        var par = await AsegurarCandidatoAsync(db, usuarios, "diego.demo@ejemplo.test", "Diego", "Acosta", "36888777", "11-4000-7777", ahora, ct);
+        var par = await AsegurarCandidatoAsync(db, usuarios, "diegodemo@gmail.com", "diego.demo@ejemplo.test", "Diego", "Acosta", "36888777", "11-4000-7777", ahora, ct);
         if (par is null) return;
         var (uCand, cand) = par.Value;
         if (await db.Postulaciones.AnyAsync(p => p.CandidatoId == cand.Id && p.PuestoId == puesto.Id, ct)) return;
@@ -364,7 +368,7 @@ public sealed class DemoSeeder(
         AppDbContext db, UserManager<Usuario> usuarios,
         Usuario uIndependiente, Bateria? batGeneral, DateTime ahora, CancellationToken ct)
     {
-        var par = await AsegurarCandidatoAsync(db, usuarios, "bruno.demo@ejemplo.test", "Bruno", "Silva", "43555666", "11-4000-8888", ahora, ct, registrarConsentimiento: false);
+        var par = await AsegurarCandidatoAsync(db, usuarios, "brunodemo@gmail.com", "bruno.demo@ejemplo.test", "Bruno", "Silva", "43555666", "11-4000-8888", ahora, ct, registrarConsentimiento: false);
         if (par is null) return;
         var (uCand, cand) = par.Value;
         if (await db.Postulaciones.AnyAsync(p =>
@@ -441,14 +445,36 @@ public sealed class DemoSeeder(
         return eval;
     }
 
+    private Task<Usuario?> AsegurarAdminDemoAsync(
+        UserManager<Usuario> usuarios, string email, string emailLegacy, string nombre, string apellido)
+        => AsegurarUsuarioConNombreAsync(usuarios, email, Roles.Administrador, emailLegacy, nombre, apellido);
+
+    private async Task<Usuario?> AsegurarUsuarioConNombreAsync(
+        UserManager<Usuario> usuarios, string email, string rol, string emailLegacy, string nombre, string apellido)
+    {
+        var u = await SeederUsuariosHelper.AsegurarUsuarioAsync(
+            usuarios, email, rol, opciones.Value.Password!, log, emailLegacy: emailLegacy);
+        if (u is null) return null;
+
+        await SeederUsuariosHelper.AsegurarClaimsNombreAsync(usuarios, u, nombre, apellido);
+        return u;
+    }
+
     private async Task<Empresa?> AsegurarEmpresaAsync(
         AppDbContext db, UserManager<Usuario> usuarios,
-        string razonSocial, string cuit, string emailCuenta, bool activa, DateTime ahora, CancellationToken ct)
+        string razonSocial, string cuit, string emailCuenta, string emailLegacy, bool activa, DateTime ahora, CancellationToken ct)
     {
         var existente = await db.Empresas.FirstOrDefaultAsync(e => e.Cuit == cuit, ct);
-        if (existente is not null) return existente;
+        if (existente is not null)
+        {
+            await SeederUsuariosHelper.AsegurarUsuarioAsync(
+                usuarios, emailCuenta, Roles.Empresa, opciones.Value.Password!, log,
+                usuarioExistenteId: existente.UsuarioId, emailLegacy: emailLegacy);
+            return existente;
+        }
 
-        var uEmp = await CrearUsuarioAsync(usuarios, emailCuenta, Roles.Empresa);
+        var uEmp = await SeederUsuariosHelper.AsegurarUsuarioAsync(
+            usuarios, emailCuenta, Roles.Empresa, opciones.Value.Password!, log, emailLegacy: emailLegacy);
         if (uEmp is null) return null;
 
         var emp = Empresa.Crear(razonSocial, cuit, ahora, uEmp.Id);
@@ -460,12 +486,16 @@ public sealed class DemoSeeder(
 
     private async Task<Reclutador?> AsegurarReclutadorAsync(
         AppDbContext db, UserManager<Usuario> usuarios,
-        Guid empresaId, string email, string nombre, string apellido, CancellationToken ct)
+        Guid empresaId, string email, string emailLegacy, string nombre, string apellido, CancellationToken ct)
     {
-        var uRec = await CrearUsuarioAsync(usuarios, email, Roles.Reclutador);
+        var existente = await db.Reclutadores.FirstOrDefaultAsync(
+            r => r.EmpresaId == empresaId && r.Nombre == nombre && r.Apellido == apellido, ct);
+        var uRec = await SeederUsuariosHelper.AsegurarUsuarioAsync(
+            usuarios, email, Roles.Reclutador, opciones.Value.Password!, log,
+            usuarioExistenteId: existente?.UsuarioId, emailLegacy: emailLegacy);
         if (uRec is null) return null;
 
-        var existente = await db.Reclutadores.FirstOrDefaultAsync(r => r.UsuarioId == uRec.Id, ct);
+        existente ??= await db.Reclutadores.FirstOrDefaultAsync(r => r.UsuarioId == uRec.Id, ct);
         if (existente is not null) return existente;
 
         var rec = Reclutador.Crear(uRec.Id, empresaId, nombre, apellido);
@@ -474,33 +504,22 @@ public sealed class DemoSeeder(
         return rec;
     }
 
-    private async Task<Usuario?> AsegurarReclutadorIndependienteAsync(
-        UserManager<Usuario> usuarios, string email, string nombre, string apellido)
-    {
-        var u = await CrearUsuarioAsync(usuarios, email, Roles.Reclutador);
-        if (u is null) return null;
-
-        var claims = await usuarios.GetClaimsAsync(u);
-        var nuevos = new List<Claim>();
-        if (!claims.Any(c => c.Type == JwtRegisteredClaimNames.GivenName))
-            nuevos.Add(new Claim(JwtRegisteredClaimNames.GivenName, nombre));
-        if (!claims.Any(c => c.Type == JwtRegisteredClaimNames.FamilyName))
-            nuevos.Add(new Claim(JwtRegisteredClaimNames.FamilyName, apellido));
-        if (nuevos.Count > 0)
-            await usuarios.AddClaimsAsync(u, nuevos);
-
-        return u;
-    }
+    private Task<Usuario?> AsegurarReclutadorIndependienteAsync(
+        UserManager<Usuario> usuarios, string email, string emailLegacy, string nombre, string apellido)
+        => AsegurarUsuarioConNombreAsync(usuarios, email, Roles.Reclutador, emailLegacy, nombre, apellido);
 
     private async Task<(Usuario Usuario, Candidato Candidato)?> AsegurarCandidatoAsync(
         AppDbContext db, UserManager<Usuario> usuarios,
-        string email, string nombre, string apellido, string dni, string tel, DateTime ahora, CancellationToken ct,
+        string email, string emailLegacy, string nombre, string apellido, string dni, string tel, DateTime ahora, CancellationToken ct,
         bool registrarConsentimiento = true)
     {
-        var u = await CrearUsuarioAsync(usuarios, email, Roles.Candidato);
+        var cand = await db.Candidatos.FirstOrDefaultAsync(c => c.TipoDocumento == "DNI" && c.NumeroDocumento == dni, ct);
+        var u = await SeederUsuariosHelper.AsegurarUsuarioAsync(
+            usuarios, email, Roles.Candidato, opciones.Value.Password!, log,
+            usuarioExistenteId: cand?.UsuarioId, emailLegacy: emailLegacy);
         if (u is null) return null;
 
-        var cand = await db.Candidatos.FirstOrDefaultAsync(c => c.UsuarioId == u.Id, ct);
+        cand ??= await db.Candidatos.FirstOrDefaultAsync(c => c.UsuarioId == u.Id, ct);
         if (cand is null)
         {
             cand = Candidato.RegistrarCompleto(u.Id, nombre, apellido, "DNI", dni, tel);
@@ -600,19 +619,4 @@ public sealed class DemoSeeder(
             .Include(i => i.Umbrales)
             .AsSplitQuery()
             .FirstAsync(i => i.Codigo == codigo && i.Version == 1, ct);
-
-    private async Task<Usuario?> CrearUsuarioAsync(UserManager<Usuario> usuarios, string email, string rol)
-    {
-        var existente = await usuarios.FindByEmailAsync(email);
-        if (existente is not null) return existente;
-        var u = new Usuario { UserName = email, Email = email, EmailConfirmed = true };
-        var res = await usuarios.CreateAsync(u, opciones.Value.Password!);
-        if (!res.Succeeded)
-        {
-            log.LogWarning("No se pudo crear el usuario demo {Rol}: {Errores}", rol, string.Join("; ", res.Errors.Select(e => e.Description)));
-            return null;
-        }
-        await usuarios.AddToRoleAsync(u, rol);
-        return u;
-    }
 }
