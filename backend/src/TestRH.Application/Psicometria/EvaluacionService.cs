@@ -200,7 +200,8 @@ public sealed class EvaluacionService(
     public async Task<IReadOnlyList<EvaluacionResumenReclutadorDto>> ListarParaReclutadorAsync(
         Guid usuarioId,
         bool esAdministrador,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? candidatoId = null)
     {
         var evaluaciones = await repo.ListarEvaluacionesCompletasAsync(ct);
         if (evaluaciones.Count == 0) return [];
@@ -214,6 +215,8 @@ public sealed class EvaluacionService(
         {
             var postulacion = await repo.ObtenerPostulacionAsync(ev.PostulacionId, ct);
             if (postulacion is null) continue;
+            if (candidatoId is { } cid && cid != Guid.Empty && postulacion.CandidatoId != cid)
+                continue;
 
             candidatos.TryGetValue(postulacion.CandidatoId, out var cand);
             if (!await PuedeAccederReclutadorAsync(ev, postulacion, usuarioId, esAdministrador, ct))

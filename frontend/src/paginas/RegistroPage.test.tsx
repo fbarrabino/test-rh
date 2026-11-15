@@ -114,7 +114,8 @@ describe('Registro', () => {
     const fetchFalso = mockFetch(json(sesionEmpresa, 201), json(sesionEmpresa.usuario))
     const usuario = renderApp('/registro')
 
-    await usuario.click(screen.getByRole('button', { name: 'Soy empresa' }))
+    await usuario.click(screen.getByRole('button', { name: 'Soy reclutador' }))
+    await usuario.click(screen.getByRole('button', { name: 'Crear mi empresa (Dueño)' }))
     await usuario.type(screen.getByLabelText(/Razón social/i), 'Talento Sur S.A.')
     await usuario.type(screen.getByLabelText(/CUIT/i), '30-71234567-1')
     await completar(usuario)
@@ -128,7 +129,7 @@ describe('Registro', () => {
       email: 'ficticia@example.com',
       password: 'Prueba123',
       aceptaTerminos: true,
-      rol: 'Empresa',
+      rol: 'Reclutador',
       razonSocial: 'Talento Sur S.A.',
       cuit: '30-71234567-1',
     })

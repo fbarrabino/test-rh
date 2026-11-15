@@ -71,9 +71,9 @@ public sealed class DemoSeeder(
             db, usuarios, "Austral Servicios Demo S.A. (ficticia)", CuitAustralInactiva, "australdemo@gmail.com", "austral.demo@ejemplo.test", activa: false, ahora, ct);
         if (empDemo is null || empNorte is null) return;
 
-        var recPrincipal = await AsegurarReclutadorAsync(db, usuarios, empDemo.Id, "reclutadordemo@gmail.com", "reclutador.demo@ejemplo.test", "Reclutadora", "Demo", ct);
-        var recMarcos = await AsegurarReclutadorAsync(db, usuarios, empDemo.Id, "marcosdemo@gmail.com", "marcos.demo@ejemplo.test", "Marcos", "Paz", ct);
-        var recLucia = await AsegurarReclutadorAsync(db, usuarios, empNorte.Id, "luciademo@gmail.com", "lucia.demo@ejemplo.test", "Lucía", "Vera", ct);
+        var recPrincipal = await AsegurarReclutadorAsync(db, usuarios, empDemo.Id, "reclutadordemo@gmail.com", "reclutador.demo@ejemplo.test", "Reclutadora", "Demo", ct, RolesEnEmpresa.Dueno);
+        var recMarcos = await AsegurarReclutadorAsync(db, usuarios, empDemo.Id, "marcosdemo@gmail.com", "marcos.demo@ejemplo.test", "Marcos", "Paz", ct, RolesEnEmpresa.Reclutador);
+        var recLucia = await AsegurarReclutadorAsync(db, usuarios, empNorte.Id, "luciademo@gmail.com", "lucia.demo@ejemplo.test", "Lucía", "Vera", ct, RolesEnEmpresa.Dueno);
         var uIndependiente = await AsegurarReclutadorIndependienteAsync(usuarios, "independientedemo@gmail.com", "independiente.demo@ejemplo.test", "Sofía", "Méndez");
         if (recPrincipal is null || recMarcos is null || recLucia is null || uIndependiente is null) return;
 
@@ -500,7 +500,8 @@ public sealed class DemoSeeder(
 
     private async Task<Reclutador?> AsegurarReclutadorAsync(
         AppDbContext db, UserManager<Usuario> usuarios,
-        Guid empresaId, string email, string emailLegacy, string nombre, string apellido, CancellationToken ct)
+        Guid empresaId, string email, string emailLegacy, string nombre, string apellido, CancellationToken ct,
+        string rolEnEmpresa = RolesEnEmpresa.Reclutador)
     {
         var existente = await db.Reclutadores.FirstOrDefaultAsync(
             r => r.EmpresaId == empresaId && r.Nombre == nombre && r.Apellido == apellido, ct);
@@ -510,9 +511,19 @@ public sealed class DemoSeeder(
         if (uRec is null) return null;
 
         existente ??= await db.Reclutadores.FirstOrDefaultAsync(r => r.UsuarioId == uRec.Id, ct);
-        if (existente is not null) return existente;
+        if (existente is not null)
+        {
+            if (existente.RolEnEmpresa != rolEnEmpresa
+                && RolesEnEmpresa.EsDueno(rolEnEmpresa)
+                && !RolesEnEmpresa.EsDueno(existente.RolEnEmpresa))
+            {
+                existente.CambiarRolEnEmpresa(rolEnEmpresa);
+                await db.SaveChangesAsync(ct);
+            }
+            return existente;
+        }
 
-        var rec = Reclutador.Crear(uRec.Id, empresaId, nombre, apellido);
+        var rec = Reclutador.Crear(uRec.Id, empresaId, nombre, apellido, rolEnEmpresa: rolEnEmpresa);
         db.Reclutadores.Add(rec);
         await db.SaveChangesAsync(ct);
         return rec;

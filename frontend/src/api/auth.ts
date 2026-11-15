@@ -4,6 +4,7 @@ export type InvitacionPendienteUsuario = {
   empresaRazonSocial: string
   codigo: string
   fechaExpiracionUtc: string
+  rolEnEmpresa?: string
 }
 
 export type Usuario = {
@@ -14,6 +15,7 @@ export type Usuario = {
   empresaId?: string | null
   reclutadorId?: string | null
   candidatoId?: string | null
+  rolEnEmpresa?: string | null
   invitacionesPendientes?: InvitacionPendienteUsuario[] | null
 }
 

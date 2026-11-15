@@ -19,6 +19,11 @@ public interface IIdentidadService
         string email, string password, string nombre, string apellido, string razonSocial, string cuitNormalizado, CancellationToken ct) =>
         Task.FromResult(new ResultadoCreacion(null, ["El registro de empresa no está disponible."]));
 
+    /// <summary>Registra un reclutador como Dueño de su propia empresa activa en una transacción atómica.</summary>
+    Task<ResultadoCreacion> RegistrarReclutadorConEmpresaAsync(
+        string email, string password, string nombre, string apellido, string razonSocial, string cuitNormalizado, CancellationToken ct) =>
+        Task.FromResult(new ResultadoCreacion(null, ["El registro de empresa no está disponible."]));
+
     /// <summary>Crea una cuenta de acceso con el rol indicado (usado en altas de Gestión: Empresa, Reclutador, Candidato).</summary>
     Task<ResultadoCreacion> CrearCuentaConRolAsync(string email, string password, string rol, CancellationToken ct);
 
@@ -47,6 +52,7 @@ public interface ICurrentUser
 {
     Guid? UsuarioId { get; }
     string? Rol { get; }
+    string? RolEnEmpresa => null;
     Guid? EmpresaId { get; }
     Guid? ReclutadorId { get; }
     Guid? CandidatoId { get; }

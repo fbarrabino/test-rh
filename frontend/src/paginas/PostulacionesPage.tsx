@@ -14,23 +14,12 @@ import {
   type PuestoDto,
 } from '../api/gestion'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
+import {
+  ESTADOS_POSTULACION_SIGUIENTES as ESTADOS_SIGUIENTES,
+  ETIQUETAS_ESTADO_POSTULACION as ETIQUETAS_ESTADO,
+} from '../sesion/postulaciones'
+import { puedeGestionarEquipoEmpresa } from '../sesion/roles'
 import { useSesion } from '../sesion/Sesion'
-
-const ESTADOS_SIGUIENTES: Record<string, string[]> = {
-  Registrada: ['EnEvaluacion', 'Cerrada'],
-  EnEvaluacion: ['Evaluada', 'Cerrada'],
-  Evaluada: ['EnEntrevista', 'Cerrada'],
-  EnEntrevista: ['Cerrada'],
-  Cerrada: [],
-}
-
-const ETIQUETAS_ESTADO: Record<string, string> = {
-  Registrada: 'Registrada',
-  EnEvaluacion: 'En evaluación',
-  Evaluada: 'Evaluada',
-  EnEntrevista: 'En entrevista',
-  Cerrada: 'Cerrada',
-}
 
 const formatoFecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' })
 
@@ -266,18 +255,17 @@ export function PostulacionesPage() {
 
             {!cargando && puestos.length === 0 && (
               <aside className="aviso-versionado" role="note">
-                {sesion.usuario.rol === 'Administrador' ? (
+                {puedeGestionarEquipoEmpresa(sesion.usuario) ? (
                   <>
-                    No hay puestos activos cargados en el sistema. Creá una empresa y un puesto
-                    activo desde <Link to="/gestion/puestos">Gestión → Puestos</Link>.
+                    Todavía no hay puestos activos creados. Podés crear uno desde{' '}
+                    <Link to="/gestion/puestos">Gestión → Puestos</Link> o incorporar candidatos
+                    directamente con <strong>«Alta rápida de candidato + postulación»</strong>.
                   </>
                 ) : (
                   <>
-                    No tenés puestos de empresa asignados (reclutador independiente o empresa
-                    sin puestos activos). Podés incorporar candidatos igualmente con{' '}
-                    <strong>«Alta rápida de candidato + postulación»</strong> (se vinculan a{' '}
-                    <em>Puesto general</em>), o pedirle a tu cuenta <strong>Empresa</strong> o{' '}
-                    <strong>Administrador</strong> que cree un puesto activo.
+                    Todavía no hay puestos activos asignados. Podés incorporar candidatos igualmente
+                    con <strong>«Alta rápida de candidato + postulación»</strong> en{' '}
+                    <em>Puesto general</em>.
                   </>
                 )}
               </aside>
@@ -464,9 +452,17 @@ export function PostulacionesPage() {
                     return (
                       <tr key={p.id}>
                         <td>
-                          <strong>
-                            {p.candidatoApellido}, {p.candidatoNombre}
-                          </strong>
+                          {sesion.usuario.rol !== 'Empresa' ? (
+                            <Link to={`/candidatos/${p.candidatoId}`} className="enlace-candidato">
+                              <strong>
+                                {p.candidatoApellido}, {p.candidatoNombre}
+                              </strong>
+                            </Link>
+                          ) : (
+                            <strong>
+                              {p.candidatoApellido}, {p.candidatoNombre}
+                            </strong>
+                          )}
                           <div className="texto-secundario">{p.candidatoEmail}</div>
                         </td>
                         <td>{p.puestoTitulo}</td>

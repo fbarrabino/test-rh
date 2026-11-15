@@ -76,8 +76,7 @@ export function AuditoriaPage() {
         <div className="inicio-bienvenida">
           <h1>Bitácora de auditoría</h1>
           <p>
-            Registro de solo lectura de operaciones sobre entidades sensibles de la plataforma, sin
-            exposición de datos identificatorios en el detalle técnico.
+            Historial cronológico de operaciones ejecutadas sobre las entidades de la plataforma.
           </p>
         </div>
 

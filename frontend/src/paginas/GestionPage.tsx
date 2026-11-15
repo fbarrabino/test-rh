@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
-import { ApiError, ERROR_INESPERADO } from '../api/auth'
+import { ApiError, ERROR_INESPERADO, type Usuario } from '../api/auth'
 import {
   cambiarEstadoEmpresa,
   cambiarEstadoPuesto,
   cambiarEstadoReclutador,
+  cambiarRolReclutador,
   crearEmpresa,
   crearPuesto,
   crearReclutador,
@@ -26,17 +27,23 @@ import {
 } from '../api/gestion'
 import { Abm, type CampoAbm } from '../componentes/Abm'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
+import {
+  OPCIONES_ROL_EMPRESA,
+  etiquetaRolEmpresa,
+  puedeAdministrarRolesEmpresa,
+  puedeGestionarEquipoEmpresa,
+} from '../sesion/roles'
 import { useSesion } from '../sesion/Sesion'
 import { errorCuit, errorDocumento, errorEmail, errorPasswordNueva } from './validacion'
 
 type Seccion = 'empresas' | 'reclutadores' | 'puestos' | 'candidatos'
 
 /** Qué ve cada rol. Solo ordena la interfaz: la autorización por rol y empresa la hace el servidor (C-1). */
-const SECCIONES: { id: Seccion; titulo: string; roles: string[] }[] = [
-  { id: 'empresas', titulo: 'Empresas', roles: ['Administrador'] },
-  { id: 'reclutadores', titulo: 'Reclutadores', roles: ['Administrador', 'Empresa'] },
-  { id: 'puestos', titulo: 'Puestos', roles: ['Administrador', 'Empresa'] },
-  { id: 'candidatos', titulo: 'Candidatos', roles: ['Administrador', 'Reclutador'] },
+const SECCIONES: { id: Seccion; titulo: string; permitido: (usuario: Usuario) => boolean }[] = [
+  { id: 'empresas', titulo: 'Empresas', permitido: (u) => u.rol === 'Administrador' },
+  { id: 'reclutadores', titulo: 'Reclutadores', permitido: puedeGestionarEquipoEmpresa },
+  { id: 'puestos', titulo: 'Puestos', permitido: puedeGestionarEquipoEmpresa },
+  { id: 'candidatos', titulo: 'Candidatos', permitido: (u) => u.rol === 'Administrador' || u.rol === 'Reclutador' },
 ]
 
 const formatoFecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' })
@@ -272,22 +279,62 @@ function PanelVincularIndependientes({
   )
 }
 
-function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boolean }) {
+function SeccionReclutadores({
+  token,
+  esAdmin,
+  puedeCambiarRoles,
+}: {
+  token: string
+  esAdmin: boolean
+  puedeCambiarRoles: boolean
+}) {
   const [revision, setRevision] = useState(0)
+  const [cambiandoRolId, setCambiandoRolId] = useState<string | null>(null)
+  const [errorRol, setErrorRol] = useState<string | null>(null)
   const listar = useCallback(
     (p: number, q: string, incluirInactivos?: boolean) => listarReclutadores(token, p, q, incluirInactivos),
     [token],
   )
   const empresas = useOpcionesEmpresa(token, esAdmin)
+
+  async function actualizarRol(r: ReclutadorDto, nuevoRol: string) {
+    setErrorRol(null)
+    setCambiandoRolId(r.id)
+    try {
+      await cambiarRolReclutador(token, r.id, nuevoRol)
+      setRevision((n) => n + 1)
+    } catch (e) {
+      setErrorRol(e instanceof ApiError ? e.mensajes.join(' ') : ERROR_INESPERADO)
+    } finally {
+      setCambiandoRolId(null)
+    }
+  }
+
   const campos: CampoAbm[] = [
     ...(esAdmin ? [campoEmpresa(empresas)] : []),
     { nombre: 'nombre', etiqueta: 'Nombre', validar: obligatorio('Ingresá el nombre.') },
     { nombre: 'apellido', etiqueta: 'Apellido', validar: obligatorio('Ingresá el apellido.') },
     { nombre: 'email', etiqueta: 'Correo', tipo: 'email', soloAlta: true, validar: correo },
     { nombre: 'password', etiqueta: 'Contraseña inicial', tipo: 'password', soloAlta: true, validar: errorPasswordNueva },
+    ...(puedeCambiarRoles
+      ? [
+          {
+            nombre: 'rolEnEmpresa',
+            etiqueta: 'Rol en la empresa',
+            tipo: 'select' as const,
+            soloAlta: true,
+            opciones: OPCIONES_ROL_EMPRESA.map((o) => ({ valor: o.valor, texto: o.etiqueta })),
+          },
+        ]
+      : []),
   ]
   return (
     <>
+      {errorRol && (
+        <div role="alert" className="aviso-error">
+          <p>{errorRol}</p>
+        </div>
+      )}
       <Abm<ReclutadorDto>
         key={revision}
         titulo="Reclutadores"
@@ -298,6 +345,27 @@ function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boole
           { titulo: 'Nombre', valor: (r) => `${r.apellido}, ${r.nombre}` },
           { titulo: 'Correo', valor: (r) => r.email },
           ...(esAdmin ? [{ titulo: 'Empresa', valor: (r: ReclutadorDto) => r.empresaRazonSocial }] : []),
+          {
+            titulo: 'Rol',
+            valor: (r: ReclutadorDto) =>
+              puedeCambiarRoles && r.activo ? (
+                <select
+                  aria-label={`Rol de ${r.nombre} ${r.apellido}`}
+                  className="campo-select campo-select-chico"
+                  value={r.rolEnEmpresa || 'Reclutador'}
+                  disabled={cambiandoRolId === r.id}
+                  onChange={(e) => void actualizarRol(r, e.target.value)}
+                >
+                  {OPCIONES_ROL_EMPRESA.map((op) => (
+                    <option key={op.valor} value={op.valor}>
+                      {op.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="rol-insignia">{etiquetaRolEmpresa(r.rolEnEmpresa)}</span>
+              ),
+          },
         ]}
         campos={campos}
         crear={(v) =>
@@ -307,6 +375,9 @@ function SeccionReclutadores({ token, esAdmin }: { token: string; esAdmin: boole
             apellido: v.apellido,
             email: v.email,
             password: v.password,
+            ...(puedeCambiarRoles && v.rolEnEmpresa && v.rolEnEmpresa !== 'Reclutador'
+              ? { rolEnEmpresa: v.rolEnEmpresa }
+              : {}),
           })
         }
         editar={(r, v) => editarReclutador(token, r.id, { nombre: v.nombre, apellido: v.apellido })}
@@ -392,7 +463,14 @@ function SeccionCandidatos({ token, puedeEditar }: { token: string; puedeEditar:
       columnas={[
         {
           titulo: 'Nombre',
-          valor: (c) => (c.anonimizado ? 'Datos suprimidos' : [c.apellido, c.nombre].filter(Boolean).join(', ') || '—'),
+          valor: (c) =>
+            c.anonimizado ? (
+              'Datos suprimidos'
+            ) : (
+              <Link to={`/candidatos/${c.id}`} className="enlace-candidato">
+                {[c.apellido, c.nombre].filter(Boolean).join(', ') || '—'}
+              </Link>
+            ),
         },
         { titulo: 'Correo', valor: (c) => c.email },
         { titulo: 'Documento', valor: (c) => [c.tipoDocumento, c.numeroDocumento].filter(Boolean).join(' ') || '—' },
@@ -444,11 +522,12 @@ export function GestionPage() {
   if (!sesion) return null
 
   const { rol } = sesion.usuario
-  const permitidas = SECCIONES.filter((s) => s.roles.includes(rol))
+  const permitidas = SECCIONES.filter((s) => s.permitido(sesion.usuario))
   const actual = permitidas.find((s) => s.id === seccion)
   if (!actual) return <Navigate to={permitidas.length ? `/gestion/${permitidas[0].id}` : '/inicio'} replace />
 
   const esAdmin = rol === 'Administrador'
+  const puedeCambiarRoles = puedeAdministrarRolesEmpresa(sesion.usuario)
   const { token } = sesion
 
   return (
@@ -474,19 +553,10 @@ export function GestionPage() {
           ))}
         </nav>
 
-        {rol === 'Reclutador' && (
-          <aside className="aviso-versionado" role="note">
-            Como <strong>Reclutador</strong> consultás únicamente los candidatos vinculados a tus
-            procesos o a tu empresa (solo lectura). Para incorporar candidatos o registrar
-            postulaciones usá <Link to="/postulaciones">Postulaciones</Link>. La gestión de{' '}
-            <strong>Empresas</strong> la realiza la consultora (<strong>Administrador</strong>),
-            y la de <strong>Reclutadores</strong> y <strong>Puestos</strong> corresponde a{' '}
-            <strong>Empresa</strong> o <strong>Administrador</strong>.
-          </aside>
-        )}
-
         {actual.id === 'empresas' && <SeccionEmpresas token={token} />}
-        {actual.id === 'reclutadores' && <SeccionReclutadores token={token} esAdmin={esAdmin} />}
+        {actual.id === 'reclutadores' && (
+          <SeccionReclutadores token={token} esAdmin={esAdmin} puedeCambiarRoles={puedeCambiarRoles} />
+        )}
         {actual.id === 'puestos' && <SeccionPuestos token={token} esAdmin={esAdmin} />}
         {actual.id === 'candidatos' && <SeccionCandidatos token={token} puedeEditar={esAdmin} />}
       </main>

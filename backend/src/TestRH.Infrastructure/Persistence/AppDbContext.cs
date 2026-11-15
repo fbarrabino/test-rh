@@ -98,6 +98,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(r => r.Nombre).HasMaxLength(100);
             e.Property(r => r.Apellido).HasMaxLength(100);
             e.HasIndex(r => r.UsuarioId).IsUnique();
+            e.Property(r => r.RolEnEmpresa).HasMaxLength(30).HasDefaultValue(TestRH.Domain.RolesEnEmpresa.Reclutador);
             e.HasIndex(r => r.EmpresaId);
             e.HasOne<Usuario>().WithOne().HasForeignKey<Reclutador>(r => r.UsuarioId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Empresa>().WithMany().HasForeignKey(r => r.EmpresaId).OnDelete(DeleteBehavior.Restrict);
@@ -111,6 +112,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             i.Property(x => x.NombreSugerido).HasMaxLength(100);
             i.Property(x => x.ApellidoSugerido).HasMaxLength(100);
             i.Property(x => x.Codigo).HasMaxLength(40);
+            i.Property(x => x.RolEnEmpresa).HasMaxLength(30).HasDefaultValue(TestRH.Domain.RolesEnEmpresa.Reclutador);
             i.Property(x => x.Estado).HasMaxLength(20);
             i.HasIndex(x => x.Codigo).IsUnique();
             i.HasIndex(x => new { x.EmpresaId, x.Email });

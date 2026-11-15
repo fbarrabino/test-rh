@@ -389,6 +389,13 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ReclutadorIdResultante")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("RolEnEmpresa")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Reclutador");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Codigo")
@@ -526,6 +533,13 @@ namespace TestRH.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RolEnEmpresa")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Reclutador");
 
                     b.Property<Guid>("UsuarioId")
                         .HasColumnType("uuid");

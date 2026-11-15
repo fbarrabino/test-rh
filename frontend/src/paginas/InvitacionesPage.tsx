@@ -11,6 +11,7 @@ import {
 } from '../api/gestion'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
 import { AvisoError, Campo } from '../componentes/Campo'
+import { etiquetaRolEmpresa, OPCIONES_ROL_EMPRESA, puedeAdministrarRolesEmpresa } from '../sesion/roles'
 import { useSesion } from '../sesion/Sesion'
 import { errorEmail } from './validacion'
 
@@ -42,6 +43,7 @@ export function InvitacionesPage() {
   const [email, setEmail] = useState('')
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
+  const [rolEnEmpresa, setRolEnEmpresa] = useState('Reclutador')
   const [errorEmailCampo, setErrorEmailCampo] = useState<string | undefined>()
   const [enviando, setEnviando] = useState(false)
   const [revocandoId, setRevocandoId] = useState<string | null>(null)
@@ -49,6 +51,7 @@ export function InvitacionesPage() {
 
   const token = sesion?.token ?? ''
   const esAdmin = sesion?.usuario.rol === 'Administrador'
+  const puedeElegirRol = sesion ? puedeAdministrarRolesEmpresa(sesion.usuario) : false
 
   useEffect(() => {
     if (!token) return
@@ -98,12 +101,14 @@ export function InvitacionesPage() {
         email: email.trim(),
         ...(nombre.trim() ? { nombre: nombre.trim() } : {}),
         ...(apellido.trim() ? { apellido: apellido.trim() } : {}),
+        ...(puedeElegirRol && rolEnEmpresa !== 'Reclutador' ? { rolEnEmpresa } : {}),
       })
       setReciente(creada)
       setInvitaciones((prev) => [creada, ...prev])
       setEmail('')
       setNombre('')
       setApellido('')
+      setRolEnEmpresa('Reclutador')
       setMensaje(`Invitación ${creada.codigo} generada para ${creada.email}.`)
     } catch (err) {
       setErrores(err instanceof ApiError ? err.mensajes : [ERROR_INESPERADO])
@@ -201,6 +206,25 @@ export function InvitacionesPage() {
                 value={apellido}
                 onChange={(e) => setApellido(e.target.value)}
               />
+              {puedeElegirRol && (
+                <div className="campo">
+                  <label htmlFor="inv-rol">Rol en la empresa</label>
+                  <div className="campo-control">
+                    <select
+                      id="inv-rol"
+                      className="campo-select"
+                      value={rolEnEmpresa}
+                      onChange={(e) => setRolEnEmpresa(e.target.value)}
+                    >
+                      {OPCIONES_ROL_EMPRESA.map((op) => (
+                        <option key={op.valor} value={op.valor}>
+                          {op.etiqueta}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
             <div>
               <button type="submit" className="boton-primario" disabled={enviando}>
@@ -252,6 +276,7 @@ export function InvitacionesPage() {
                     {esAdmin && <th>Empresa</th>}
                     <th>Correo</th>
                     <th>Persona sugerida</th>
+                    <th>Rol</th>
                     <th>Código</th>
                     <th>Estado</th>
                     <th>Vencimiento</th>
@@ -268,6 +293,7 @@ export function InvitacionesPage() {
                         {esAdmin && <td data-etiqueta="Empresa">{inv.empresaRazonSocial}</td>}
                         <td data-etiqueta="Correo">{inv.email}</td>
                         <td data-etiqueta="Persona sugerida">{nombreCompleto || '—'}</td>
+                        <td data-etiqueta="Rol">{etiquetaRolEmpresa(inv.rolEnEmpresa)}</td>
                         <td data-etiqueta="Código">
                           <code>{inv.codigo}</code>
                         </td>

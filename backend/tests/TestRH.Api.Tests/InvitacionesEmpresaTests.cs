@@ -358,4 +358,115 @@ public sealed class InvitacionesEmpresaTests(TestRHFactory factory) : IClassFixt
         Assert.Equal(HttpStatusCode.Forbidden, (await empA.PostAsJsonAsync("/api/instrumentos", EscenarioEvaluaciones.InstrumentoFicticio("NOPE1"))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await empA.PostAsJsonAsync("/api/baterias", new CrearBateriaRequest("No", puesto.Id, [new BateriaInstrumentoEntradaDto(inst.Id, 1)]))).StatusCode);
     }
+
+    [Fact]
+    public async Task Reclutador_dueno_crea_empresa_invita_con_rol_cambia_roles_y_protege_ultimo_dueno()
+    {
+        var anon = factory.CreateClient();
+        var emailDueno = $"dueno-{Guid.NewGuid():N}@example.com";
+        var cuit = CuitUnico();
+
+        // El registro como Reclutador con razón social y CUIT crea la empresa y lo asigna como Dueño
+        var regDuenoResp = await anon.PostAsJsonAsync("/api/auth/registro", new
+        {
+            nombre = "Valeria",
+            apellido = "Dueña",
+            email = emailDueno,
+            password = "PasswordSegura1",
+            aceptaTerminos = true,
+            rol = Roles.Reclutador,
+            razonSocial = "Estudio Dueño S.A.",
+            cuit,
+        });
+        Assert.Equal(HttpStatusCode.Created, regDuenoResp.StatusCode);
+        var authDueno = (await regDuenoResp.Content.ReadFromJsonAsync<AuthResponse>())!;
+        Assert.Equal(Roles.Reclutador, authDueno.Usuario.Rol);
+        Assert.Equal(RolesEnEmpresa.Dueno, authDueno.Usuario.RolEnEmpresa);
+        Assert.NotNull(authDueno.Usuario.EmpresaId);
+        Assert.NotNull(authDueno.Usuario.ReclutadorId);
+
+        // No permite enviar código de invitación junto con creación de empresa
+        var conflictResp = await anon.PostAsJsonAsync("/api/auth/registro", new
+        {
+            nombre = "Otro",
+            apellido = "Caso",
+            email = $"ambos-{Guid.NewGuid():N}@example.com",
+            password = "PasswordSegura1",
+            aceptaTerminos = true,
+            rol = Roles.Reclutador,
+            razonSocial = "Ambas S.A.",
+            cuit = CuitUnico(),
+            codigoInvitacion = "INV-CUALQUIERA",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, conflictResp.StatusCode);
+
+        using var dueno = ClienteConToken(authDueno.Token);
+
+        // Dueño invita un Coordinador y un Reclutador estándar
+        var emailCoord = $"coord-{Guid.NewGuid():N}@example.com";
+        var invCoordResp = await dueno.PostAsJsonAsync("/api/reclutadores/invitaciones", new
+        {
+            email = emailCoord,
+            nombre = "Mateo",
+            apellido = "Coord",
+            rolEnEmpresa = RolesEnEmpresa.Coordinador,
+        });
+        Assert.Equal(HttpStatusCode.Created, invCoordResp.StatusCode);
+        var invCoord = (await invCoordResp.Content.ReadFromJsonAsync<InvitacionReclutadorDto>())!;
+        Assert.Equal(RolesEnEmpresa.Coordinador, invCoord.RolEnEmpresa);
+
+        var regCoordResp = await anon.PostAsJsonAsync("/api/auth/registro", new
+        {
+            nombre = "Mateo",
+            apellido = "Coord",
+            email = emailCoord,
+            password = "PasswordSegura1",
+            aceptaTerminos = true,
+            rol = Roles.Reclutador,
+            codigoInvitacion = invCoord.Codigo,
+        });
+        Assert.Equal(HttpStatusCode.Created, regCoordResp.StatusCode);
+        var authCoord = (await regCoordResp.Content.ReadFromJsonAsync<AuthResponse>())!;
+        Assert.Equal(RolesEnEmpresa.Coordinador, authCoord.Usuario.RolEnEmpresa);
+
+        var emailRec = $"rec-std-{Guid.NewGuid():N}@example.com";
+        var recStdResp = await dueno.PostAsJsonAsync("/api/reclutadores", new CrearReclutadorRequest(
+            null, "Lucía", "Estándar", emailRec, "PasswordSegura1"));
+        Assert.Equal(HttpStatusCode.Created, recStdResp.StatusCode);
+        var recStd = (await recStdResp.Content.ReadFromJsonAsync<ReclutadorDto>())!;
+        Assert.Equal(RolesEnEmpresa.Reclutador, recStd.RolEnEmpresa);
+
+        // Coordinador puede crear puestos y ver equipo, pero no cambiar roles (403)
+        using var coord = ClienteConToken(authCoord.Token);
+        var puestoCoord = await coord.PostAsJsonAsync("/api/puestos", new CrearPuestoRequest(null, "Analista Jr", "Descripción"));
+        Assert.Equal(HttpStatusCode.Created, puestoCoord.StatusCode);
+        var coordCambiaRol = await coord.PatchAsJsonAsync($"/api/reclutadores/{recStd.Id}/rol", new CambiarRolReclutadorRequest(RolesEnEmpresa.Coordinador));
+        Assert.Equal(HttpStatusCode.Forbidden, coordCambiaRol.StatusCode);
+
+        // Reclutador estándar recibe 403 en gestión de equipo e invitaciones
+        var loginStd = await anon.PostAsJsonAsync("/api/auth/login", new LoginRequest(emailRec, "PasswordSegura1"));
+        Assert.Equal(HttpStatusCode.OK, loginStd.StatusCode);
+        var authStd = (await loginStd.Content.ReadFromJsonAsync<AuthResponse>())!;
+        using var stdClient = ClienteConToken(authStd.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, (await stdClient.GetAsync("/api/reclutadores")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await stdClient.GetAsync("/api/reclutadores/invitaciones")).StatusCode);
+
+        // Dueño promueve a Coordinador, protege último Dueño ante autodegradación y permite cambio si hay otro Dueño
+        var promoCoord = await dueno.PatchAsJsonAsync($"/api/reclutadores/{recStd.Id}/rol", new CambiarRolReclutadorRequest(RolesEnEmpresa.Coordinador));
+        Assert.Equal(HttpStatusCode.OK, promoCoord.StatusCode);
+        Assert.Equal(RolesEnEmpresa.Coordinador, (await promoCoord.Content.ReadFromJsonAsync<ReclutadorDto>())!.RolEnEmpresa);
+
+        var autodegradarUnicoDueno = await dueno.PatchAsJsonAsync(
+            $"/api/reclutadores/{authDueno.Usuario.ReclutadorId}/rol",
+            new CambiarRolReclutadorRequest(RolesEnEmpresa.Reclutador));
+        Assert.Equal(HttpStatusCode.BadRequest, autodegradarUnicoDueno.StatusCode);
+
+        var promoDueno = await dueno.PatchAsJsonAsync($"/api/reclutadores/{recStd.Id}/rol", new CambiarRolReclutadorRequest(RolesEnEmpresa.Dueno));
+        Assert.Equal(HttpStatusCode.OK, promoDueno.StatusCode);
+
+        var degradarPrimero = await dueno.PatchAsJsonAsync(
+            $"/api/reclutadores/{authDueno.Usuario.ReclutadorId}/rol",
+            new CambiarRolReclutadorRequest(RolesEnEmpresa.Coordinador));
+        Assert.Equal(HttpStatusCode.OK, degradarPrimero.StatusCode);
+    }
 }

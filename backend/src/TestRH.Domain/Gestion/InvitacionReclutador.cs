@@ -24,6 +24,7 @@ public sealed class InvitacionReclutador
     public string? NombreSugerido { get; private set; }
     public string? ApellidoSugerido { get; private set; }
     public string Codigo { get; private set; } = "";
+    public string RolEnEmpresa { get; private set; } = RolesEnEmpresa.Reclutador;
     public string Estado { get; private set; } = EstadosInvitacion.Pendiente;
     public DateTime FechaCreacionUtc { get; private set; }
     public DateTime FechaExpiracionUtc { get; private set; }
@@ -38,7 +39,8 @@ public sealed class InvitacionReclutador
         DateTime ahoraUtc,
         string? codigo = null,
         int diasValidez = 14,
-        Guid? id = null)
+        Guid? id = null,
+        string? rolEnEmpresa = null)
     {
         if (empresaId == Guid.Empty)
             throw new ArgumentException("La empresa es obligatoria.", nameof(empresaId));
@@ -46,6 +48,8 @@ public sealed class InvitacionReclutador
             throw new ArgumentException("El correo es obligatorio.", nameof(email));
         if (diasValidez <= 0)
             throw new ArgumentOutOfRangeException(nameof(diasValidez), "La vigencia debe ser positiva.");
+        if (!string.IsNullOrWhiteSpace(rolEnEmpresa) && !RolesEnEmpresa.EsValido(rolEnEmpresa))
+            throw new ArgumentException("El rol en la empresa no es válido.", nameof(rolEnEmpresa));
 
         var codigoFinal = string.IsNullOrWhiteSpace(codigo)
             ? GenerarCodigo()
@@ -59,6 +63,7 @@ public sealed class InvitacionReclutador
             NombreSugerido = string.IsNullOrWhiteSpace(nombreSugerido) ? null : nombreSugerido.Trim(),
             ApellidoSugerido = string.IsNullOrWhiteSpace(apellidoSugerido) ? null : apellidoSugerido.Trim(),
             Codigo = codigoFinal,
+            RolEnEmpresa = RolesEnEmpresa.Normalizar(rolEnEmpresa),
             Estado = EstadosInvitacion.Pendiente,
             FechaCreacionUtc = ahoraUtc,
             FechaExpiracionUtc = ahoraUtc.AddDays(diasValidez),

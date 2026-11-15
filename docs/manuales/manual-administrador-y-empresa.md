@@ -17,9 +17,9 @@ Para ilustrar cada procedimiento se emplean datos de demostración inventados:
 - **Candidato de prueba:** *Matías Gómez* (`matias.gomez@correo.example`)
 
 ### Inicio de sesión y autogestión de empresa
-1. Ingresá a la pantalla `/login` (o a `/registro` y elegí **Soy empresa** para dar de alta tu propia organización con razón social y CUIT).
+1. Ingresá a la pantalla `/login` (o a `/registro`, elegí **Soy reclutador → Crear mi empresa (Dueño)** y completá razón social y CUIT para habilitar tu organización como Dueño).
 2. Completá tu **correo electrónico** y **contraseña**.
-3. Al confirmar, el sistema redirige a `/inicio`, donde verás accesos directos acordes a tu rol y el **menú lateral izquierdo** organizado por secciones (**Principal**, **Psicometría**, **Configuración** y, para administradores, **Administración**; en pantallas chicas se abre desde el botón **Menú** superior).
+3. Al confirmar, el sistema redirige a `/inicio`, donde verás accesos directos acordes a tu rol y el **menú lateral izquierdo** organizado por secciones (**Principal**, **Psicometría**, **Gestión** y, para administradores, **Administración**; en pantallas chicas se abre desde el botón **Menú** superior).
 
 ---
 
@@ -28,7 +28,7 @@ Para ilustrar cada procedimiento se emplean datos de demostración inventados:
 El **Administrador** es responsable de habilitar empresas clientes, administrar cuentas de reclutadores cuando se requiere soporte centralizado, atender solicitudes de derechos sobre datos personales y auditar la actividad del sistema.
 
 ### 2.1 Alta, edición y estado de Empresas
-1. En el menú lateral (**Configuración**), seleccioná **Empresas** (`/gestion/empresas`).
+1. En el menú lateral (**Gestión**), seleccioná **Empresas** (`/gestion/empresas`).
 2. Hacé clic en **Nueva empresa**.
 3. Completá **Razón social** (por ejemplo, *Norte Logística S.R.L.*) y **CUIT** (`30-71122334-9`). De forma opcional podés completar **Correo de acceso empresa (opcional)** y **Contraseña inicial empresa (opcional)** para habilitar en el mismo paso una cuenta con rol `Empresa`, o dejarlos vacíos si solo vas a dar de alta la organización.
 4. Para actualizar la razón social o el CUIT, utilizá el botón **Editar** en la fila correspondiente.
@@ -37,12 +37,12 @@ El **Administrador** es responsable de habilitar empresas clientes, administrar 
 > **Nota operativa:** Una empresa dada de baja conserva su historial de evaluaciones y auditoría, pero impide nuevas operaciones por parte de sus usuarios mientras permanezca inactiva.
 
 ### 2.2 Alta, gestión e invitaciones de Reclutadores (vista global)
-1. Ingresá a **Configuración → Reclutadores** (`/gestion/reclutadores`).
+1. Ingresá a **Gestión → Equipo y reclutadores** (`/gestion/reclutadores`).
 2. Hacé clic en **Nuevo reclutador**.
 3. Elegí la **Empresa** asociada (por ejemplo, *Norte Logística S.R.L.*), ingresá el nombre completo, correo electrónico y contraseña inicial, y confirmá.
 4. Desde la misma tabla podés buscar (`Buscar...`), incluir cuentas inactivas con **Mostrar de baja**, editar datos o ejecutar **Dar de baja** / **Reactivar** sobre cualquier reclutador.
 5. Debajo del listado principal, el panel **Reclutadores independientes sin empresa** muestra a quienes se registraron por su cuenta; elegí una empresa activa en su fila y hacé clic en **Vincular a empresa** para asociarlos conservando sus candidatos y postulaciones previas.
-6. También podés emitir o revocar códigos y enlaces de invitación (`INV-XXXXXXXX`) para cualquier empresa activa desde **Configuración → Invitaciones** (`/invitaciones`).
+6. También podés emitir o revocar códigos y enlaces de invitación (`INV-XXXXXXXX`) para cualquier empresa activa desde **Gestión → Invitaciones** (`/invitaciones`).
 
 ### 2.3 Gestión de solicitudes de derechos sobre datos personales
 Las personas candidatas pueden presentar solicitudes de acceso, rectificación o supresión/anonimización de sus datos personales desde su perfil.
@@ -64,18 +64,18 @@ Las personas candidatas pueden presentar solicitudes de acceso, rectificación o
 
 ---
 
-## 3. Guía para el rol Empresa
+## 3. Guía para Dueño / Coordinador / Empresa
 
-El rol **Empresa** dirige el equipo de reclutadores de su organización, invita nuevos reclutadores por código o enlace, define puestos de trabajo con sus perfiles dimensionales esperados y supervisa el avance general de sus procesos y evaluaciones. Podés crear una cuenta directamente desde `/registro` eligiendo **Soy empresa**, o recibir una cuenta creada por el Administrador.
+Los reclutadores con rol **Dueño** o **Coordinador** (y las cuentas **Empresa**) administran el equipo de su organización, invitan nuevos reclutadores por código o enlace, y definen puestos de trabajo con sus perfiles dimensionales esperados. Podés crear una cuenta directamente desde `/registro` eligiendo **Soy reclutador → Crear mi empresa (Dueño)**, o recibir una cuenta creada por el Administrador.
 
 ### 3.1 Gestión e invitaciones de reclutadores propios
-1. Ingresá a **Configuración → Reclutadores** (`/gestion/reclutadores`) para administrar el equipo ya vinculado o dar de alta una cuenta directa con contraseña inicial.
-2. Para invitar a un reclutador a unirse con su propia cuenta, entrá a **Configuración → Invitaciones** (`/invitaciones`), completá el correo (y nombre/apellido sugeridos opcionales) y presioná **Generar invitación**.
+1. Ingresá a **Gestión → Equipo y reclutadores** (`/gestion/reclutadores`) para administrar el equipo ya vinculado, cambiar roles (`Dueño`, `Coordinador`, `Reclutador`) o dar de alta una cuenta directa con contraseña inicial.
+2. Para invitar a un reclutador a unirse con su propia cuenta, entrá a **Gestión → Invitaciones** (`/invitaciones`), completá el correo, seleccioná el rol sugerido y presioná **Generar invitación**.
 3. Compartí el **código** (`INV-XXXXXXXX`) o el **enlace directo** (`/registro?invitacion=CODIGO`) usando los botones **Copiar código** o **Copiar enlace**. Si la invitación ya no es necesaria mientras sigue **Pendiente**, podés cancelarla con **Revocar**.
 4. La persona invitada puede registrarse directamente desde ese enlace o, si ya tiene cuenta de reclutador independiente, aceptar o rechazar la invitación desde su pantalla `/inicio`.
 
 ### 3.2 Alta y administración de Puestos
-1. Ingresá a **Configuración → Puestos** (`/gestion/puestos`).
+1. Ingresá a **Gestión → Puestos y perfiles** (`/gestion/puestos`).
 2. Hacé clic en **Nuevo puesto**.
 3. Ingresá el **Título del puesto** (ej. *Coordinador de Operaciones*), descripción resumida y confirmá (nace activo).
 4. Desde el listado podés editar el puesto, usar **Mostrar de baja** para consultar puestos previos o ejecutar **Dar de baja** / **Reactivar**.
@@ -83,7 +83,7 @@ El rol **Empresa** dirige el equipo de reclutadores de su organización, invita 
 ### 3.3 Configuración del perfil requerido del puesto
 Cada puesto define los niveles esperados por dimensión psicológica para contrastar los resultados obtenidos por las personas evaluadas:
 
-1. En **Configuración → Puestos**, localizá el puesto deseado y hacé clic en **Perfil del puesto** (`/gestion/puestos/:id/perfil`).
+1. En **Gestión → Puestos y perfiles**, localizá el puesto deseado y hacé clic en **Perfil del puesto** (`/gestion/puestos/:id/perfil`).
 2. Para cada dimensión evaluada por los instrumentos de la empresa, asigná:
    - **Percentil mínimo esperado** (valor de `1` a `99`, calculado según el baremo vigente del instrumento).
    - **Peso o relevancia** de la dimensión en la lectura comparativa del puesto.

@@ -93,7 +93,8 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
                 x.r.Nombre,
                 x.r.Apellido,
                 x.u.Email ?? "",
-                x.r.Activo))
+                x.r.Activo,
+                x.r.RolEnEmpresa))
             .ToListAsync(ct);
 
         return new PaginadoDto<ReclutadorDto>(items, total, page, pageSize);
@@ -117,7 +118,8 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
                    r.Nombre,
                    r.Apellido,
                    u.Email ?? "",
-                   r.Activo))
+                   r.Activo,
+                   r.RolEnEmpresa))
             .FirstOrDefaultAsync(ct);
 
     public Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default)
@@ -125,6 +127,16 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
         db.Reclutadores.Add(reclutador);
         return Task.CompletedTask;
     }
+
+    public Task<int> ContarDuenosActivosEmpresaAsync(
+        Guid empresaId,
+        Guid? excluirReclutadorId = null,
+        CancellationToken ct = default) =>
+        db.Reclutadores.AsNoTracking().CountAsync(r =>
+            r.EmpresaId == empresaId
+            && r.Activo
+            && r.RolEnEmpresa == RolesEnEmpresa.Dueno
+            && (excluirReclutadorId == null || r.Id != excluirReclutadorId.Value), ct);
 
     public async Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(
         int page,
@@ -299,7 +311,8 @@ public sealed class GestionRepositorio(AppDbContext db) : IGestionRepositorio
             inv.Codigo,
             inv.CalcularEstadoEfectivo(ahoraUtc),
             inv.FechaCreacionUtc,
-            inv.FechaExpiracionUtc);
+            inv.FechaExpiracionUtc,
+            inv.RolEnEmpresa);
 
     // ---------- Puestos y Perfil Requerido (GES-03) ----------
 

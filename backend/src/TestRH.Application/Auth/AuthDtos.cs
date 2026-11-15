@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TestRH.Domain;
 
 namespace TestRH.Application.Auth;
 
@@ -22,7 +23,8 @@ public sealed record InvitacionUsuarioDto(
     Guid EmpresaId,
     string EmpresaRazonSocial,
     string Codigo,
-    DateTime FechaExpiracionUtc);
+    DateTime FechaExpiracionUtc,
+    string RolEnEmpresa = RolesEnEmpresa.Reclutador);
 
 public sealed record UsuarioDto(
     Guid Id,
@@ -32,7 +34,8 @@ public sealed record UsuarioDto(
     Guid? EmpresaId = null,
     Guid? ReclutadorId = null,
     Guid? CandidatoId = null,
-    IReadOnlyList<InvitacionUsuarioDto>? InvitacionesPendientes = null);
+    IReadOnlyList<InvitacionUsuarioDto>? InvitacionesPendientes = null,
+    string? RolEnEmpresa = null);
 
 public sealed record AuthResponse(string Token, DateTime ExpiraEn, UsuarioDto Usuario);
 

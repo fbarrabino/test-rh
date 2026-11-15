@@ -331,8 +331,10 @@ export const crearBateria = (token: string, datos: CrearBateriaRequest) =>
 export const listarCandidatosAsignables = (token: string) =>
   pedirAuth<CandidatoAsignableDto[]>(token, '/api/candidatos')
 
-export const listarEvaluacionesReclutador = (token: string) =>
-  pedirAuth<EvaluacionResumenReclutadorDto[]>(token, '/api/evaluaciones')
+export const listarEvaluacionesReclutador = (token: string, candidatoId?: string) => {
+  const qs = candidatoId ? `?candidatoId=${encodeURIComponent(candidatoId)}` : ''
+  return pedirAuth<EvaluacionResumenReclutadorDto[]>(token, `/api/evaluaciones${qs}`)
+}
 
 export const asignarEvaluacion = (
   token: string,

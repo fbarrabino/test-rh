@@ -31,6 +31,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> opciones, TimeProvider 
     public const string ClaimEmpresaId = "empresa_id";
     public const string ClaimReclutadorId = "reclutador_id";
     public const string ClaimCandidatoId = "candidato_id";
+    public const string ClaimRolEnEmpresa = "rol_empresa";
 
     public TokenEmitido Emitir(UsuarioDto usuario)
     {
@@ -48,6 +49,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> opciones, TimeProvider 
         if (usuario.EmpresaId is { } empId) claims.Add(new Claim(ClaimEmpresaId, empId.ToString()));
         if (usuario.ReclutadorId is { } recId) claims.Add(new Claim(ClaimReclutadorId, recId.ToString()));
         if (usuario.CandidatoId is { } candId) claims.Add(new Claim(ClaimCandidatoId, candId.ToString()));
+        if (!string.IsNullOrWhiteSpace(usuario.RolEnEmpresa)) claims.Add(new Claim(ClaimRolEnEmpresa, usuario.RolEnEmpresa));
 
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {

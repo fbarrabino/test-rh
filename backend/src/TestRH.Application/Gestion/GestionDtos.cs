@@ -1,3 +1,5 @@
+using TestRH.Domain;
+
 namespace TestRH.Application.Gestion;
 
 public sealed record PaginadoDto<T>(
@@ -29,20 +31,25 @@ public sealed record ReclutadorDto(
     string Nombre,
     string Apellido,
     string Email,
-    bool Activo);
+    bool Activo,
+    string RolEnEmpresa = RolesEnEmpresa.Reclutador);
 
 public sealed record CrearReclutadorRequest(
     Guid? EmpresaId,
     string Nombre,
     string Apellido,
     string Email,
-    string Password);
+    string Password,
+    string? RolEnEmpresa = null);
 
 public sealed record EditarReclutadorRequest(
     string Nombre,
-    string Apellido);
+    string Apellido,
+    string? RolEnEmpresa = null);
 
 public sealed record CambiarEstadoReclutadorRequest(bool Activo);
+
+public sealed record CambiarRolReclutadorRequest(string RolEnEmpresa);
 
 public sealed record ReclutadorIndependienteDto(
     Guid UsuarioId,
@@ -52,7 +59,8 @@ public sealed record ReclutadorIndependienteDto(
 
 public sealed record VincularReclutadorRequest(
     Guid UsuarioId,
-    Guid EmpresaId);
+    Guid EmpresaId,
+    string? RolEnEmpresa = null);
 
 public sealed record UsuarioReclutadorParaVincular(
     Guid UsuarioId,
@@ -72,13 +80,15 @@ public sealed record InvitacionReclutadorDto(
     string Codigo,
     string Estado,
     DateTime FechaCreacionUtc,
-    DateTime FechaExpiracionUtc);
+    DateTime FechaExpiracionUtc,
+    string RolEnEmpresa = RolesEnEmpresa.Reclutador);
 
 public sealed record CrearInvitacionReclutadorRequest(
     Guid? EmpresaId,
     string Email,
     string? Nombre = null,
-    string? Apellido = null);
+    string? Apellido = null,
+    string? RolEnEmpresa = null);
 
 public sealed record AceptarInvitacionRequest(string Codigo);
 

@@ -15,6 +15,7 @@ export type ReclutadorDto = {
   apellido: string
   email: string
   activo: boolean
+  rolEnEmpresa?: string
 }
 
 export type ReclutadorIndependienteDto = {
@@ -35,6 +36,7 @@ export type InvitacionReclutadorDto = {
   estado: string
   fechaCreacionUtc: string
   fechaExpiracionUtc: string
+  rolEnEmpresa?: string
 }
 
 export type PuestoDto = {
@@ -194,12 +196,17 @@ export const listarReclutadores = (token: string, page: number, q?: string, incl
   )
 export const crearReclutador = (
   token: string,
-  datos: { empresaId?: string; nombre: string; apellido: string; email: string; password: string },
+  datos: { empresaId?: string; nombre: string; apellido: string; email: string; password: string; rolEnEmpresa?: string },
 ) => pedirAuth<ReclutadorDto>(token, '/api/reclutadores', json('POST', datos))
-export const editarReclutador = (token: string, id: string, datos: { nombre: string; apellido: string }) =>
-  pedirAuth<ReclutadorDto>(token, `/api/reclutadores/${id}`, json('PUT', datos))
+export const editarReclutador = (
+  token: string,
+  id: string,
+  datos: { nombre: string; apellido: string; rolEnEmpresa?: string },
+) => pedirAuth<ReclutadorDto>(token, `/api/reclutadores/${id}`, json('PUT', datos))
 export const cambiarEstadoReclutador = (token: string, id: string, activo: boolean) =>
   pedirAuth<ReclutadorDto>(token, `/api/reclutadores/${id}/estado`, json('PATCH', { activo }))
+export const cambiarRolReclutador = (token: string, id: string, rolEnEmpresa: string) =>
+  pedirAuth<ReclutadorDto>(token, `/api/reclutadores/${id}/rol`, json('PATCH', { rolEnEmpresa }))
 
 export const listarPuestos = (
   token: string,
@@ -225,6 +232,8 @@ export const guardarPerfilPuesto = (token: string, id: string, perfil: PuestoDim
 
 export const listarCandidatos = (token: string, page: number, q?: string, pageSize?: number) =>
   pedirAuth<Paginado<CandidatoDto>>(token, `/api/candidatos?${pagina(page, q, pageSize)}`)
+export const obtenerCandidato = (token: string, id: string) =>
+  pedirAuth<CandidatoDto>(token, `/api/candidatos/${id}`)
 export const crearCandidato = (
   token: string,
   datos: {
@@ -244,15 +253,17 @@ export const listarReclutadoresIndependientes = (token: string, page: number, q 
   return pedirAuth<Paginado<ReclutadorIndependienteDto>>(token, `/api/reclutadores/independientes?${params.toString()}`)
 }
 
-export const vincularReclutador = (token: string, datos: { usuarioId: string; empresaId: string }) =>
-  pedirAuth<ReclutadorDto>(token, '/api/reclutadores/vincular', json('POST', datos))
+export const vincularReclutador = (
+  token: string,
+  datos: { usuarioId: string; empresaId: string; rolEnEmpresa?: string },
+) => pedirAuth<ReclutadorDto>(token, '/api/reclutadores/vincular', json('POST', datos))
 
 export const listarInvitacionesReclutador = (token: string) =>
   pedirAuth<InvitacionReclutadorDto[]>(token, '/api/reclutadores/invitaciones')
 
 export const crearInvitacionReclutador = (
   token: string,
-  datos: { empresaId?: string; email: string; nombre?: string; apellido?: string },
+  datos: { empresaId?: string; email: string; nombre?: string; apellido?: string; rolEnEmpresa?: string },
 ) => pedirAuth<InvitacionReclutadorDto>(token, '/api/reclutadores/invitaciones', json('POST', datos))
 
 export const revocarInvitacionReclutador = (token: string, id: string) =>
@@ -276,9 +287,12 @@ export const editarCandidato = (
 export const listarPostulaciones = (
   token: string,
   page: number,
-  filtros?: { puestoId?: string; candidatoId?: string; estado?: string },
+  filtros?: { puestoId?: string; candidatoId?: string; estado?: string; pageSize?: number },
 ) => {
-  const params = new URLSearchParams({ page: String(page), pageSize: String(TAMANO_PAGINA) })
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(filtros?.pageSize ?? TAMANO_PAGINA),
+  })
   if (filtros?.puestoId) params.set('puestoId', filtros.puestoId)
   if (filtros?.candidatoId) params.set('candidatoId', filtros.candidatoId)
   if (filtros?.estado) params.set('estado', filtros.estado)

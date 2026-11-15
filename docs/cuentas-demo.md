@@ -43,17 +43,18 @@ Al iniciar `TestRH.Api`, el sembrador crea o actualiza automáticamente todas la
 
 | Nombre | Empresa | Correo | Contraseña | Qué permite probar |
 |---|---|---|---|---|
-| Reclutadora Demo | Empresa Demo S.A. | `reclutadordemo@gmail.com` | `Hola1234` | Reclutador principal: 2 puestos, baterías, 6 candidatos propios, tablero, evaluaciones con informe IA, reporte devolutivo, solicitud ARCO y reuniones. |
-| Marcos Paz | Empresa Demo S.A. | `marcosdemo@gmail.com` | `Hola1234` | Segundo reclutador dentro de la misma empresa (comparte puestos de Empresa Demo; atiende a Mateo y Tomás). |
-| Lucía Vera | Norte Logística Demo S.R.L. | `luciademo@gmail.com` | `Hola1234` | Reclutadora de otra empresa: solo ve el puesto *Supervisor de Depósito (demo)* y al candidato Diego Acosta. |
+| Reclutadora Demo | Empresa Demo S.A. | `reclutadordemo@gmail.com` | `Hola1234` | **Dueño** de Empresa Demo: gestiona equipo, invitaciones, roles, 2 puestos, baterías, 6 candidatos propios, tablero, evaluaciones con informe IA, reporte devolutivo y reuniones. |
+| Marcos Paz | Empresa Demo S.A. | `marcosdemo@gmail.com` | `Hola1234` | Reclutador estándar dentro de la misma empresa (comparte puestos de Empresa Demo; atiende a Mateo y Tomás). |
+| Lucía Vera | Norte Logística Demo S.R.L. | `luciademo@gmail.com` | `Hola1234` | **Dueño** de Norte Logística: gestiona su equipo/puestos y solo ve el puesto *Supervisor de Depósito (demo)* y al candidato Diego Acosta. |
 | Sofía Méndez | *Independiente (sin empresa)* | `independientedemo@gmail.com` | `Hola1234` | Trabaja con *Puesto general* y su candidato Bruno Silva; tiene la invitación pendiente **`INV-DEMO2026`** de *Empresa Demo S.A.* en `/inicio` para aceptar o rechazar al instante (o puede vincularse desde Admin). |
 
 ---
 
 ## Flujos nuevos para demostrar en vivo
 
-- **Alta autogestionada de empresa:** en `/registro`, elegí la pestaña **Soy empresa**, completá razón social y CUIT válido y quedás habilitado como director de la nueva organización.
-- **Invitación de reclutadores (`/invitaciones`):** con `empresademo@gmail.com` (o `admindemo@gmail.com`), podés generar códigos `INV-XXXXXXXX` y enlaces `/registro?invitacion=CODIGO`, copiarlos o revocarlos.
+- **Alta autogestionada de empresa como reclutador Dueño:** en `/registro`, elegí **Soy reclutador** → **Crear mi empresa (Dueño)**, completá razón social y CUIT válido y quedás habilitado como Dueño para operar y armar tu equipo.
+- **Roles de equipo e invitación de reclutadores (`/invitaciones` y **Gestión → Equipo y reclutadores**):** con `reclutadordemo@gmail.com` (Dueño) o `empresademo@gmail.com`, podés generar códigos `INV-XXXXXXXX` con rol sugerido (`Reclutador`, `Coordinador` o `Dueño`), enlaces `/registro?invitacion=CODIGO`, y cambiar roles desde la tabla del equipo.
+- **Perfil completo del candidato (`/candidatos/:id`):** hacé clic sobre cualquier candidato en Gestión, Postulaciones, Tablero o Evaluaciones para ver sus datos, postulaciones, evaluaciones y reuniones en un solo lugar.
 - **Aceptar invitación como reclutador independiente:** con `independientedemo@gmail.com`, en `/inicio` aparece el recuadro **Unirme a una empresa** con la invitación `INV-DEMO2026` lista para probar **Aceptar y unirme** (renueva la sesión automáticamente) o **Rechazar**.
 
 ---

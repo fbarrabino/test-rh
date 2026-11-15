@@ -16,10 +16,10 @@ public sealed class EvaluacionesController(EvaluacionService servicio) : Control
     [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador},{Roles.Empresa}")]
     [HttpGet("evaluaciones")]
     [ProducesResponseType<IReadOnlyList<EvaluacionResumenReclutadorDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListarEvaluaciones(CancellationToken ct)
+    public async Task<IActionResult> ListarEvaluaciones([FromQuery] Guid? candidatoId = null, CancellationToken ct = default)
     {
         if (!TryUsuarioId(out var usuarioId)) return Unauthorized();
-        return Ok(await servicio.ListarParaReclutadorAsync(usuarioId, User.IsInRole(Roles.Administrador), ct));
+        return Ok(await servicio.ListarParaReclutadorAsync(usuarioId, User.IsInRole(Roles.Administrador), ct, candidatoId));
     }
 
     [Authorize(Roles = $"{Roles.Reclutador},{Roles.Administrador}")]

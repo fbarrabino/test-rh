@@ -20,6 +20,8 @@ public interface IGestionRepositorio
     Task AgregarReclutadorAsync(Reclutador reclutador, CancellationToken ct = default);
     Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(int page, int pageSize, string? busqueda = null, CancellationToken ct = default);
     Task<UsuarioReclutadorParaVincular?> ObtenerUsuarioReclutadorParaVincularAsync(Guid usuarioId, CancellationToken ct = default);
+    Task<int> ContarDuenosActivosEmpresaAsync(Guid empresaId, Guid? excluirReclutadorId = null, CancellationToken ct = default) =>
+        Task.FromResult(1);
 
     // Invitaciones a reclutadores
     Task<IReadOnlyList<InvitacionReclutadorDto>> ListarInvitacionesAsync(Guid? empresaIdFiltro, DateTime ahoraUtc, CancellationToken ct = default) =>

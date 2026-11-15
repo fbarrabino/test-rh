@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { logout, type Usuario } from '../api/auth'
+import { etiquetaRolEmpresa, puedeGestionarEquipoEmpresa } from '../sesion/roles'
 import { useSesion } from '../sesion/Sesion'
 import { Marca } from './AuthLayout'
 
@@ -22,9 +23,10 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
 
   const esGestion =
     usuario.rol === 'Reclutador' || usuario.rol === 'Empresa' || usuario.rol === 'Administrador'
-  const esEmpresa = usuario.rol === 'Empresa'
   const esAdmin = usuario.rol === 'Administrador'
+  const esEmpresa = usuario.rol === 'Empresa'
   const esReclutador = usuario.rol === 'Reclutador'
+  const puedeEquipoEmpresa = puedeGestionarEquipoEmpresa(usuario)
 
   function cerrarSesion() {
     if (sesion?.token) void logout(sesion.token).catch(() => {})
@@ -63,7 +65,7 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
           ],
         },
         {
-          titulo: 'Configuración',
+          titulo: 'Gestión',
           enlaces: [
             ...(esAdmin
               ? [
@@ -74,11 +76,11 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
                   },
                 ]
               : []),
-            ...(esAdmin || esEmpresa
+            ...(puedeEquipoEmpresa
               ? [
                   {
                     to: '/gestion/reclutadores',
-                    etiqueta: esEmpresa ? 'Equipo y reclutadores' : 'Reclutadores',
+                    etiqueta: esAdmin ? 'Reclutadores' : 'Equipo y reclutadores',
                     activo: pathname.startsWith('/gestion/reclutadores'),
                   },
                   {
@@ -98,7 +100,7 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
                   {
                     to: '/gestion/candidatos',
                     etiqueta: 'Candidatos',
-                    activo: pathname.startsWith('/gestion/candidatos'),
+                    activo: pathname.startsWith('/gestion/candidatos') || pathname.startsWith('/candidatos/'),
                   },
                 ]
               : []),
@@ -157,7 +159,14 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
     ? `Dirección · ${usuario.nombre}`
     : esReclutador && !usuario.empresaId
       ? 'Reclutador independiente'
-      : 'Panel de selección'
+      : esReclutador && usuario.rolEnEmpresa
+        ? `${etiquetaRolEmpresa(usuario.rolEnEmpresa)} · Selección`
+        : 'Panel de selección'
+
+  const insigniaUsuario =
+    esReclutador && usuario.empresaId && usuario.rolEnEmpresa && usuario.rolEnEmpresa !== 'Reclutador'
+      ? `Reclutador · ${etiquetaRolEmpresa(usuario.rolEnEmpresa)}`
+      : usuario.rol
 
   return (
     <>
@@ -180,7 +189,7 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
           </div>
 
           <div className="inicio-usuario">
-            <span className="inicio-insignia">{usuario.rol}</span>
+            <span className="inicio-insignia">{insigniaUsuario}</span>
             <span className="inicio-correo" title={usuario.email}>
               {usuario.email}
             </span>
@@ -208,9 +217,9 @@ export function BarraNavegacion({ usuario }: { usuario: Usuario }) {
           <Link to="/inicio" className="marca-enlace" onClick={() => setMenuAbierto(false)}>
             <Marca />
           </Link>
-          {esEmpresa && usuario.nombre && (
+          {puedeEquipoEmpresa && !esAdmin && usuario.nombre && (
             <p className="barra-lateral-subtexto" title={usuario.nombre}>
-              Dirección general · {usuario.nombre}
+              {esEmpresa ? `Dirección · ${usuario.nombre}` : `${etiquetaRolEmpresa(usuario.rolEnEmpresa)} · ${usuario.nombre}`}
             </p>
           )}
         </div>

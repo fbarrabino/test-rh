@@ -210,9 +210,8 @@ export function EvaluacionesReclutadorPage() {
 
         {sesion.usuario.rol === 'Empresa' ? (
           <aside className="aviso-versionado" role="note">
-            Modo supervisión ({sesion.usuario.nombre || 'Empresa'}): la asignación de cuestionarios
-            corresponde a los reclutadores de tu equipo o al <strong>Administrador</strong>. Podés
-            revisar puntajes, contrastes contra el puesto e informes IA de cada evaluación.
+            Consultá las evaluaciones, puntajes, contrastes contra el perfil del puesto e informes
+            IA de tu organización.
           </aside>
         ) : (
         <section className="panel-bloque" aria-label="Asignar evaluación">
@@ -361,7 +360,13 @@ export function EvaluacionesReclutadorPage() {
                     <div>
                       <span className="codigo-pastilla">{ev.bateriaNombre}</span>
                       <h3>
-                        {ev.candidatoNombreCompleto}{' '}
+                        {sesion.usuario.rol !== 'Empresa' && ev.candidatoId ? (
+                          <Link to={`/candidatos/${ev.candidatoId}`} className="enlace-candidato">
+                            {ev.candidatoNombreCompleto}
+                          </Link>
+                        ) : (
+                          ev.candidatoNombreCompleto
+                        )}{' '}
                         <span className="inicio-correo">({ev.candidatoEmail})</span>
                       </h3>
                     </div>

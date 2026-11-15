@@ -80,7 +80,7 @@ public sealed class IdentidadService(
         if (usuario is null)
             return new ResultadoCreacion(null, errores);
 
-        var reclutador = Reclutador.Crear(usuario.Id, empresa.Id, nombre, apellido);
+        var reclutador = Reclutador.Crear(usuario.Id, empresa.Id, nombre, apellido, rolEnEmpresa: invitacion.RolEnEmpresa);
         db.Reclutadores.Add(reclutador);
         invitacion.Aceptar(reclutador.Id, ahora);
         db.BitacorasAuditoria.Add(BitacoraAuditoria.Crear(
@@ -101,7 +101,48 @@ public sealed class IdentidadService(
                 Roles.Reclutador,
                 reclutador.Nombre,
                 EmpresaId: empresa.Id,
-                ReclutadorId: reclutador.Id),
+                ReclutadorId: reclutador.Id,
+                RolEnEmpresa: reclutador.RolEnEmpresa),
+            []);
+    }
+
+    public async Task<ResultadoCreacion> RegistrarReclutadorConEmpresaAsync(
+        string email, string password, string nombre, string apellido, string razonSocial, string cuitNormalizado, CancellationToken ct)
+    {
+        if (await db.Empresas.IgnoreQueryFilters().AnyAsync(e => e.Cuit == cuitNormalizado, ct))
+            return new ResultadoCreacion(null, ["Ya existe una empresa registrada con ese CUIT."]);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var (usuario, errores) = await CrearUsuarioConNombreAsync(email, password, Roles.Reclutador, nombre, apellido);
+        if (usuario is null)
+            return new ResultadoCreacion(null, errores);
+
+        var ahora = DateTime.UtcNow;
+        var empresa = Empresa.Crear(razonSocial, cuitNormalizado, ahora, usuario.Id);
+        var reclutador = Reclutador.Crear(usuario.Id, empresa.Id, nombre, apellido, rolEnEmpresa: RolesEnEmpresa.Dueno);
+        db.Empresas.Add(empresa);
+        db.Reclutadores.Add(reclutador);
+        db.BitacorasAuditoria.Add(BitacoraAuditoria.Crear(
+            usuario.Id,
+            ahora,
+            AccionesAuditoria.Creacion,
+            nameof(Empresa),
+            empresa.Id,
+            "Operacion=AutoregistroReclutadorDuenoEmpresa"));
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return new ResultadoCreacion(
+            new UsuarioDto(
+                usuario.Id,
+                email,
+                Roles.Reclutador,
+                reclutador.Nombre,
+                EmpresaId: empresa.Id,
+                ReclutadorId: reclutador.Id,
+                RolEnEmpresa: reclutador.RolEnEmpresa),
             []);
     }
 
@@ -233,7 +274,7 @@ public sealed class IdentidadService(
         var reclutador = await db.Reclutadores
             .AsNoTracking()
             .Where(r => r.UsuarioId == usuario.Id)
-            .Select(r => new { r.Id, r.EmpresaId, r.Nombre })
+            .Select(r => new { r.Id, r.EmpresaId, r.Nombre, r.RolEnEmpresa })
             .FirstOrDefaultAsync(ct);
 
         var empresa = await db.Empresas
@@ -260,6 +301,9 @@ public sealed class IdentidadService(
                 ? recClaim
                 : null);
 
+        string? rolEnEmpresa = reclutador?.RolEnEmpresa
+            ?? claims.FirstOrDefault(c => c.Type == Auth.JwtTokenService.ClaimRolEnEmpresa)?.Value;
+
         IReadOnlyList<InvitacionUsuarioDto>? invitacionesPendientes = null;
         if (rol == Roles.Reclutador && reclutador is null && empresaId is null && !string.IsNullOrWhiteSpace(usuario.Email))
         {
@@ -277,7 +321,8 @@ public sealed class IdentidadService(
                                    i.EmpresaId,
                                    e.RazonSocial,
                                    i.Codigo,
-                                   i.FechaExpiracionUtc))
+                                   i.FechaExpiracionUtc,
+                                   i.RolEnEmpresa))
                 .ToListAsync(ct);
             if (lista.Count > 0) invitacionesPendientes = lista;
         }
@@ -290,6 +335,7 @@ public sealed class IdentidadService(
             EmpresaId: empresaId,
             ReclutadorId: reclutadorId,
             CandidatoId: candidato?.Id,
-            InvitacionesPendientes: invitacionesPendientes);
+            InvitacionesPendientes: invitacionesPendientes,
+            RolEnEmpresa: rolEnEmpresa);
     }
 }

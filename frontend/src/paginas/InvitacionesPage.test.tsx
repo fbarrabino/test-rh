@@ -37,7 +37,7 @@ const INV_PENDIENTE = {
 }
 
 describe('Navegación lateral por secciones y roles', () => {
-  it('agrupa enlaces en Principal, Psicometría y Configuración con un único botón Cerrar sesión', async () => {
+  it('agrupa enlaces en Principal, Psicometría y Gestión con un único botón Cerrar sesión', async () => {
     sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_EMPRESA))
     mockFetch(json([INV_PENDIENTE]))
 
@@ -46,7 +46,7 @@ describe('Navegación lateral por secciones y roles', () => {
     const nav = await screen.findByRole('navigation', { name: 'Navegación principal' })
     expect(within(nav).getByText('Principal')).toBeInTheDocument()
     expect(within(nav).getByText('Psicometría')).toBeInTheDocument()
-    expect(within(nav).getByText('Configuración')).toBeInTheDocument()
+    expect(within(nav).getByText('Gestión')).toBeInTheDocument()
     expect(within(nav).queryByText('Administración')).not.toBeInTheDocument()
 
     expect(within(nav).getByRole('link', { name: 'Evaluaciones' })).toHaveAttribute('href', '/evaluaciones')
@@ -60,7 +60,7 @@ describe('Navegación lateral por secciones y roles', () => {
     expect(toggleMovil).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('muestra la sección Administración para Administrador y los módulos de Gestión en Configuración', async () => {
+  it('muestra la sección Administración para Administrador y los módulos de Gestión', async () => {
     sessionStorage.setItem(CLAVE_SESION, JSON.stringify(SESION_ADMIN))
     mockFetch(json([]), json({ items: [], total: 0, page: 1, pageSize: 100 }))
 
@@ -124,6 +124,44 @@ describe('Invitaciones de reclutadores (GES-12)', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Se revocó la invitación para nuevo.rec@gmail.com')
     expect(screen.getByText('Revocada')).toBeInTheDocument()
+  })
+
+  it('el Reclutador Dueño ve Gestión e Invitaciones y elige rol Coordinador al invitar', async () => {
+    const sesionDueno = {
+      ...SESION,
+      usuario: {
+        ...SESION.usuario,
+        rol: 'Reclutador',
+        rolEnEmpresa: 'Dueno',
+        empresaId: 'emp-1',
+        reclutadorId: 'rec-dueno',
+      },
+    }
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesionDueno))
+    const invCreada = {
+      ...INV_PENDIENTE,
+      id: 'inv-coord',
+      email: 'coord.nuevo@gmail.com',
+      codigo: 'INV-COORD1',
+      rolEnEmpresa: 'Coordinador',
+    }
+    const fetchFalso = mockFetch(json([]), json(invCreada, 201))
+
+    const usuario = renderApp('/invitaciones')
+    const nav = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    expect(within(nav).getByText('Gestión')).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Equipo y reclutadores' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Candidatos' })).toBeInTheDocument()
+
+    await usuario.type(screen.getByLabelText('Correo de la persona invitada'), 'coord.nuevo@gmail.com')
+    await usuario.selectOptions(screen.getByLabelText('Rol en la empresa'), 'Coordinador')
+    await usuario.click(screen.getByRole('button', { name: 'Generar invitación' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Invitación INV-COORD1 generada')
+    expect(cuerpoEnviado(fetchFalso, 1)).toEqual({
+      email: 'coord.nuevo@gmail.com',
+      rolEnEmpresa: 'Coordinador',
+    })
   })
 })
 

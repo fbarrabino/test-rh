@@ -229,9 +229,17 @@ export function TableroPage() {
                   {filas.map((f) => (
                     <tr key={f.postulacionId}>
                       <td>
-                        <strong>
-                          {[f.candidatoApellido, f.candidatoNombre].filter(Boolean).join(', ') || 'Sin nombre'}
-                        </strong>
+                        {sesion.usuario.rol !== 'Empresa' ? (
+                          <Link to={`/candidatos/${f.candidatoId}`} className="enlace-candidato">
+                            <strong>
+                              {[f.candidatoApellido, f.candidatoNombre].filter(Boolean).join(', ') || 'Sin nombre'}
+                            </strong>
+                          </Link>
+                        ) : (
+                          <strong>
+                            {[f.candidatoApellido, f.candidatoNombre].filter(Boolean).join(', ') || 'Sin nombre'}
+                          </strong>
+                        )}
                         <div className="texto-secundario">{f.candidatoEmail}</div>
                       </td>
                       <td>{f.puestoTitulo}</td>

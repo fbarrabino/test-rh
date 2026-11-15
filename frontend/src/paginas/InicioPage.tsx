@@ -6,6 +6,7 @@ import {
   rechazarInvitacionReclutador,
 } from '../api/gestion'
 import { BarraNavegacion } from '../componentes/BarraNavegacion'
+import { etiquetaRolEmpresa, puedeGestionarEquipoEmpresa } from '../sesion/roles'
 import { useSesion } from '../sesion/Sesion'
 
 type ColorAcento = 'turquesa' | 'indigo' | 'ambar' | 'esmeralda' | 'coral' | 'cielo'
@@ -93,7 +94,7 @@ const MODULOS_RECLUTADOR: TarjetaModulo[] = [
     titulo: 'Solicitudes al proveedor de IA',
     descripcion:
       'Metadatos técnicos de llamadas a la IA (latencia, tasa de error y resultado), sin contenido sensible.',
-    estado: 'Solo Admin',
+    estado: 'Administración',
     acento: 'indigo',
     etiquetaCategoria: 'Observabilidad IA',
     ruta: '/ia/solicitudes',
@@ -220,17 +221,22 @@ export function InicioPage() {
 
   const esGestion =
     usuario.rol === 'Reclutador' || usuario.rol === 'Empresa' || usuario.rol === 'Administrador'
-  const esEmpresa = usuario.rol === 'Empresa'
+  const esSoloSupervisionEmpresa = usuario.rol === 'Empresa'
+  const puedeGestionarEquipo = puedeGestionarEquipoEmpresa(usuario)
   const esPsicometria = esGestion
   const esAdmin = usuario.rol === 'Administrador'
   const esReclutadorIndependiente = usuario.rol === 'Reclutador' && !usuario.empresaId
+  const descripcionRol =
+    usuario.rol === 'Reclutador' && usuario.empresaId
+      ? `Reclutador (${etiquetaRolEmpresa(usuario.rolEnEmpresa)})`
+      : usuario.rol
   const modulos = esGestion
     ? MODULOS_RECLUTADOR.filter((m) => {
         if ((m.ruta === '/auditoria' || m.ruta === '/ia/solicitudes') && !esAdmin) return false
         if ((m.ruta === '/instrumentos' || m.ruta === '/evaluaciones') && !esPsicometria) return false
         return true
       }).map((m) => {
-        if (m.ruta === '/evaluaciones' && esEmpresa) {
+        if (m.ruta === '/evaluaciones' && esSoloSupervisionEmpresa) {
           return {
             ...m,
             titulo: 'Supervisión de evaluaciones',
@@ -248,10 +254,10 @@ export function InicioPage() {
               'Alta y activación de empresas clientes, reclutadores asignados, puestos de trabajo y perfiles psicológicos.',
           }
         }
-        if (esEmpresa) {
+        if (puedeGestionarEquipo) {
           return {
             ...m,
-            titulo: 'Dirección de empresa y equipo',
+            titulo: 'Equipo y puestos',
             descripcion:
               'Administración de tu equipo de reclutadores, invitaciones por enlace o código, puestos activos y perfiles requeridos.',
             ruta: '/gestion/reclutadores',
@@ -265,6 +271,8 @@ export function InicioPage() {
           titulo: 'Candidatos vinculados',
           descripcion:
             'Consulta de candidatos en tus procesos y acceso directo a postulaciones para nuevas incorporaciones.',
+          ruta: '/gestion/candidatos',
+          accion: 'Ver candidatos',
           rutaSecundaria: '/postulaciones',
           accionSecundaria: 'Postulaciones',
         }
@@ -283,7 +291,7 @@ export function InicioPage() {
             </span>
             <h1>Hola, {usuario.nombre ?? usuario.email}</h1>
             <p>
-              Ingresaste como <strong>{usuario.rol}</strong> con {usuario.email}.{' '}
+              Ingresaste como <strong>{descripcionRol}</strong> con {usuario.email}.{' '}
               {esGestion
                 ? 'Desde este panel gestionás los procesos de selección, los cuestionarios situacionales y las baterías psicométricas.'
                 : 'Desde este espacio podés desbloquear y completar tus evaluaciones asignadas, ver tus entrevistas y gestionar tus datos personales.'}
@@ -295,7 +303,7 @@ export function InicioPage() {
                 <Link to="/tablero" className="boton-hero-primario">
                   Abrir tablero
                 </Link>
-                {esEmpresa ? (
+                {puedeGestionarEquipo && !esAdmin ? (
                   <Link to="/invitaciones" className="boton-hero-secundario">
                     Invitar reclutadores
                   </Link>
@@ -342,7 +350,8 @@ export function InicioPage() {
                     <div>
                       <strong>{inv.empresaRazonSocial}</strong>
                       <p className="texto-secundario">
-                        Código <code>{inv.codigo}</code> · Invitación vigente para tu cuenta
+                        Código <code>{inv.codigo}</code> · Rol sugerido:{' '}
+                        <strong>{etiquetaRolEmpresa(inv.rolEnEmpresa)}</strong> · Invitación vigente para tu cuenta
                       </p>
                     </div>
                     <div className="acciones-fila">

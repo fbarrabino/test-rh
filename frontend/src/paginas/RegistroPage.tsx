@@ -8,10 +8,12 @@ import { REGLAS_PASSWORD, errorCuit, errorEmail, errorPasswordNueva, soloErrores
 
 type Errores = Partial<
   Record<
-    'nombre' | 'apellido' | 'email' | 'password' | 'repetir' | 'terminos' | 'razonSocial' | 'cuit',
+    'nombre' | 'apellido' | 'email' | 'password' | 'repetir' | 'terminos' | 'razonSocial' | 'cuit' | 'codigoInvitacion',
     string
   >
 >
+
+type ModalidadReclutador = 'independiente' | 'invitacion' | 'crearEmpresa'
 
 export function RegistroPage() {
   const { sesion, iniciar } = useSesion()
@@ -19,12 +21,17 @@ export function RegistroPage() {
   const [parametros] = useSearchParams()
   const codigoInvitacionInicial = (parametros.get('invitacion') ?? '').trim().toUpperCase()
   const rolParam = parametros.get('rol')
-  const rolInicial: RolRegistro = codigoInvitacionInicial || rolParam === 'Reclutador'
-    ? 'Reclutador'
-    : rolParam === 'Empresa'
-      ? 'Empresa'
+  const rolInicial: RolRegistro =
+    codigoInvitacionInicial || rolParam === 'Reclutador' || rolParam === 'Empresa'
+      ? 'Reclutador'
       : 'Candidato'
+  const modalidadInicial: ModalidadReclutador = codigoInvitacionInicial
+    ? 'invitacion'
+    : rolParam === 'Empresa'
+      ? 'crearEmpresa'
+      : 'independiente'
   const [rol, setRol] = useState<RolRegistro>(rolInicial)
+  const [modalidadReclutador, setModalidadReclutador] = useState<ModalidadReclutador>(modalidadInicial)
   const [datos, setDatos] = useState({
     nombre: '',
     apellido: '',
@@ -45,6 +52,9 @@ export function RegistroPage() {
   const cambiar = (campo: keyof typeof datos) => (e: { target: { value: string } }) =>
     setDatos((d) => ({ ...d, [campo]: e.target.value }))
 
+  const creaEmpresa = rol === 'Reclutador' && modalidadReclutador === 'crearEmpresa'
+  const conInvitacion = rol === 'Reclutador' && modalidadReclutador === 'invitacion'
+
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setErrorServidor([])
@@ -55,11 +65,14 @@ export function RegistroPage() {
       password: errorPasswordNueva(datos.password),
       repetir: datos.repetir === datos.password ? undefined : 'Las contraseñas no coinciden.',
       terminos: aceptaTerminos ? undefined : 'Para crear la cuenta tenés que aceptar los términos.',
-      ...(rol === 'Empresa'
+      ...(creaEmpresa
         ? {
             razonSocial: datos.razonSocial.trim() ? undefined : 'Ingresá la razón social.',
             cuit: errorCuit(datos.cuit),
           }
+        : {}),
+      ...(conInvitacion && !datos.codigoInvitacion.trim()
+        ? { codigoInvitacion: 'Ingresá el código de invitación.' }
         : {}),
     })
     setErrores(nuevos)
@@ -74,13 +87,9 @@ export function RegistroPage() {
         email: datos.email.trim(),
         password: datos.password,
         aceptaTerminos,
-        ...(rol !== 'Candidato' ? { rol } : {}),
-        ...(rol === 'Empresa'
-          ? { razonSocial: datos.razonSocial.trim(), cuit: datos.cuit.trim() }
-          : {}),
-        ...(rol === 'Reclutador' && codigoNormalizado
-          ? { codigoInvitacion: codigoNormalizado }
-          : {}),
+        ...(rol === 'Reclutador' ? { rol: 'Reclutador' } : {}),
+        ...(creaEmpresa ? { razonSocial: datos.razonSocial.trim(), cuit: datos.cuit.trim() } : {}),
+        ...(conInvitacion && codigoNormalizado ? { codigoInvitacion: codigoNormalizado } : {}),
       })
       iniciar(sesionNueva, false)
       navegar('/inicio', { replace: true })
@@ -95,11 +104,13 @@ export function RegistroPage() {
       <header className="auth-encabezado">
         <h1>Crear cuenta</h1>
         <p>
-          {rol === 'Empresa'
-            ? 'Creá la cuenta de dirección de tu empresa para invitar reclutadores, definir puestos y supervisar evaluaciones.'
-            : rol === 'Reclutador'
-              ? 'Creá tu cuenta de reclutador independiente o unite directamente con un código de invitación.'
-              : 'Creá tu cuenta de candidato para responder las evaluaciones que te asignen.'}
+          {creaEmpresa
+            ? 'Creá tu cuenta de reclutador como Dueño de tu empresa para invitar reclutadores, definir puestos y gestionar evaluaciones.'
+            : conInvitacion
+              ? 'Unite al equipo de reclutadores de tu empresa usando el código de invitación.'
+              : rol === 'Reclutador'
+                ? 'Creá tu cuenta de reclutador independiente o elegí sumarte o crear una empresa.'
+                : 'Creá tu cuenta de candidato para responder las evaluaciones que te asignen.'}
         </p>
       </header>
 
@@ -120,19 +131,39 @@ export function RegistroPage() {
         >
           Soy reclutador
         </button>
-        <button
-          type="button"
-          className="selector-rol-opcion"
-          aria-pressed={rol === 'Empresa'}
-          onClick={() => setRol('Empresa')}
-        >
-          Soy empresa
-        </button>
       </div>
 
       <form className="formulario" onSubmit={enviar} noValidate>
         <AvisoError mensajes={errorServidor} />
-        {rol === 'Empresa' && (
+        {rol === 'Reclutador' && (
+          <div className="selector-modalidad-reclutador" role="group" aria-label="Modalidad como reclutador">
+            <button
+              type="button"
+              className="selector-rol-opcion"
+              aria-pressed={modalidadReclutador === 'independiente'}
+              onClick={() => setModalidadReclutador('independiente')}
+            >
+              Independiente
+            </button>
+            <button
+              type="button"
+              className="selector-rol-opcion"
+              aria-pressed={modalidadReclutador === 'invitacion'}
+              onClick={() => setModalidadReclutador('invitacion')}
+            >
+              Con invitación
+            </button>
+            <button
+              type="button"
+              className="selector-rol-opcion"
+              aria-pressed={modalidadReclutador === 'crearEmpresa'}
+              onClick={() => setModalidadReclutador('crearEmpresa')}
+            >
+              Crear mi empresa (Dueño)
+            </button>
+          </div>
+        )}
+        {creaEmpresa && (
           <div className="formulario-fila">
             <Campo
               etiqueta="Razón social"
@@ -149,13 +180,14 @@ export function RegistroPage() {
             />
           </div>
         )}
-        {rol === 'Reclutador' && (
+        {conInvitacion && (
           <Campo
-            etiqueta="Código de invitación (opcional)"
+            etiqueta="Código de invitación"
             value={datos.codigoInvitacion}
             onChange={cambiar('codigoInvitacion')}
+            error={errores.codigoInvitacion}
             placeholder="Ej.: INV-DEMO2026"
-            ayuda="Si una empresa te envió un código o enlace, ingresalo acá para sumarte a su equipo."
+            ayuda="Ingresá el código que te envió el dueño o coordinador de la empresa."
           />
         )}
         <div className="formulario-fila">

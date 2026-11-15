@@ -1,7 +1,9 @@
 using TestRH.Application.Auth;
 using TestRH.Application.IA;
 using TestRH.Application.Psicometria;
+using TestRH.Domain;
 using TestRH.Infrastructure;
+using TestRH.Infrastructure.Auth;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +19,12 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 builder.Services.AddInfrastructure(builder.Configuration);
 // Seguro por defecto (RNF-01): todo endpoint exige usuario autenticado salvo [AllowAnonymous] explícito.
 builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(PoliticasAutorizacion.GestionEquipoEmpresa, p => p.RequireAssertion(ctx =>
+        ctx.User.IsInRole(Roles.Administrador)
+        || ctx.User.IsInRole(Roles.Empresa)
+        || (ctx.User.IsInRole(Roles.Reclutador)
+            && RolesEnEmpresa.PuedeGestionarEquipo(
+                ctx.User.FindFirst(JwtTokenService.ClaimRolEnEmpresa)?.Value))))
     .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<InstrumentoService>();

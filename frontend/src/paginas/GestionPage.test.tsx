@@ -85,6 +85,8 @@ describe('Gestión por rol (GES-11)', () => {
     renderApp('/gestion')
 
     expect(await screen.findByRole('cell', { name: 'Ficticia, Candidata' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ficticia, Candidata' })).toHaveAttribute('href', '/candidatos/c1')
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
     expect(pestanas()).toEqual(['Candidatos'])
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(fetchFalso.mock.calls[0][0]).toBe('/api/candidatos?page=1&pageSize=10')
@@ -437,6 +439,31 @@ describe('ABM de reclutadores', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Dar de baja' }))
 
     expect(screen.getByRole('alertdialog', { name: '¿Dar de baja «Reclutadora Ficticia»?' })).toBeInTheDocument()
+  })
+
+  it('un Reclutador con rol Dueño gestiona el equipo y cambia el rol de un miembro', async () => {
+    const sesionDueno = {
+      ...SESION,
+      usuario: {
+        ...SESION.usuario,
+        rol: 'Reclutador',
+        rolEnEmpresa: 'Dueno',
+        empresaId: 'e1',
+        reclutadorId: 'r-dueno',
+      },
+    }
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesionDueno))
+    const miembro = { ...RECLUTADOR, id: 'r2', nombre: 'Marcos', apellido: 'Paz', rolEnEmpresa: 'Reclutador' }
+    const miembroActualizado = { ...miembro, rolEnEmpresa: 'Coordinador' }
+    const fetchFalso = mockFetch(pagina([miembro]), json(miembroActualizado), pagina([miembroActualizado]))
+
+    const usuario = renderApp('/gestion/reclutadores')
+    const selectRol = await screen.findByLabelText('Rol de Marcos Paz')
+    await usuario.selectOptions(selectRol, 'Coordinador')
+
+    await waitFor(() => expect(fetchFalso).toHaveBeenCalledTimes(3))
+    expect(fetchFalso.mock.calls[1][0]).toBe('/api/reclutadores/r2/rol')
+    expect(cuerpoEnviado(fetchFalso, 1)).toEqual({ rolEnEmpresa: 'Coordinador' })
   })
 
   it('el Administrador ve reclutadores independientes, valida selección y los vincula a una empresa', async () => {

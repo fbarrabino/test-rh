@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { Navigate } from 'react-router'
-import type { Sesion } from '../api/auth'
+import type { Sesion, Usuario } from '../api/auth'
 
 export const CLAVE_SESION = 'testrh.sesion'
 
@@ -70,9 +70,18 @@ export function useSesion() {
  * Solo mejora la navegación: la autorización real la valida el servidor en cada pedido.
  * Con `roles`, un usuario de otro rol vuelve al inicio.
  */
-export function RutaProtegida({ children, roles }: { children: ReactNode; roles?: string[] }) {
+export function RutaProtegida({
+  children,
+  roles,
+  permitido,
+}: {
+  children: ReactNode
+  roles?: string[]
+  permitido?: (usuario: Usuario) => boolean
+}) {
   const { sesion } = useSesion()
   if (!sesion) return <Navigate to="/login" replace />
   if (roles && !roles.includes(sesion.usuario.rol)) return <Navigate to="/inicio" replace />
+  if (permitido && !permitido(sesion.usuario)) return <Navigate to="/inicio" replace />
   return children
 }

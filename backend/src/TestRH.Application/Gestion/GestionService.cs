@@ -137,7 +137,13 @@ public sealed class GestionService(
         if (string.IsNullOrWhiteSpace(req.Apellido)) errores["apellido"] = ["El apellido es obligatorio."];
         if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@')) errores["email"] = ["El correo no es válido."];
         if (string.IsNullOrWhiteSpace(req.Password)) errores["password"] = ["La contraseña es obligatoria."];
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa) && !RolesEnEmpresa.EsValido(req.RolEnEmpresa))
+            errores["rolEnEmpresa"] = ["El rol en la empresa no es válido."];
         if (errores.Count > 0) return ResultadoGestion<ReclutadorDto>.FalloMultiple(errores);
+
+        var rolEnEmpresa = RolesEnEmpresa.Normalizar(req.RolEnEmpresa);
+        if (rolEnEmpresa != RolesEnEmpresa.Reclutador && !PuedeAdministrarRolesEquipo())
+            return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
 
         var (empresa, falloEmpresa) = await ResolverEmpresaActivaAsync<ReclutadorDto>(
             req.EmpresaId,
@@ -149,7 +155,7 @@ public sealed class GestionService(
         if (creado.Usuario is null)
             return ResultadoGestion<ReclutadorDto>.Fallo("email", creado.Errores.FirstOrDefault() ?? "No se pudo crear el usuario.");
 
-        var reclutador = Reclutador.Crear(creado.Usuario.Id, empresa.Id, req.Nombre, req.Apellido);
+        var reclutador = Reclutador.Crear(creado.Usuario.Id, empresa.Id, req.Nombre, req.Apellido, rolEnEmpresa: rolEnEmpresa);
         await repo.AgregarReclutadorAsync(reclutador, ct);
         await repo.GuardarCambiosAsync(ct);
 
@@ -160,7 +166,8 @@ public sealed class GestionService(
             reclutador.Nombre,
             reclutador.Apellido,
             creado.Usuario.Email,
-            reclutador.Activo));
+            reclutador.Activo,
+            reclutador.RolEnEmpresa));
     }
 
     public async Task<ResultadoGestion<ReclutadorDto>> EditarReclutadorAsync(Guid id, EditarReclutadorRequest req, CancellationToken ct = default)
@@ -169,10 +176,35 @@ public sealed class GestionService(
         if (rec is null || !PuedeAccederAEmpresa(rec.EmpresaId))
             return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
 
+        if (!PuedeModificarMiembro(rec))
+            return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
+
         var errores = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(req.Nombre)) errores["nombre"] = ["El nombre es obligatorio."];
         if (string.IsNullOrWhiteSpace(req.Apellido)) errores["apellido"] = ["El apellido es obligatorio."];
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa) && !RolesEnEmpresa.EsValido(req.RolEnEmpresa))
+            errores["rolEnEmpresa"] = ["El rol en la empresa no es válido."];
         if (errores.Count > 0) return ResultadoGestion<ReclutadorDto>.FalloMultiple(errores);
+
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa))
+        {
+            var nuevoRol = RolesEnEmpresa.Normalizar(req.RolEnEmpresa);
+            if (!string.Equals(nuevoRol, rec.RolEnEmpresa, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!PuedeAdministrarRolesEquipo())
+                    return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
+                if (rec.Activo
+                    && RolesEnEmpresa.EsDueno(rec.RolEnEmpresa)
+                    && !RolesEnEmpresa.EsDueno(nuevoRol)
+                    && currentUser.Rol != Roles.Administrador)
+                {
+                    var otrosDuenos = await repo.ContarDuenosActivosEmpresaAsync(rec.EmpresaId, rec.Id, ct);
+                    if (otrosDuenos == 0)
+                        return ResultadoGestion<ReclutadorDto>.Fallo("rolEnEmpresa", "La empresa debe conservar al menos un Dueño activo.");
+                }
+                rec.CambiarRolEnEmpresa(nuevoRol);
+            }
+        }
 
         rec.Actualizar(req.Nombre, req.Apellido);
         await repo.GuardarCambiosAsync(ct);
@@ -187,11 +219,74 @@ public sealed class GestionService(
         if (rec is null || !PuedeAccederAEmpresa(rec.EmpresaId))
             return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
 
+        if (!PuedeModificarMiembro(rec))
+            return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
+
+        if (!activo && rec.Activo && RolesEnEmpresa.EsDueno(rec.RolEnEmpresa) && currentUser.Rol != Roles.Administrador)
+        {
+            var otrosDuenos = await repo.ContarDuenosActivosEmpresaAsync(rec.EmpresaId, rec.Id, ct);
+            if (otrosDuenos == 0)
+                return ResultadoGestion<ReclutadorDto>.Fallo("activo", "La empresa debe conservar al menos un Dueño activo.");
+        }
+
         rec.CambiarEstado(activo);
         await repo.GuardarCambiosAsync(ct);
 
         var dto = await repo.ObtenerReclutadorDtoAsync(id, ct);
         return ResultadoGestion<ReclutadorDto>.Ok(dto!);
+    }
+
+    public async Task<ResultadoGestion<ReclutadorDto>> CambiarRolReclutadorAsync(Guid id, string rolEnEmpresa, CancellationToken ct = default)
+    {
+        if (!PuedeAdministrarRolesEquipo())
+            return ResultadoGestion<ReclutadorDto>.AccesoProhibido();
+
+        if (!RolesEnEmpresa.EsValido(rolEnEmpresa))
+            return ResultadoGestion<ReclutadorDto>.Fallo("rolEnEmpresa", "El rol en la empresa debe ser Dueno, Coordinador o Reclutador.");
+
+        var rec = await repo.ObtenerReclutadorAsync(id, ct);
+        if (rec is null || !PuedeAccederAEmpresa(rec.EmpresaId))
+            return ResultadoGestion<ReclutadorDto>.RecursoNoEncontrado();
+
+        var rolNormalizado = RolesEnEmpresa.Normalizar(rolEnEmpresa);
+        if (rec.Activo
+            && RolesEnEmpresa.EsDueno(rec.RolEnEmpresa)
+            && !RolesEnEmpresa.EsDueno(rolNormalizado)
+            && currentUser.Rol != Roles.Administrador)
+        {
+            var otrosDuenos = await repo.ContarDuenosActivosEmpresaAsync(rec.EmpresaId, rec.Id, ct);
+            if (otrosDuenos == 0)
+                return ResultadoGestion<ReclutadorDto>.Fallo("rolEnEmpresa", "La empresa debe conservar al menos un Dueño activo.");
+        }
+
+        rec.CambiarRolEnEmpresa(rolNormalizado);
+        await repo.GuardarCambiosAsync(ct);
+        await auditoria.RegistrarAsync(
+            AccionesAuditoria.Modificacion,
+            nameof(Reclutador),
+            rec.Id,
+            $"Operacion=CambioRolEnEmpresa Rol={rec.RolEnEmpresa}",
+            ct);
+
+        var dto = await repo.ObtenerReclutadorDtoAsync(id, ct);
+        return ResultadoGestion<ReclutadorDto>.Ok(dto!);
+    }
+
+    private bool PuedeAdministrarRolesEquipo() =>
+        currentUser.Rol == Roles.Administrador
+        || currentUser.Rol == Roles.Empresa
+        || (currentUser.Rol == Roles.Reclutador && RolesEnEmpresa.EsDueno(currentUser.RolEnEmpresa));
+
+    private bool PuedeModificarMiembro(Reclutador objetivo)
+    {
+        if (currentUser.Rol == Roles.Administrador || currentUser.Rol == Roles.Empresa)
+            return true;
+        if (currentUser.Rol != Roles.Reclutador)
+            return false;
+        if (RolesEnEmpresa.EsDueno(currentUser.RolEnEmpresa))
+            return true;
+        return RolesEnEmpresa.PuedeGestionarEquipo(currentUser.RolEnEmpresa)
+            && !RolesEnEmpresa.EsDueno(objetivo.RolEnEmpresa);
     }
 
     public Task<PaginadoDto<ReclutadorIndependienteDto>> ListarReclutadoresIndependientesAsync(
@@ -227,7 +322,15 @@ public sealed class GestionService(
         if (usuario.Bloqueado)
             return ResultadoGestion<ReclutadorDto>.Fallo("usuarioId", "La cuenta del reclutador está bloqueada.");
 
-        var reclutador = Reclutador.Crear(usuario.UsuarioId, empresa.Id, usuario.Nombre, usuario.Apellido);
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa) && !RolesEnEmpresa.EsValido(req.RolEnEmpresa))
+            return ResultadoGestion<ReclutadorDto>.Fallo("rolEnEmpresa", "El rol en la empresa no es válido.");
+
+        var reclutador = Reclutador.Crear(
+            usuario.UsuarioId,
+            empresa.Id,
+            usuario.Nombre,
+            usuario.Apellido,
+            rolEnEmpresa: req.RolEnEmpresa);
         await uow.EjecutarAsync(async ctUow =>
         {
             await repo.AgregarReclutadorAsync(reclutador, ctUow);
@@ -246,7 +349,8 @@ public sealed class GestionService(
             reclutador.Nombre,
             reclutador.Apellido,
             usuario.Email,
-            reclutador.Activo));
+            reclutador.Activo,
+            reclutador.RolEnEmpresa));
     }
 
     // ---------- Invitaciones a reclutadores ----------
@@ -283,7 +387,20 @@ public sealed class GestionService(
         if (await repo.ExisteInvitacionPendienteAsync(empresa.Id, emailNormalizado, ahora, ct))
             return ResultadoGestion<InvitacionReclutadorDto>.Fallo("email", "Ya existe una invitación pendiente vigente para ese correo en esta empresa.");
 
-        var invitacion = InvitacionReclutador.Crear(empresa.Id, emailNormalizado, req.Nombre, req.Apellido, ahora);
+        if (!string.IsNullOrWhiteSpace(req.RolEnEmpresa) && !RolesEnEmpresa.EsValido(req.RolEnEmpresa))
+            return ResultadoGestion<InvitacionReclutadorDto>.Fallo("rolEnEmpresa", "El rol en la empresa no es válido.");
+
+        var rolInv = RolesEnEmpresa.Normalizar(req.RolEnEmpresa);
+        if (rolInv != RolesEnEmpresa.Reclutador && !PuedeAdministrarRolesEquipo())
+            return ResultadoGestion<InvitacionReclutadorDto>.AccesoProhibido();
+
+        var invitacion = InvitacionReclutador.Crear(
+            empresa.Id,
+            emailNormalizado,
+            req.Nombre,
+            req.Apellido,
+            ahora,
+            rolEnEmpresa: rolInv);
         await uow.EjecutarAsync(async ctUow =>
         {
             await repo.AgregarInvitacionAsync(invitacion, ctUow);
@@ -380,7 +497,12 @@ public sealed class GestionService(
             ? invitacion.ApellidoSugerido
             : usuario.Apellido;
 
-        var reclutador = Reclutador.Crear(usuario.UsuarioId, empresa.Id, nombreFinal, apellidoFinal);
+        var reclutador = Reclutador.Crear(
+            usuario.UsuarioId,
+            empresa.Id,
+            nombreFinal,
+            apellidoFinal,
+            rolEnEmpresa: invitacion.RolEnEmpresa);
         await uow.EjecutarAsync(async ctUow =>
         {
             await repo.AgregarReclutadorAsync(reclutador, ctUow);
@@ -399,7 +521,8 @@ public sealed class GestionService(
             Roles.Reclutador,
             reclutador.Nombre,
             EmpresaId: empresa.Id,
-            ReclutadorId: reclutador.Id);
+            ReclutadorId: reclutador.Id,
+            RolEnEmpresa: reclutador.RolEnEmpresa);
 
         if (tokenService is null)
             throw new InvalidOperationException("ITokenService es obligatorio para emitir la nueva sesión del reclutador.");
@@ -1054,7 +1177,8 @@ public sealed class GestionService(
             inv.Codigo,
             inv.CalcularEstadoEfectivo(ahoraUtc),
             inv.FechaCreacionUtc,
-            inv.FechaExpiracionUtc);
+            inv.FechaExpiracionUtc,
+            inv.RolEnEmpresa);
 
     private async Task<(Empresa? Empresa, ResultadoGestion<T>? Fallo)> ResolverEmpresaActivaAsync<T>(
         Guid? empresaSolicitadaId,
