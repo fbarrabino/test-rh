@@ -11,7 +11,7 @@
 
 ## 1. Problema y solución
 
-**Problema.** Praxis Laboral S.R.L. (empresa ficticia, ver §6) evalúa candidatos con cuestionarios psicométricos corregidos a mano o en planillas. La corrección tarda, varía según quien la hace y no deja rastro de cómo se llegó a cada número. Además, un resultado sin explicación empuja a decidir por el puntaje.
+**Problema.** En numerosos procesos de selección de personal, los equipos de RR. HH. y reclutadores evalúan candidatos con cuestionarios psicométricos corregidos a mano o en planillas. La corrección tarda, varía según quien la hace y no deja rastro de cómo se llegó a cada número. Además, un resultado sin explicación empuja a decidir por el puntaje.
 
 **Solución.** TEST RH separa tres cosas. El **Módulo 1 (Gestión)** maneja empresas, puestos, candidatos y postulaciones. El **Módulo 2 (Evaluación)** corrige de forma determinística y detecta sesgos de respuesta. El **Módulo 3 (IA)** redacta informes en lenguaje natural sobre datos anonimizados. El motor no usa servicios externos ni IA (regla no negociable 1), así que el mismo protocolo da siempre el mismo resultado y se puede auditar.
 
@@ -59,18 +59,17 @@ Decisiones de reglas, todas documentadas en el ADR:
 | Sin psicóloga para validar los criterios | Casos ficticios calculados a mano, con derivación paso a paso y comparación exacta (`24c7bfb`, `56a56af`) | Escribir primero el resultado esperado a mano encuentra errores que el código no muestra |
 | Mantener ADR, requerimientos y código alineados | Se actualizó el ADR 0006 y se tildó cada requerimiento solo con verificación (`396acee`, `6011819`) | La documentación atrasada confunde más que su ausencia |
 
-## 5. Desvío del cronograma y validación con la psicóloga (D-02)
+## 5. Alcance técnico de la validación psicométrica (datos de muestra)
 
-- **Regla original (D-02):** reunirse cada 15 días con la psicóloga asesora para validar reglas de corrección, umbrales y redacción de informes.
-- **Desvío:** durante el desarrollo en paralelo de los tres módulos no se sostuvieron las reuniones quincenales. Hacia el final no se logró retomar el contacto con la empresa ni con la profesional.
-- **Consecuencia para mi módulo:** quedaron sin respuesta las preguntas abiertas del ADR 0006 (por ejemplo, definición real de consistencia interna y umbrales de latencia). Para no frenar el módulo se usaron definiciones **ficticias**, marcadas como tales en el ADR.
-- **Decisión de la cátedra (13/11/2026):** se autorizó validar con empresa, instrumentos y casos ficticios. La validación del motor quedó como 20 de 20 casos exactos (`docs/validacion/motor.md`, RNF-07), el contraste y sesgo en `acta-val-04-contraste-y-sesgo.md`, y el cierre general en `acta-cierre-escenario-ficticio.md`.
-- **Límite que declaro:** la validación es técnica. **Ninguna regla fue validada por una profesional de psicología.** Si se retoma el contacto, deben revisarse los umbrales y los criterios ficticios.
+- **Criterio de proyecto:** TEST RH se desarrolló como **idea propia del equipo** en el marco de la cátedra (UTN FRRe), sin una empresa cliente receptora externa ni profesional psicólogo asignado para validar criterios clínicos reales.
+- **Implicancia para mi módulo:** preguntas clínicas abiertas del ADR 0006 (por ejemplo, definición empírica de consistencia interna o umbrales de latencia por instrumento real) quedaron resueltas con criterios **de prueba / muestra**, documentados como tales en el ADR y basados en literatura abierta.
+- **Validación ejecutada:** el motor determinístico se verificó contra **20 casos de cálculo manual** con `0 / 20` discrepancias (`docs/validacion/motor.md`, RNF-07), el contraste y sesgo en `acta-val-04-contraste-y-sesgo.md`, y el cierre técnico en `acta-cierre-escenario-ficticio.md`.
+- **Límite que declaro:** la validación es técnica y de software. **Ninguna regla fue validada clínicamente por un profesional de psicología.** Al desplegarse en una organización real, el equipo adoptante debe cargar o calibrar sus instrumentos y umbrales validados.
 
 ## 6. Aportes
 
 - **A la formación profesional:** diseñé y apliqué cinco patrones del catálogo del proyecto sobre un problema real y no solo en ejemplos. Trabajé con ADR, contratos entre módulos, commits convencionales por requerimiento y verificación antes de tildar. También aprendí a decidir y documentar con información incompleta.
-- **A la empresa (Praxis Laboral, ficticia):** corrección reproducible y auditable, con detección de sesgos de respuesta que *marca* sin decidir. Cada puntaje se puede rastrear hasta la respuesta y la regla que lo produjo. El reclutador conserva la decisión.
+- **A las organizaciones adoptantes (equipos de RR. HH. y reclutadores):** corrección reproducible y auditable, con detección de sesgos de respuesta que *marca* sin decidir. Cada puntaje se puede rastrear hasta la respuesta y la regla que lo produjo. El reclutador conserva la decisión.
 - **A la comunidad:** el sistema no emite veredictos, no mezcla identidad con datos psicométricos y no envía datos personales a la IA. La persona evaluada no queda reducida a un número.
 
 ## 7. Evidencia

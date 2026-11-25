@@ -164,7 +164,7 @@ Sigue la convención C-9 definida en el ADR 0005: recursos en plural bajo `/api`
 ```json
 {
   "id": "11111111-1111-1111-1111-111111111111",
-  "razonSocial": "FICTICIO Consultora Austral S.A.",
+  "razonSocial": "Empresa Muestra S.A.",
   "cuit": "30-71234567-9",
   "activa": true,
   "fechaAlta": "2026-10-20T12:00:00Z"

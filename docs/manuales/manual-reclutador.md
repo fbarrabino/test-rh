@@ -1,6 +1,6 @@
 # Manual de usuario — Rol Reclutador
 
-TEST RH · Praxis Laboral S.R.L. · Versión 1.0 · 13/11/2026
+TEST RH · Manual de usuario · Versión 1.1
 
 > **Principio rector de TEST RH:** el sistema evidencia y explica; decide el reclutador. Ninguna pantalla ni informe emite un veredicto «apto / no apto» ni recomienda contratar o descartar a una persona.
 

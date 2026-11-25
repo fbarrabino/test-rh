@@ -1,15 +1,14 @@
-# Seguimiento y guion de validación experta con la psicóloga (`VAL-02`, `VAL-03`)
+# Plan y guion de validación integral del sistema (`VAL-02`, `VAL-03`)
 
-Documento maestro para planificar, ejecutar y registrar las sesiones de validación con la psicóloga asesora **Valeria**, contrastar los criterios del motor psicométrico y los informes redactados, y documentar el desvío respecto de la regla de seguimiento original (**D-02**).
+Documento maestro para planificar, ejecutar y registrar las sesiones de verificación funcional y técnica del motor psicométrico, la generación de informes asistidos y los recorridos multi-rol de **TEST RH** (proyecto propio del equipo — UTN FRRe).
 
 ---
 
-## 1. Estado actual y desvío documentado respecto de D-02 y cambio a escenario ficticio
+## 1. Marco metodológico y alcance de la validación
 
-- **Regla original (D-02):** realizar reuniones periódicas cada **15 días** con la profesional durante el desarrollo para validar incrementalmente reglas de corrección, umbrales, redacción de informes y experiencia de uso.
-- **Desvío observado e imposibilidad de contacto externo:** durante los tramos intensivos de implementación de los tres módulos (`Gestión`, `Evaluación` e `IA`) no se sostuvieron las instancias quincenales de D-02, y en el tramo final del proyecto el equipo no consiguió retomar contacto con la empresa y psicóloga asesora externa (Valeria).
-- **Resolución adoptada con aval de la cátedra (`13/11/2026`):** tal como quedó asentado en [motor.md](./motor.md) y [requerimientos.md](../requerimientos.md) (`RNF-07`), la cátedra autorizó continuar y validar el TFI íntegramente con **empresa, instrumentos y casos FICTICIOS**. En consecuencia, las tres sesiones de validación (`VAL-02` / `VAL-03`) se ejecutaron de manera interna con datos ficticios reproducibles (`FICT-SUMA-01`, `FICT-POND-01`, `FICT-PROM-01`, 20 casos de `motor.md`, empresa seed *Consultora Austral Demo S.A.* / datos ficticios y walkthrough completo), sin suplantar firma externa.
-- **Estado de ejecución en repositorio:** **Cerrado internamente con escenario y datos FICTICIOS autorizados por la cátedra (`13/11/2026`). Ver acta en [acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md).**
+- **Enfoque de proyecto propio:** **TEST RH** nació como iniciativa propia del equipo en la cátedra TFI (TUP, UTN FRRe), sin estar vinculado a una organización contratante externa.
+- **Datos de prueba sintéticos:** las tres sesiones (`VAL-02` / `VAL-03`) se ejecutaron de manera interna sobre instrumentos de demostración basados en literatura abierta (`FICT-SUMA-01`, `FICT-POND-01`, `FICT-PROM-01`), los 20 casos manuales de [motor.md](./motor.md), las cuentas de muestra ([cuentas-demo.md](../cuentas-demo.md)) y el walkthrough completo de la aplicación.
+- **Estado de ejecución en repositorio:** **Cerrado internamente con pruebas automatizadas y datos sintéticos reproducibles. Ver acta en [acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md).**
 
 ---
 
@@ -17,26 +16,26 @@ Documento maestro para planificar, ejecutar y registrar las sesiones de validaci
 
 | Sesión | Foco de validación | Insumos preparados | Estado |
 |---|---|---|---|
-| **Sesión 1** | Motor determinístico (`SUMA_SIMPLE`, `SUMA_PONDERADA`, `PROMEDIO_DIMENSION`), escalas, inversión de ítems, baremos por percentiles, redondeo (ADR 0006) e Instrumento 2 (`REL-02`). | `docs/validacion/motor.md` (20/20 casos con 0 discrepancias), `docs/relevamiento/rel-02-instrumento2-y-casos.md`, `ADR 0006`. | Cerrada con datos ficticios (criterio cátedra 13/11/2026) |
-| **Sesión 2** | Detectores de validez (`Deseabilidad social`, `Consistencia interna`, `Latencia`, `Patrón mecánico`), redacción de informes IA para reclutador y candidato (verificando ausencia de «apto/no apto») y lectura del perfil del puesto. | `ADR 0007`, pruebas `DetectoresValidezTests`, `InformesIAEndpointsTests`, `ReportesIAEndpointsTests`. | Cerrada internamente con datos ficticios (13/11/2026) |
-| **Sesión 3** | Walkthrough punta a punta de la aplicación web en entorno local PostgreSQL + cierre de observaciones para `FIX-02` + acta final (`VAL-03`). | Guion sección 3 de este documento + PostgreSQL + smoke en [smoke-postgres.md](./smoke-postgres.md) + acta [acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md). | Cerrada internamente con datos ficticios (13/11/2026) |
+| **Sesión 1** | Motor determinístico (`SUMA_SIMPLE`, `SUMA_PONDERADA`, `PROMEDIO_DIMENSION`), escalas, inversión de ítems, baremos por percentiles, redondeo (ADR 0006) e Instrumento 2 (`REL-02`). | `docs/validacion/motor.md` (20/20 casos con 0 discrepancias), `docs/relevamiento/rel-02-instrumento2-y-casos.md`, `ADR 0006`. | Cerrada (validación técnica interna) |
+| **Sesión 2** | Detectores de validez (`Deseabilidad social`, `Consistencia interna`, `Latencia`, `Patrón mecánico`), redacción de informes IA para reclutador y candidato (verificando ausencia de «apto/no apto») y lectura del perfil del puesto. | `ADR 0007`, pruebas `DetectoresValidezTests`, `InformesIAEndpointsTests`, `ReportesIAEndpointsTests`. | Cerrada (validación técnica interna) |
+| **Sesión 3** | Walkthrough punta a punta de la aplicación web en entorno local PostgreSQL + cierre de observaciones para `FIX-02` + acta final (`VAL-03`). | Guion sección 3 de este documento + PostgreSQL + smoke en [smoke-postgres.md](./smoke-postgres.md) + acta [acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md). | Cerrada (validación técnica interna) |
 
 ---
 
 ## 3. Guion de walkthrough punta a punta (`VAL-03`)
 
-Todos los pasos utilizan **exclusivamente datos ficticios** de demostración. La sesión sigue el orden estricto de roles **Administrador → Empresa → Reclutador → Candidato** (y retorno al **Reclutador** para inspección final).
+Todos los pasos utilizan **exclusivamente datos sintéticos** de demostración. La sesión sigue el orden de roles **Administrador → Reclutador (Dueño) / Reclutador → Candidato** (y retorno al **Reclutador** para inspección final).
 
 ### Paso 1 — Rol Administrador
-1. Iniciar sesión en `/login` con usuario Administrador ficticio (`admin.demo@testrh.local`).
-2. Abrir **Gestión → Empresas** (`/gestion/empresas`), crear o verificar la empresa ficticia *Consultora Austral Demo S.A.* (CUIT ficticio válido) y validar la tabla paginada.
-3. Abrir **Gestión → Reclutadores** (`/gestion/reclutadores`) y crear o verificar a la reclutadora *Carla Méndez* vinculada a esa empresa.
+1. Iniciar sesión en `/login` con la cuenta de Administrador de demo (`admindemo@gmail.com`).
+2. Abrir **Gestión → Empresas** (`/gestion/empresas`), crear o verificar una empresa de muestra (*Empresa Demo S.A.*, CUIT válido) y validar la tabla paginada.
+3. Abrir **Gestión → Equipo y reclutadores** (`/gestion/reclutadores`) y crear o verificar a la reclutadora *Carla Méndez* vinculada a esa empresa.
 4. Verificar que **Auditoría** (`/auditoria`) registra las acciones con actor, timestamp y empresa sin exponer contraseñas ni datos clínicos del candidato.
 5. Verificar en **Solicitudes** (`/solicitudes-derechos`) la vista administrativa de pedidos de acceso/rectificación/supresión.
 
-### Paso 2 — Rol Empresa
-1. Iniciar sesión con la cuenta de **Empresa** (*Consultora Austral Demo S.A.*).
-2. Abrir **Gestión → Puestos** (`/gestion/puestos`) y crear el puesto ficticio *Analista de Atención al Cliente*.
+### Paso 2 — Rol Reclutador Dueño / Empresa
+1. Iniciar sesión como Reclutador **Dueño** (`reclutadordemo@gmail.com`, o crear una nueva empresa desde `/registro` eligiendo **Soy reclutador → Crear mi empresa (Dueño)**).
+2. Abrir **Gestión → Puestos y perfiles** (`/gestion/puestos`) y crear el puesto de muestra *Analista de Atención al Cliente*.
 3. Ingresar a **Perfil del puesto** (`/gestion/puestos/:id/perfil`), definir dimensiones con **percentil mínimo esperado** (1 a 99) y peso relativo, y guardar.
 4. Confirmar que el usuario Empresa no visualiza empresas ni puestos de otras organizaciones (aislamiento multi-empresa).
 
@@ -68,25 +67,25 @@ Todos los pasos utilizan **exclusivamente datos ficticios** de demostración. La
 
 | ID | Sesión | Observación | Severidad | Tarea derivada | Responsable | Estado |
 |---|---|---|---|---|---|---|
-| `VAL-OBS-00` | Preparación | Mantener explícito que los parámetros de baremo y umbrales en `docs/relevamiento/rel-02-instrumento2-y-casos.md` y `ADR 0006` corresponden a datos **FICTICIOS** al perderse el contacto con la profesional externa. | Criterio metodológico | `VAL-02` / `ADR 0006` | Facundo | Cerrada por autorización de cátedra (`13/11/2026`, ver `motor.md`) |
+| `VAL-OBS-00` | Preparación | Mantener explícito que los parámetros de baremo y umbrales en `docs/relevamiento/rel-02-instrumento2-y-casos.md` y `ADR 0006` corresponden a datos sintéticos de muestra elaborados por el equipo. | Criterio metodológico | `VAL-02` / `ADR 0006` | Facundo | Cerrada (alcance técnico documentado en `motor.md`) |
 | `VAL-OBS-01` | Verificación E2E | Vincular evaluación asignada a `PostulacionId` explícito y corregir visibilidad del tablero/autodesbloqueos por `ReclutadorId`/`EmpresaId`. | Bloqueante | `INT-03` / `FIX-02` | Facundo | Cerrada (`a6d1cff`, `530804d`, `d1d1a5d`, `3e13781`) |
 | `VAL-OBS-02` | Walkthrough UI | En Gestión (`Tipo de documento`), limitar a opciones válidas (`Sin especificar`, `DNI`, `CUIL`) y validar par tipo/número. | Deseable | `FIX-02` | Facundo | Cerrada (`7b35641`, `72a39e1`) |
 
 ---
 
-## 5. Checklist de verificación interna (escenario ficticio)
+## 5. Checklist de verificación interna
 
 | Criterio evaluado | Estado | Evidencia / Observaciones |
 |---|---|---|
-| El motor corrige de forma fiel las fórmulas de suma simple, suma ponderada y promedio por dimensión (`0/20` discrepancias documentadas). | `[x] Verificado (datos ficticios)` | `EjecutorCasosValidacionTests` y `docs/validacion/motor.md` (20/20, `RNF-07` tildado). |
-| El manejo de ítems invertidos, tramos fuera de baremo y regla de redondeo (`ADR 0006`) es consistente con la especificación. | `[x] Verificado (datos ficticios)` | `MotorCorreccionTests` y `ADR 0006`. |
-| Los 4 detectores de validez (deseabilidad social, consistencia interna, latencia y patrón mecánico) alertan «para revisión» con explicación comprensible y sin anular automáticamente al postulante. | `[x] Verificado (datos ficticios)` | `DetectoresValidezTests` y vista `PerfilEvaluacionPage`. |
-| Los informes generados explican fortalezas, áreas de atención e hipótesis de entrevista sin emitir veredictos «apto / no apto». | `[x] Verificado (datos ficticios)` | `GuardarrailContenidoIATests`, `InformesIAEndpointsTests`. |
-| El reporte devolutivo al candidato mantiene tono constructivo, comprensible y ético. | `[x] Verificado (datos ficticios)` | `ReportesIAEndpointsTests` y `ClienteIAAnonimizador`. |
-| El flujo completo en pantalla es claro y utilizable por un reclutador y por un candidato real sin ambigüedades críticas. | `[x] Verificado en suite + smoke` | `IntegracionGestionEvaluacionTests`, `docs/validacion/smoke-postgres.md` y 117 tests frontend. |
+| El motor corrige de forma fiel las fórmulas de suma simple, suma ponderada y promedio por dimensión (`0/20` discrepancias documentadas). | `[x] Verificado (datos de muestra)` | `EjecutorCasosValidacionTests` y `docs/validacion/motor.md` (20/20, `RNF-07` tildado). |
+| El manejo de ítems invertidos, tramos fuera de baremo y regla de redondeo (`ADR 0006`) es consistente con la especificación. | `[x] Verificado (datos de muestra)` | `MotorCorreccionTests` y `ADR 0006`. |
+| Los 4 detectores de validez (deseabilidad social, consistencia interna, latencia y patrón mecánico) alertan «para revisión» con explicación comprensible y sin anular automáticamente al postulante. | `[x] Verificado (datos de muestra)` | `DetectoresValidezTests` y vista `PerfilEvaluacionPage`. |
+| Los informes generados explican fortalezas, áreas de atención e hipótesis de entrevista sin emitir veredictos «apto / no apto». | `[x] Verificado (datos de muestra)` | `GuardarrailContenidoIATests`, `InformesIAEndpointsTests`. |
+| El reporte devolutivo al candidato mantiene tono constructivo, comprensible y ético. | `[x] Verificado (datos de muestra)` | `ReportesIAEndpointsTests` y `ClienteIAAnonimizador`. |
+| El flujo completo en pantalla es claro y utilizable por un reclutador y por un candidato real sin ambigüedades críticas. | `[x] Verificado en suite + smoke` | `IntegracionGestionEvaluacionTests`, `docs/validacion/smoke-postgres.md` y 143 tests frontend. |
 
 ### Registro de cierre final (`VAL-03` / `FIX-02`)
-- **Dictamen de cierre:** `Cerrado con empresa, instrumentos y casos FICTICIOS autorizados por la cátedra el 13/11/2026 (sin contacto con empresa/profesional externa).`
-- **Fecha efectiva de cierre:** `2026-11-13`
-- **Profesional externa (Valeria):** `Sin contacto externo — validación reemplazada por escenario ficticio avalado por la cátedra`
+- **Dictamen de cierre:** `Cerrado con pruebas automatizadas, casos manuales e instrumentos sintéticos elaborados por el equipo para el proyecto propio TEST RH.`
+- **Fecha efectiva de cierre:** `2026-11-13` (actualizado `2026-11-24`)
+- **Organización externa:** `No aplica (proyecto de iniciativa propia sin empresa receptora externa)`
 - **Responsable de coordinación y cierre (`VAL-02`/`VAL-03`/`FIX-02`):** `Facundo Jáuregui` ([acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md))

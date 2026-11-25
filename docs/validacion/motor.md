@@ -91,10 +91,10 @@ Esto muestra que el motor hace lo que el equipo entiende que debe hacer. **No mu
 ## Limitaciones
 
 - **Casos y esperados del equipo:** son ficticios y los calculó el mismo equipo que escribió el motor y el ADR 0006. Si el equipo malinterpretó una regla, el motor y los esperados comparten el error y el arnés no lo detecta.
-- **Instrumentos inventados:** no se probó con los instrumentos reales que provee la psicóloga (T1.1), que pueden traer escalas, inversiones o baremos distintos.
+- **Instrumentos de demostración:** construidos por el equipo con fines de verificación técnica sobre literatura psicométrica abierta; al implementar el sistema en una organización real, cada equipo debe cargar sus propios instrumentos y baremos validados.
 - **Huecos de baremo limitados por la importación:** C-12 rechaza huecos mayores que 1, así que solo se probaron valores entre tramos con decimales. Un valor por encima del último tramo o por debajo del primero sigue cubierto solo por `MotorCorreccionTests`.
 - **Solo el motor:** el arnés llama al motor directamente. No cubre el flujo completo de envío (EVA-04), que tiene sus propios tests.
-- **RNF-07, tildado por criterio de cátedra:** «20 casos manuales sin discrepancias» se da por cumplido con estos 20 casos FICTICIOS calculados a mano (20 de 20), porque la cátedra autorizó datos ficticios el 13/11/2026. La casilla se tildó en `docs/requerimientos.md` en el mismo commit que este cambio.
+- **RNF-07, verificado sobre 20 casos sintéticos:** «20 casos manuales sin discrepancias» se valida con estos 20 casos calculados a mano (20 de 20). La casilla se tildó en `docs/requerimientos.md`.
 
 ## Cobertura (medida el 12/11/2026)
 

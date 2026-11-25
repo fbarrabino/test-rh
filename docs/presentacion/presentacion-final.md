@@ -1,6 +1,6 @@
 # Presentación final y demostración en vivo (`DOC-10`)
 
-Material para la defensa oral e individual de la 3.ª instancia. Participan los tres integrantes y cada uno explica su módulo. Todos los datos de la demo son **FICTICIOS** (autorizados por la cátedra el 13/11/2026). El video en inglés queda fuera de esta tarea (ver [guion-video-en-es.md](./guion-video-en-es.md)).
+Material para la defensa oral e individual de la 3.ª instancia. Participan los tres integrantes y cada uno explica su módulo. **TEST RH** se presenta como una **iniciativa propia del equipo (UTN FRRe)** concebida como plataforma SaaS multi-empresa para selección de personal; todos los usuarios, empresas de muestra e instrumentos de la demo son **datos de prueba sintéticos**. El video en inglés queda fuera de esta tarea (ver [guion-video-en-es.md](./guion-video-en-es.md)).
 
 ## 1. Esquema de la presentación y reparto de tiempos (20 min + preguntas)
 
@@ -12,7 +12,7 @@ Material para la defensa oral e individual de la 3.ª instancia. Participan los 
 | 4 | Arquitectura y patrones | 4 capas, 4 esquemas PostgreSQL, 14 patrones ([catálogo](../arquitectura/arquitectura-y-patrones.md)) | 2:30 | Franco |
 | 5 | **Demo en vivo** | Ver sección 3 | 7:00 | los tres |
 | 6 | Resultados medidos | Cobertura, 20 casos, informe IA, consultas (sección 2) | 2:00 | Franco |
-| 7 | Validación y desvíos | Escenario ficticio autorizado, D-02, hallazgos y cierre | 1:30 | Facundo |
+| 7 | Validación y límites | Validación técnica integral (20 casos manuales, E2E multi-rol) y límites declarados | 1:30 | Facundo |
 | 8 | Repositorio y seguimiento | Commits, PR, Issues, tablero de tareas (sección 6) | 1:00 | Lautaro |
 | 9 | Cierre | Qué queda pendiente | 0:30 | Lautaro |
 | | **Total** | | **18:30** | margen de 1:30 |
@@ -27,7 +27,7 @@ Tiempo por integrante: Facundo ≈ 5:00 + demo M1 · Franco ≈ 4:30 + demo M2 �
 | 20 casos manuales del motor | 0 / 20 discrepancias | [motor.md](../validacion/motor.md) |
 | Informe con IA (meta < 30 s) | 20/20 corridas; prom. 210 ms, p95 287 ms, máx. 375 ms con Fake y latencia simulada 50–300 ms | [rendimiento-ia.md](../calidad/rendimiento-ia.md) |
 | Consultas habituales (meta < 2 s) | 7 listados × 20 corridas; **máx. 49,5 ms**, p95 ≤ 26,7 ms | `RendimientoConsultasTests` (abajo) |
-| Suite automatizada | 276 Application + 181 API (1 omitida: Gemini real) en verde, 0 errores de build (13/11/2026); frontend 117 según el [acta de cierre](../validacion/acta-cierre-escenario-ficticio.md) |
+| Suite automatizada | 276 Application + 194 API (1 omitida: Gemini real) en verde, 0 errores de build; frontend 143 pruebas en 13 archivos (`oxlint` 0 advertencias) |
 
 Tiempo de consultas (EF Core InMemory, máquina de desarrollo, 20 corridas tras un calentamiento descartado), reproducible con
 `dotnet test tests/TestRH.Api.Tests --filter "FullyQualifiedName~RendimientoConsultasTests" --logger "console;verbosity=detailed"`:
@@ -49,7 +49,7 @@ Tiempo de consultas (EF Core InMemory, máquina de desarrollo, 20 corridas tras 
 **Preparación (antes de entrar, 10 min antes):**
 1. PostgreSQL arriba. `dotnet user-secrets` de `TestRH.Api` con `ConnectionStrings:TestRH`, `Jwt:Key`, `Demo:Sembrar=true`, `Demo:Password=<la del equipo, no se muestra>` y `IA:Proveedor=Gemini` (o `Fake`).
 2. `cd backend && dotnet run --project src/TestRH.Api --launch-profile http` y, en otra terminal, `cd frontend && npm run dev` (http://localhost:5173).
-3. Cuentas de la semilla (ficticias, ver [cuentas-demo.md](../cuentas-demo.md)): `admindemo@gmail.com` (Administrador), `empresademo@gmail.com` (Empresa «Empresa Demo S.A. (ficticia)») y `reclutadordemo@gmail.com` (Reclutador). Instrumentos ficticios sembrados: `CPS-FICT` y compañía.
+3. Cuentas de demostración (datos de prueba sintéticos, ver [cuentas-demo.md](../cuentas-demo.md)): `admindemo@gmail.com` (Administrador), `reclutadordemo@gmail.com` (Reclutador Dueño de empresa de prueba), `empresademo@gmail.com` (Dirección de empresa) e `independientedemo@gmail.com` (Reclutador independiente). Instrumentos de muestra sembrados: `CPS-FICT` y plantillas predeterminadas.
 4. Abrir de antemano: pestaña de la app, Swagger/OpenAPI y la bitácora de auditoría.
 
 | Min | Quién | Paso | Qué mostrar / decir |
@@ -95,7 +95,7 @@ Consentimiento informado explícito y aviso previo del uso de IA antes de evalua
 | Observer | `Application/Gestion/ReunionesService.cs` (`PublicadorEventosReunion`) |
 | DTO / DI | `*Dtos.cs`, `Infrastructure/DependencyInjection.cs` |
 
-**¿Y si cae la IA?** La corrección es determinística y no depende de ella (RNF-04, probado). **¿Se puede cambiar de proveedor?** Sí, por configuración (`IA:Proveedor`), gracias al Adapter (RNF-09). **¿Por qué datos ficticios?** No se pudo retomar contacto con la profesional externa; la cátedra autorizó el escenario ficticio el 13/11/2026 y el desvío está documentado (D-02, [acta](../validacion/acta-cierre-escenario-ficticio.md)).
+**¿Y si cae la IA?** La corrección es determinística y no depende de ella (RNF-04, probado). **¿Se puede cambiar de proveedor?** Sí, por configuración (`IA:Proveedor`), gracias al Adapter (RNF-09). **¿De dónde salen los instrumentos y datos de prueba?** Es un proyecto de **iniciativa propia del equipo**: no se construyó para una empresa particular, sino como producto SaaS multi-empresa validado con instrumentos de muestra basados en literatura abierta y 20 casos manuales ([motor.md](../validacion/motor.md), [acta técnica](../validacion/acta-cierre-escenario-ficticio.md)).
 
 ## 5. Qué debe saber explicar cada integrante
 

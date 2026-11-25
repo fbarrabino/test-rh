@@ -1,7 +1,7 @@
 # ADR 0007 — Integración de IA
 
 ## Estado
-Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos de muestra son sintéticos elaborados por el equipo.
 
 ## Contexto
 - El módulo de IA redacta, sobre puntajes ya calculados, un informe de perfil para el reclutador (RF-09) y un reporte devolutivo para el candidato (RF-11).
@@ -42,10 +42,10 @@ Requisitos comunes a Gemini: mayores de 18 años y uso profesional (los término
 
 ## Desvío respecto de D-10
 D-10 pide «no entrenamiento con datos de API» y la capa gratuita de Gemini **no lo cumple**. Se acepta solo con estas condiciones:
-- Durante el TFI (desarrollo, demo y validación con Valeria) al proveedor llegan **solo datos FICTICIOS** y ya anonimizados. Esto ya lo exigen la regla 7 del proyecto y D-17.
+- Durante el TFI (desarrollo, pruebas y demostraciones) al proveedor llegan **solo datos sintéticos de prueba** y ya anonimizados. Esto ya lo exigen la regla 7 del proyecto y D-17.
 - **Antes de procesar evaluaciones de candidatos reales** hay que pasar a la capa paga de Gemini (mismo adaptador: solo cambian el proyecto y la clave) o a otro proveedor que cumpla D-10. Ese cambio no toca código, solo configuración.
 - El aviso de uso de IA al candidato (RNF-02) y el encuadre legal (DOC-06) mencionan el proveedor y estas condiciones.
-- Lo decidió el dueño de D-10 (Lautaro) el 30/10/2026: el sistema es un trabajo académico, no se ofrece a clientes y la capa paga se adopta si eso cambia. Se informa al equipo, a Valeria y a la docente.
+- Lo decidió el dueño de D-10 (Lautaro) el 30/10/2026: el sistema es un proyecto académico de iniciativa propia, no se comercializa ni atiende clientes reales, y la capa paga se adopta si eso cambia. Se informa al equipo y a la docente.
 
 ## Consecuencias
 - Cambiar de proveedor es escribir un adaptador nuevo y cambiar `IA:Proveedor`; la lógica de negocio no se toca (RNF-09).

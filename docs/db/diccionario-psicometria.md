@@ -60,7 +60,7 @@ Opción de respuesta de un ítem.
 
 ### ClaveCorreccion
 
-Clave que vincula un ítem con una dimensión. Valores cargados por instrumento como datos (ficticios, aprobados por la cátedra): en la plantilla `INST-01-FICT` todos los pesos son 1 y los ítems inversos tienen `Invertido = true`.
+Clave que vincula un ítem con una dimensión. Valores cargados por instrumento como datos (datos sintéticos de muestra elaborados por el equipo): en la plantilla `INST-01-FICT` todos los pesos son 1 y los ítems inversos tienen `Invertido = true`.
 
 | Campo | Tipo lógico | Nulo | Clave | Descripción | Req. |
 |---|---|---|---|---|---|

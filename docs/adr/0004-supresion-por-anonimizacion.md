@@ -1,7 +1,7 @@
 # ADR 0004 — Supresión por anonimización
 
 ## Estado
-Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos de muestra son sintéticos elaborados por el equipo.
 
 ## Contexto
 RF-15 exige atender solicitudes de supresión de datos. Borrar la fila de `Candidato` rompería la integridad de postulaciones, evaluaciones y auditoría.

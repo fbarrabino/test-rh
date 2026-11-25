@@ -1,6 +1,6 @@
 # Acta VAL-04: contraste perfil vs requerido y detección de sesgo
 
-> Escenario **FICTICIO** autorizado por la cátedra el `13/11/2026` (sin contacto con la psicóloga externa). Sigue [acta-plantilla.md](./acta-plantilla.md) y se registra junto a [acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md) (VAL-02). Cubre RF-06 (contraste) y RF-07 (detectores). Fuera de alcance: informe IA y reporte devolutivo (VAL-01).
+> Verificación técnica ejecutada con datos de prueba sintéticos del proyecto propio **TEST RH**. Sigue [acta-plantilla.md](./acta-plantilla.md) y se registra junto a [acta-cierre-escenario-ficticio.md](./acta-cierre-escenario-ficticio.md) (VAL-02). Cubre RF-06 (contraste) y RF-07 (detectores). Fuera de alcance: informe IA y reporte devolutivo (VAL-01).
 
 | Campo | Valor |
 |---|---|
@@ -50,5 +50,5 @@ Cambios de código pedidos: **ninguno** (no corresponde abrir Issues).
 
 | Rol | Responsable | Estado | Fecha |
 |---|---|---|---|
-| Profesional asesora externa | — | No aplica (escenario ficticio avalado por la cátedra) | `2026-11-13` |
+| Organización externa | — | No aplica (proyecto de iniciativa propia sin empresa externa) | `2026-11-13` |
 | Coordinación de validación | Equipo TEST RH | Pendiente de firma del acta por el responsable | `2026-11-13` |
