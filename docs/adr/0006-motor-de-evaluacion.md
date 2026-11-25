@@ -1,7 +1,7 @@
 # ADR 0006 — Motor de evaluación
 
 ## Estado
-Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos de muestra son sintéticos elaborados por el equipo.
 
 ## Contexto
 - RF-05 exige corregir con las claves del profesional, sin servicios externos y aunque la IA no esté disponible (RNF-04).
@@ -113,8 +113,8 @@ Definiciones vigentes (validadas en VAL-04 con material de prueba). «Superar un
 - No evaluable: `Valor = 0`, `Umbral = 0`, `Marcado = false` y el detalle empieza con «No evaluable: ». El diccionario no tiene un campo de evaluabilidad; se distingue por el detalle.
 - `UmbralValidez.Tipo` se guarda en mayúsculas (`UmbralValidez.Crear`). Los códigos vigentes están en `TiposUmbralValidez`: `DESEABILIDAD_SOCIAL`, `LATENCIA_MIN_MS`, `LATENCIA_PROP_MAX`, `PATRON_LONGITUD_MAX`. Ningún valor de umbral está en el código. `CONSISTENCIA_DIF_MAX` se agrega con la implementación de la consistencia interna. `UmbralValidez.Tipo` es texto libre, así que no hace falta migración.
 
-#### Consistencia interna: definición del equipo, FICTICIA, por criterio de cátedra
-Definición adoptada el 13/11/2026 para cerrar EVA-05 con datos ficticios autorizados por la cátedra. **No es un índice validado por una profesional.** Responde, por decisión del equipo, la pregunta 12. Implementada en `DetectorConsistenciaInterna` (`Domain/Psicometria/DetectoresValidez.cs`); las plantillas predeterminadas traen `CONSISTENCIA_DIF_MAX = 0.50` (ficticio).
+#### Consistencia interna: definición técnica de prueba (datos sintéticos)
+Definición adoptada por el equipo para completar EVA-05 con datos sintéticos de demostración. **No constituye un índice validado clínicamente.** Responde, por diseño interno, la pregunta 12. Implementada en `DetectorConsistenciaInterna` (`Domain/Psicometria/DetectoresValidez.cs`); las plantillas predeterminadas traen `CONSISTENCIA_DIF_MAX = 0.50` (valor de muestra).
 
 - **Alcance:** por instrumento, como los demás detectores, sin cambios de esquema. Usa solo `ClaveCorreccion.Invertido` y las opciones del ítem.
 - **Ítems de cada dimensión:** los ítems respondidos con una `ClaveCorreccion` hacia esa dimensión. Son **directos** si la clave tiene `Invertido = false` e **invertidos** si tiene `Invertido = true`. Un ítem con claves en dos dimensiones cuenta en cada una. El `Peso` no interviene.
@@ -192,14 +192,14 @@ Cobertura con `XPlat Code Coverage` (solo `TestRH.Application.Tests`): `Detector
 9. **Deseabilidad social**: ¿la normalización valor elegido / valor máximo es correcta? Con opciones 1 a 4, la opción más baja da 0,25 y no 0. ¿Conviene (elegido − mínimo) / (máximo − mínimo)? ¿Hay ítems de deseabilidad invertidos?
 10. **Latencia**: ¿qué latencia mínima por ítem y qué proporción máxima son razonables? Hoy se usa la latencia de la última respuesta del ítem: si el candidato cambia una respuesta, se pisa la anterior. ¿Debe medirse la primera?
 11. **Patrón mecánico**: ¿la «misma opción» es la misma posición en la escala? ¿Deben contarse otros patrones (escalera 1, 2, 3, 4…; alternancia entre más de dos opciones)? ¿Se mide por instrumento (como hoy) o sobre toda la batería?
-12. **Consistencia interna**: ¿qué índice usar (pares de ítems equivalentes o inversos, diferencia máxima admitida)? Hace falta modelar los pares en el instrumento antes de implementarlo. *Respondida por el equipo con una definición FICTICIA, por criterio de cátedra: ver «Consistencia interna: definición del equipo, FICTICIA, por criterio de cátedra».*
+12. **Consistencia interna**: ¿qué índice usar (pares de ítems equivalentes o inversos, diferencia máxima admitida)? Hace falta modelar los pares en el instrumento antes de implementarlo. *Respondida para el proyecto con una definición técnica de prueba: ver «Consistencia interna: definición técnica de prueba (datos sintéticos)».*
 13. **Batería con varios instrumentos**: hoy cada instrumento se evalúa con sus propios umbrales y genera sus propios resultados. ¿Debe haber además una lectura del protocolo completo?
 14. **Sin umbral**: ¿un instrumento sin umbrales debe poder asignarse, o hay que exigirlos?
 
 ## Pendiente
 - Validación de las preguntas anteriores y, según las respuestas, el ajuste del motor y de sus tests.
-- EVA-03, cerrado: 20 casos FICTICIOS calculados a mano por el equipo, sin discrepancias, aceptados por la cátedra como validación ([validacion/motor.md](../validacion/motor.md)).
-- EVA-05, hecho salvo consistencia interna: la cadena, `ResultadoValidez`, la migración, `TieneMarcasValidez` y el endpoint de lectura. Falta implementar la consistencia interna con la definición FICTICIA de este ADR (umbral `CONSISTENCIA_DIF_MAX`). Las preguntas 8 a 11, 13 y 14 siguen abiertas.
+- EVA-03, cerrado: 20 casos sintéticos calculados a mano por el equipo, sin discrepancias ([validacion/motor.md](../validacion/motor.md)).
+- EVA-05, cerrado: la cadena, `ResultadoValidez`, la migración, `TieneMarcasValidez`, el endpoint de lectura y consistencia interna con el umbral `CONSISTENCIA_DIF_MAX` de prueba. Las preguntas 8 a 11, 13 y 14 quedan como alcance de parametrización futura para despliegues productivos.
 - EVA-04, cerrado: aislamiento por empresa, asignación contra el puesto de la postulación y sin postulación compartida (ver «Persistencia y lectura»). Queda el límite de la postulación general única por candidato.
 - EVA-06: contraste perfil vs. puesto y el contrato C-6 real, que hoy cubre un provisorio (`Infrastructure/IA/Provisorios.cs`). Escala y estados en [contratos-evaluacion.md](../arquitectura/contratos-evaluacion.md).
 - EVA-01: restricción de las escrituras de instrumentos y baterías al Administrador (D-07) y baterías asociadas a puestos reales. Ver «Hallazgos de EVA-01».

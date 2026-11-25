@@ -1,6 +1,6 @@
 # Plantilla de acta de sesión de validación experta (`VAL-02`)
 
-> **Instrucciones de uso:** Duplicar o completar una instancia de esta plantilla por cada sesión realizada con la profesional de Psicología (Valeria). Guardar el acta completada junto con el seguimiento en `docs/validacion/`.
+> **Instrucciones de uso:** Duplicar o completar una instancia de esta plantilla por cada sesión de validación técnica o funcional ejecutada. Guardar el acta completada junto con el seguimiento en `docs/validacion/`.
 
 ---
 
@@ -12,7 +12,7 @@
 | **Fecha y hora** | `YYYY-MM-DD HH:mm` (Argentina, UTC-3) |
 | **Modalidad** | Presencial / Videollamada |
 | **Duración** | `___` minutos |
-| **Participantes (Profesional)** | Valeria (Psicóloga asesora) |
+| **Participantes (Revisión técnica / dominio)** | Equipo TFI / Revisor técnico (opcional) |
 | **Participantes (Equipo TFI)** | Facundo Jáuregui, `___` |
 | **Versión / commit evaluado** | Rama `___` · Commit `_______` |
 | **Objetivo principal** | Ej.: Validación de reglas de corrección y baremos / Revisión de detectores de validez e informes IA / Walkthrough funcional punta a punta |
@@ -56,5 +56,5 @@
 
 | Rol | Nombre | Conformidad | Fecha |
 |---|---|---|---|
-| Profesional asesora | Valeria | `[Pendiente / Conforme / Con observaciones]` | `____-__-__` |
+| Revisor / Referente (si aplica) | `[Nombre / No aplica]` | `[Pendiente / Conforme / Con observaciones]` | `____-__-__` |
 | Coordinación validación | Facundo Jáuregui | `[Completar]` | `____-__-__` |

@@ -1,7 +1,7 @@
 # ADR 0005 — Arquitectura en capas, convenciones REST y modelo de Gestión
 
 ## Estado
-Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos son ficticios, con aprobación de la cátedra.
+Aceptado (DOC-01, 2026-11-13). Implementado y verificado en el código y en la migración `Inicial`; los datos de instrumentos de muestra son sintéticos elaborados por el equipo.
 
 ## Contexto
 - RNF-06 compromete una arquitectura en cuatro capas (presentación, aplicación, dominio y datos) junto con los patrones Repository, Unit of Work, Specification, Observer, State, Strategy, Factory Method, Template Method, Decorator, Adapter, Facade, DTO con capa de mapeo e Inyección de dependencias.

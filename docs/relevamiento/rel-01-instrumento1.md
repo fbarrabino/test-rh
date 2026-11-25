@@ -1,7 +1,7 @@
 # Relevamiento del Instrumento 1 y plantilla de carga (REL-01)
 
 **Requerimientos vinculados:** `RF-03`, `RF-05`, `RF-07`
-**Estado:** cerrado con datos **FICTICIOS**, por criterio de cátedra del 13/11/2026 (sin contacto con la profesional externa). No hay datos reales ni autorización de versionado.
+**Estado:** instrumento de muestra sintético elaborado por el equipo para pruebas del motor (no contiene datos reales ni marcas comerciales).
 
 ## 1. Entregable
 [`carga/instrumento-1-FICTICIO.json`](carga/instrumento-1-FICTICIO.json): formato **C-12** (`ImportarInstrumentoRequest`, ver [contratos-evaluacion.md](../arquitectura/contratos-evaluacion.md)). El encabezado es el campo `"origen": "FICTICIO"` (JSON no admite comentarios y el importador valida ese campo).

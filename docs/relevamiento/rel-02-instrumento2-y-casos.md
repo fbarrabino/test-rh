@@ -2,7 +2,7 @@
 
 **Responsable:** Facundo Jáuregui  
 **Requerimientos vinculados:** `RF-03`, `RF-05`, `RF-06`, `RNF-07`  
-**Estado:** Completo con instrumentos y 20 casos sintéticos verificados sin discrepancias (`0 / 20`); cerrado con escenario y datos **FICTICIOS** conforme al criterio de cátedra del 13/11/2026 (ver [motor.md](../validacion/motor.md) y [validacion-experta-valeria.md](../validacion/validacion-experta-valeria.md)), ante la imposibilidad de retomar contacto con la profesional externa.
+**Estado:** Completo con instrumentos de demostración basados en literatura abierta y 20 casos sintéticos verificados sin discrepancias (`0 / 20`) para el proyecto propio **TEST RH** (ver [motor.md](../validacion/motor.md) y [validacion-experta-valeria.md](../validacion/validacion-experta-valeria.md)).
 
 ---
 

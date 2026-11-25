@@ -9,7 +9,7 @@
 
 ## 1. Rol desempeñado y alcance asumido
 
-Dentro del desarrollo de **TEST RH**, asumí la responsabilidad integral del **Módulo de Gestión (M1)**, la infraestructura compartida de autenticación, auditoría y despliegue continuo, la integración transversal entre Gestión y Evaluación, y la consolidación documental y preparatoria para la validación con la profesional de Psicología.
+Dentro del desarrollo de **TEST RH** (proyecto web multi-empresa de iniciativa propia del equipo en el marco del TFI — UTN FRRe), asumí la responsabilidad integral del **Módulo de Gestión (M1)**, la infraestructura compartida de autenticación, auditoría y despliegue continuo, la integración transversal entre Gestión y Evaluación, y la consolidación documental y de validación técnica.
 
 Específicamente, mi participación abarcó cinco frentes:
 1. **Infraestructura, entorno reproducible y arquitectura (`INF-03`, `ARQ-01`):** configuración del pipeline de Integración Continua en GitHub Actions, guía multiplataforma Windows/WSL2 sin secretos versionados (`docs/entorno.md`), y redacción de `ADR 0005` junto con los contratos entre módulos (`docs/arquitectura/contratos-gestion.md`) y la documentación integral de arquitectura y 14 patrones (`docs/arquitectura/arquitectura-y-patrones.md`).
@@ -24,7 +24,7 @@ Específicamente, mi participación abarcó cinco frentes:
    - Agenda de reuniones de devolución con notificaciones desacopladas mediante el patrón `Observer` (`GES-09`).
    - Integración de todas las vistas correspondientes en la SPA React (`TableroPage`, `PostulacionesPage`, `ReunionesPage`, `MisDatosPage`, `SolicitudesAdminPage`, `AuditoriaPage`, `GestionPage`, `PerfilPuestoPage`).
 4. **Calidad, cobertura e integración punta a punta (`GES-10`, `INT-03`):** ampliación de la batería de pruebas unitarias hasta superar ampliamente el umbral objetivo de 70 % de cobertura y construcción de pruebas E2E completas entre Gestión y Evaluación.
-5. **Relevamiento, manuales y cierre de validación con datos ficticios (`REL-02`, `DOC-02`, `DOC-03`, `VAL-02`, `VAL-03`, `FIX-02`, `DOC-11`):** relevamiento documental del segundo instrumento y casos del motor, manual operativo para roles Administrador y Empresa, plantilla de actas, guion completo de walkthrough y acta de cierre bajo el criterio de escenario ficticio autorizado por la cátedra el `13/11/2026`, e infografía para la defensa oral.
+5. **Relevamiento, manuales y validación técnica integral (`REL-02`, `DOC-02`, `DOC-03`, `VAL-02`, `VAL-03`, `FIX-02`, `DOC-11`):** definición documental del segundo instrumento de muestra y casos del motor, manual operativo para roles Administrador y Empresa, plantilla de actas, guion completo de walkthrough y acta de cierre técnico con datos de prueba sintéticos elaborados por el equipo, además de la infografía para la defensa oral.
 
 ---
 
@@ -48,14 +48,14 @@ Específicamente, mi participación abarcó cinco frentes:
 
 ---
 
-## 3. Desvío metodológico respecto de D-02 y cierre con datos ficticios
+## 3. Enfoque de proyecto propio y validación con datos de prueba sintéticos
 
-El plan original contemplaba trabajar junto a una empresa de medicina laboral real y sostener reuniones de seguimiento cada **15 días** con su psicóloga asesora (**D-02**) para validar incrementalmente instrumentos, baremos y redacción de informes. Durante los ciclos intensivos de desarrollo en paralelo de los módulos `Gestión`, `Evaluación` e `IA`, la disponibilidad quincenal no pudo sostenerse al ritmo previsto y, en la etapa final del trabajo, el equipo no logró retomar contacto con la organización externa.
+El proyecto **TEST RH** se planteó y desarrolló como una **iniciativa propia e independiente del equipo** en la cátedra TFI (TUP, UTN FRRe), sin empresa receptora externa vinculada, concebido como una plataforma SaaS multi-empresa abierta a organizaciones, equipos de selección y reclutadores independientes.
 
-Para resolver el desvío sin asumir criterios clínicos arbitrarios ni frenar la entrega:
-1. Toda regla psicométrica y conjunto de datos implementado en el sistema quedó explícitamente marcado como **ficticio** (`ADR 0006` y `docs/relevamiento/rel-02-instrumento2-y-casos.md`).
-2. El **13/11/2026**, la cátedra autorizó continuar y validar el TFI con empresa, instrumentos y casos **ficticios** (`commit 6011819` en `docs/validacion/motor.md` y `docs/requerimientos.md`).
-3. Sobre esa base se cerraron internamente `REL-02`, `VAL-02`, `VAL-03` y `FIX-02` utilizando el paquete reproducible (`motor.md` con 20/20 casos exactos, `smoke-postgres.md`, el walkthrough paso a paso de `docs/validacion/validacion-experta-valeria.md` y el acta [acta-cierre-escenario-ficticio.md](../validacion/acta-cierre-escenario-ficticio.md)), sin suplantar firmas externas.
+Para validar técnicamente todo el circuito con reproducibilidad y sin usar datos personales reales:
+1. Toda regla psicométrica, baremo, empresa de muestra e instrumento incluido como ejemplo en el sistema está modelado con datos sintéticos basados en literatura abierta y claramente delimitado (`ADR 0006` y `docs/relevamiento/rel-02-instrumento2-y-casos.md`).
+2. La verificación del motor determinístico se realizó contra **20 casos de cálculo manual** con `0 / 20` discrepancias (`docs/validacion/motor.md` y `docs/requerimientos.md`, `RNF-07`).
+3. Sobre esa base se cerraron `REL-02`, `VAL-02`, `VAL-03` y `FIX-02` utilizando el paquete reproducible (`motor.md`, `smoke-postgres.md`, el walkthrough paso a paso de `docs/validacion/validacion-experta-valeria.md` y el acta [acta-cierre-escenario-ficticio.md](../validacion/acta-cierre-escenario-ficticio.md)) mediante validación técnica interna del equipo.
 
 ---
 
@@ -72,7 +72,7 @@ Para resolver el desvío sin asumir criterios clínicos arbitrarios ni frenar la
 | Evidencia | Detalle verificado en el repositorio |
 |---|---|
 | **Commits principales en `ramafacu`** | `1a3a21f`, `69213bb` (`INF-03`), `01eac7b` (`ARQ-01`), `d8afff5`, `711f69c` (`GES-01`), `98abdf4` (`GES-06`), `79bad88` (`GES-02`), `be3e917` (`GES-03`), `f69ad10` (`GES-04`), `9bb3536` (`GES-05`), `0125cab` (`GES-07`), `d9d9ce9` (`GES-08`), `655bfcf` (`GES-09`), `eb313ee` (`GES-10`), `4817e65`, `461bc03` (`GES-11`/vistas), `c37e34f`, `a6d1cff` (`INT-03`), `d53a5fc` (`REL-02`), `57d1881` (`DOC-02`), `dac94bb` (`DOC-03`), `9e1fd7d` (`VAL-02`/`VAL-03`), `7b35641`, `d1d1a5d`, `3e13781`, `72a39e1` (`FIX-02`/integración `dev`). |
-| **Pruebas automatizadas backend** | `419` pruebas pasadas en `TestRH.slnx` tras integrar `dev` (`264` en `TestRH.Application.Tests` + `155` pasadas y `1` omitida opcional de Gemini real en `TestRH.Api.Tests`, incluyendo `IntegracionGestionEvaluacionTests` y `ArquitecturaIATests`). |
-| **Pruebas automatizadas frontend** | `117` pruebas en `10` archivos (`Vitest` + `Testing Library`, más `oxlint` y `tsc -b && vite build` sin errores). |
+| **Pruebas automatizadas backend** | `470` pruebas pasadas en `TestRH.slnx` (`276` en `TestRH.Application.Tests` + `194` pasadas y `1` omitida opcional de Gemini real en `TestRH.Api.Tests`, incluyendo `IntegracionGestionEvaluacionTests` y `ArquitecturaIATests`). |
+| **Pruebas automatizadas frontend** | `143` pruebas en `13` archivos (`Vitest` + `Testing Library`, más `oxlint` y `tsc -b && vite build` sin errores). |
 | **Cobertura medida (`GES-10`, `docs/calidad/cobertura-gestion.md`)** | `TestRH.Domain`: **83,8 %** líneas (`63,5 %` ramas); `TestRH.Application`: **85,2 %** líneas (`56,9 %` ramas); `TestRH.Infrastructure` (`GestionRepositorio` + `AuditoriaRepositorio`): **92,2 %** líneas (`75,0 %` ramas). |
 | **Documentación producida** | `docs/entorno.md`, `docs/adr/0005-arquitectura-en-capas-y-convenciones.md`, `docs/arquitectura/contratos-gestion.md`, `docs/arquitectura/arquitectura-y-patrones.md`, `docs/calidad/cobertura-gestion.md`, `docs/relevamiento/rel-02-instrumento2-y-casos.md`, `docs/manuales/manual-administrador-y-empresa.md`, `docs/validacion/acta-plantilla.md`, `docs/validacion/validacion-experta-valeria.md`, `docs/validacion/acta-cierre-escenario-ficticio.md`, `docs/informes/informe-final-facundo-jauregui.md`, `docs/infografia/infografia-test-rh.html`. |

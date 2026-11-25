@@ -1,6 +1,6 @@
 # Diseño de la base de datos
 
-La base de datos es PostgreSQL y se organiza en 29 entidades repartidas en 4 esquemas: `gestion` (11), `psicometria` (14), `ia` (3) y `auditoria` (1). El diseño es el definitivo (DOC-01) y coincide con la migración `Inicial`: las 29 tablas del modelo más las 6 tablas auxiliares de ASP.NET Identity. Claves, baremos y umbrales se cargan como datos del instrumento; los de las plantillas son ficticios, con aprobación de la cátedra.
+La base de datos es PostgreSQL y se organiza en 29 entidades repartidas en 4 esquemas: `gestion` (11), `psicometria` (14), `ia` (3) y `auditoria` (1). El diseño es el definitivo (DOC-01) y coincide con la migración `Inicial`: las 29 tablas del modelo más las 6 tablas auxiliares de ASP.NET Identity. Claves, baremos y umbrales se cargan como datos del instrumento; los de las plantillas son datos sintéticos de muestra elaborados por el equipo.
 
 | Esquema | Entidades | DER (fuente .mmd) | Imagen | Diccionario |
 |---|---|---|---|---|
